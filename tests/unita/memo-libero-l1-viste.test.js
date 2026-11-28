@@ -76,7 +76,7 @@ describe("MEMO libero L1: le viste", () => {
   });
 
   it("niente di tutto questo si vede senza un blocco di verifica e senza registrarsi", () => {
-    for (const n of ["VERIFICA (1)", "VERIFICA (2a)", "VERIFICA (3)", "VERIFICA (4)", "VERIFICA (5a)", "VERIFICA (5b)", "VERIFICA (6a)", "VERIFICA (6e)"]) {
+    for (const n of ["VERIFICA (1)", "VERIFICA (2b)", "VERIFICA (2c)", "VERIFICA (3)", "VERIFICA (4)", "VERIFICA (5a)", "VERIFICA (5b)", "VERIFICA (6a)", "VERIFICA (6e)"]) {
       expect(SQL).toContain(n);
     }
     expect(SQL).toMatch(/insert into applied_migrations \(version, name\)\s+values \('20261128000001', 'memo_legge_solo_da_viste_pulite'\)/);
