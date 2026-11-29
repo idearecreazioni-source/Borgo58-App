@@ -844,6 +844,12 @@ body {
   .ticket-preconto .testo-sala-grande {
     font-size: 16.3px;
   }
+  /* La dicitura «Documento non fiscale» in fondo è PICCOLA davvero (29/11/2026): 10 px = 2,65 mm. Sta dopo
+     `.ticket-preconto .testo-sala` (stessa specificità), quindi vince; la classe `print:text-[12px]` che c'era
+     prima era scavalcata da quella regola e non ha mai funzionato. */
+  .ticket-preconto .nota-non-fiscale {
+    font-size: 10px;
+  }
 
   .ticket-cucina .testo-sala {
     font-size: 20.5px;
