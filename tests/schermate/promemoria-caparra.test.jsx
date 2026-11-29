@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -159,6 +160,90 @@ describe("promemoria caparra", () => {
 
     expect(await screen.findByText("rete non disponibile")).toBeTruthy();
     expect(document.querySelector("[data-promemoria-caparra]")).toBeNull();
+  });
+});
+
+describe("promemoria caparra: le due stampe non si mescolano", () => {
+  it("🔴 con il promemoria aperto, «Prepara il foglio» stampa il preventivo, non il promemoria", async () => {
+    await apriPromemoria();
+    finte.registra.mockResolvedValue({});
+    let classeDuranteStampa = null;
+    window.print.mockImplementation(() => {
+      classeDuranteStampa = document.body.classList.contains("stampa-promemoria-attiva");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Prepara il foglio" }));
+    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
+
+    expect(finte.registra).toHaveBeenCalledTimes(1);
+    expect(classeDuranteStampa).toBe(false);
+  });
+
+  it("«Stampa» mette la classe sul body SOLO durante la stampa, e poi la toglie", async () => {
+    await apriPromemoria();
+    let classeDuranteStampa = null;
+    window.print.mockImplementation(() => {
+      classeDuranteStampa = document.body.classList.contains("stampa-promemoria-attiva");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Stampa" }));
+
+    expect(classeDuranteStampa).toBe(true);
+    expect(document.body.classList.contains("stampa-promemoria-attiva")).toBe(false);
+  });
+
+  it("i due fogli stanno fuori dalla pagina (portale sul body), non dentro l'applicazione", async () => {
+    await apriPromemoria();
+    const blocco = document.querySelector(".stampa-promemoria");
+    expect(blocco.parentElement).toBe(document.body);
+    expect(blocco.querySelectorAll("[data-foglio-promemoria]")).toHaveLength(2);
+  });
+
+  it("«Chiudi» toglie l'anteprima e i fogli", async () => {
+    await apriPromemoria();
+    fireEvent.click(screen.getByRole("button", { name: "Chiudi" }));
+    expect(document.querySelector("[data-promemoria-caparra]")).toBeNull();
+    expect(document.querySelector(".stampa-promemoria")).toBeNull();
+  });
+
+  it("«Stampato il» è la data del momento della stampa, e il testo a capo si conserva", async () => {
+    await apriPromemoria();
+    fireEvent.change(screen.getByLabelText("Cosa è stato accordato"), { target: { value: "riga uno\nriga due" } });
+    fireEvent.click(screen.getByRole("button", { name: "Stampa" }));
+    expect(document.querySelector("[data-foglio-promemoria]").textContent).toMatch(/Stampato il \d/);
+    expect(document.querySelector(".testo-accordato-stampa").textContent).toBe("riga uno\nriga due");
+  });
+});
+
+describe("promemoria caparra: le regole di stampa", () => {
+  const css = readFileSync("src/index.css", "utf8");
+  // Le regole senza i commenti (che spiegano proprio cosa NON si fa).
+  const blocco = css
+    .slice(css.indexOf("/* IL PROMEMORIA CAPARRA"), css.indexOf("/* ----", css.indexOf("/* IL PROMEMORIA CAPARRA")))
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("🔴 con la classe, l'applicazione sparisce con display:none (non resta nel layout a fare pagine bianche)", () => {
+    expect(blocco).toMatch(/body\.stampa-promemoria-attiva > #root\s*\{\s*display:\s*none !important;/);
+    expect(blocco).not.toMatch(/visibility:\s*hidden/);
+  });
+
+  it("senza la classe il promemoria non si vede mai, nemmeno nella stampa normale", () => {
+    expect(blocco).toMatch(/\.stampa-promemoria\s*\{\s*display:\s*none;/);
+    expect(blocco).toMatch(/body\.stampa-promemoria-attiva \.stampa-promemoria\s*\{\s*display:\s*block;/);
+  });
+
+  it("i fogli sono nel flusso (niente position:absolute) e più bassi dell'area utile: due fogli = due pagine", () => {
+    expect(blocco).not.toMatch(/position:\s*absolute/);
+    const alto = Number(blocco.match(/\.foglio-promemoria\s*\{[^}]*min-height:\s*(\d+)mm/)[1]);
+    expect(alto).toBeLessThanOrEqual(250);
+    expect(blocco).toMatch(/break-after:\s*page/);
+  });
+});
+
+describe("promemoria caparra: la funzione del database ha la sua porta", () => {
+  it("promemoria_caparra è chiamata da src/lib/api/preventivi.js e non è più dichiarata «senza porta»", () => {
+    expect(readFileSync("src/lib/api/preventivi.js", "utf8")).toContain('"promemoria_caparra"');
+    expect(readFileSync("tests/app/orfane.js", "utf8")).not.toMatch(/promemoria_caparra:\s*\{/);
   });
 });
 

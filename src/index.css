@@ -968,38 +968,30 @@ body {
   }
 }
 
-/* Il promemoria è un documento A4 separato: quando è aperto, la stampa
-   ordinaria del preventivo resta fuori dal foglio e le due copie sono già
-   nel documento, senza dipendere dalle copie del dialogo del browser. */
+/* IL PROMEMORIA CAPARRA — documento A4 separato (29/11/2026).
+   I due fogli stanno in un blocco FUORI dalla pagina (un portale sul body): a schermo non si vede; si stampa solo quando
+   il pulsante «Stampa» mette la classe `stampa-promemoria-attiva` sul body. Con quella classe tutta l'applicazione
+   (#root) sparisce con display:none, quindi non occupa pagine, e i fogli stanno nel flusso normale. Senza la classe
+   (stampa normale del preventivo, Ctrl+P) il promemoria non esce mai.
+   ⚠️ Provato con Chrome (stampa in PDF): due fogli = due pagine, anche con una pagina sotto molto lunga. Una versione
+   con position:absolute e min-height 267mm dava QUATTRO pagine (un foglio più alto dell'area utile ne occupa due). */
 @page promemoria-caparra {
   size: A4 portrait;
   margin: 14mm;
 }
 
-.testo-accordato-stampa {
+.stampa-promemoria {
   display: none;
 }
 
 @media print {
-  body:has(.stampa-promemoria) * {
-    visibility: hidden;
-  }
-
-  body:has(.stampa-promemoria) .stampa-promemoria,
-  body:has(.stampa-promemoria) .stampa-promemoria * {
-    visibility: visible;
-  }
-
-  body:has(.stampa-promemoria) .controlli-promemoria {
+  body.stampa-promemoria-attiva > #root {
     display: none !important;
   }
 
-  .stampa-promemoria {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 182mm;
-    max-width: 182mm;
+  body.stampa-promemoria-attiva .stampa-promemoria {
+    display: block;
+    width: auto;
     margin: 0;
     color: #000;
     background: #fff;
@@ -1007,7 +999,9 @@ body {
   }
 
   .foglio-promemoria {
-    min-height: 267mm;
+    /* Più bassa dell'area utile in ogni caso (A4 con margini 14 mm = 269 mm; carta Letter col margine del dialogo = 258 mm):
+       un foglio troppo alto va a capo e raddoppia le pagine. */
+    min-height: 240mm;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -1050,12 +1044,12 @@ body {
     font-size: 16px;
   }
 
-  .registrata-il {
-    font-size: 12px;
+  .testo-accordato-stampa {
+    white-space: pre-wrap;
   }
 
-  .testo-accordato-stampa {
-    display: block;
+  .registrata-il {
+    font-size: 12px;
   }
 
   .firma-promemoria {

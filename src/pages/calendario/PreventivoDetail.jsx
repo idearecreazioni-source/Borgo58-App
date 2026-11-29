@@ -433,7 +433,7 @@ export default function PreventivoDetail() {
             Il foglio si salva in PDF dalla finestra di stampa. La mail parte
             davvero; su WhatsApp il messaggio lo mandi tu.
           </p>
-          {promemoria && <PromemoriaCaparra dati={promemoria} />}
+          {promemoria && <PromemoriaCaparra dati={promemoria} onChiudi={() => setPromemoria(null)} />}
         </>
       ) : (
         /* ⚠️ `print:hidden`: il foglio VIAGGIA, e una stampa fatta per
