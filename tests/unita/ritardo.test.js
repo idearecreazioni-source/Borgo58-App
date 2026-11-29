@@ -114,8 +114,11 @@ describe("Quale conto prova che sono arrivati", () => {
       "annullato",
       "aperto",
       "chiuso",
+      "da_incassare",
       "omaggiato",
     ]);
+    // «Da incassare» ha consumato: conta come arrivato.
+    expect(contoProvaArrivo("da_incassare")).toBe(true);
   });
 
   it("su una serata intera, il conto chiuso spegne il rosso e l'annullato no", () => {
