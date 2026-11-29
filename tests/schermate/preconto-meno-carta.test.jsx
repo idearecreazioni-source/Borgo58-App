@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import PrecontoModal from "../../src/pages/comande/PrecontoModal";
@@ -44,5 +45,20 @@ describe("il foglio del preconto con meno carta", () => {
     const totale = stampa.getByText("TOTALE");
     expect(stampa.getByText(/25,00/)).toBeTruthy();
     expect(totale.compareDocumentPosition(diciture[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("la dicitura in fondo ha la sua classe «piccola» e la regola di stampa esiste (non è scavalcata dalle altre)", () => {
+    const { container } = render(
+      <PrecontoModal order={ORDINE} copertoPrice={3} onClose={vi.fn()} />
+    );
+    const dicitura = within(container.querySelector(".ticket-preconto")).getByText("Documento non fiscale", { exact: true });
+    expect(dicitura.className).toContain("nota-non-fiscale");
+
+    const css = readFileSync("src/index.css", "utf8");
+    const regola = css.match(/\.ticket-preconto \.nota-non-fiscale\s*\{\s*font-size:\s*(\d+(?:\.\d+)?)px;/);
+    expect(regola).not.toBeNull();
+    // Più piccola del resto del foglio (13 px) e dopo la regola generale (stessa specificità: vince l'ultima).
+    expect(Number(regola[1])).toBeLessThan(13);
+    expect(css.indexOf(".ticket-preconto .nota-non-fiscale")).toBeGreaterThan(css.indexOf(".ticket-preconto .testo-sala {"));
   });
 });

@@ -137,7 +137,7 @@ export default function PrecontoModal({ order, copertoPrice, onClose }) {
               </div>
             )}
 
-            <div className="print:text-[12px] text-center testo-sala mt-2">Documento non fiscale</div>
+            <div className="nota-non-fiscale text-center testo-sala mt-2">Documento non fiscale</div>
           </div>
 
           {/* ⚠️ `print:hidden`: l'avviso è per chi porta il preconto, non
