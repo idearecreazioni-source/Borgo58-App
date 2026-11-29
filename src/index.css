@@ -968,6 +968,111 @@ body {
   }
 }
 
+/* Il promemoria è un documento A4 separato: quando è aperto, la stampa
+   ordinaria del preventivo resta fuori dal foglio e le due copie sono già
+   nel documento, senza dipendere dalle copie del dialogo del browser. */
+@page promemoria-caparra {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+.testo-accordato-stampa {
+  display: none;
+}
+
+@media print {
+  body:has(.stampa-promemoria) * {
+    visibility: hidden;
+  }
+
+  body:has(.stampa-promemoria) .stampa-promemoria,
+  body:has(.stampa-promemoria) .stampa-promemoria * {
+    visibility: visible;
+  }
+
+  body:has(.stampa-promemoria) .controlli-promemoria {
+    display: none !important;
+  }
+
+  .stampa-promemoria {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 182mm;
+    max-width: 182mm;
+    margin: 0;
+    color: #000;
+    background: #fff;
+    page: promemoria-caparra;
+  }
+
+  .foglio-promemoria {
+    min-height: 267mm;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .foglio-promemoria:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .marchio-promemoria {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+
+  .foglio-promemoria h2 {
+    margin: 4mm 0 10mm;
+    font-size: 24px;
+  }
+
+  .dati-promemoria {
+    margin: 0;
+  }
+
+  .dati-promemoria > div {
+    margin: 0 0 6mm;
+  }
+
+  .dati-promemoria dt {
+    font-size: 11px;
+    color: #333;
+  }
+
+  .dati-promemoria dd {
+    margin: 1mm 0 0;
+    font-size: 16px;
+  }
+
+  .registrata-il {
+    font-size: 12px;
+  }
+
+  .testo-accordato-stampa {
+    display: block;
+  }
+
+  .firma-promemoria {
+    min-height: 42mm;
+    margin-top: auto;
+    padding-top: 4mm;
+    border-top: 1px solid #000;
+    font-size: 14px;
+  }
+
+  .stampato-il {
+    margin: 4mm 0 0;
+    font-size: 10px;
+    color: #444;
+  }
+}
+
 /* --------------------------------------------------------------------
    🔴 IL COMPUTER È PIÙ DENSO — 29/10/2026, decisione di Alessio del 28/10
    --------------------------------------------------------------------

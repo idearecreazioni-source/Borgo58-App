@@ -8,6 +8,7 @@ import {
   inviaPreventivoPerEmail,
   nuovaVersionePreventivo,
   prezzoPreventivo,
+  promemoriaCaparra,
   registraFoglioPreventivo,
   salvaPreventivo,
 } from "../../lib/api/preventivi";
@@ -15,6 +16,7 @@ import { listRecipes } from "../../lib/api/recipes";
 import { leggi, nonLetto } from "../../lib/calcoli/letture";
 import { puoAndareInCarta } from "../../lib/calcoli/carta";
 import { formatDate, formatEUR, qtaConUnita } from "../../lib/constants";
+import PromemoriaCaparra from "./PromemoriaCaparra";
 
 // IL PREVENTIVO — la schermata che commuta (blocco 2 del mandato).
 //
@@ -54,6 +56,7 @@ export default function PreventivoDetail() {
   const [salvando, setSalvando] = useState(false);
   const [inCorso, setInCorso] = useState("");
   const [esito, setEsito] = useState("");
+  const [promemoria, setPromemoria] = useState(null);
 
   const carica = async () => {
     setErrore("");
@@ -134,6 +137,25 @@ export default function PreventivoDetail() {
     try {
       await registraFoglioPreventivo(id, "foglio", null);
       window.print();
+    } catch (e) {
+      setErrore(e.message);
+    } finally {
+      setInCorso("");
+    }
+  };
+
+  const apriPromemoriaCaparra = async () => {
+    setInCorso("promemoria");
+    setErrore("");
+    setEsito("");
+    setPromemoria(null);
+    try {
+      const risultato = await promemoriaCaparra(id);
+      if (risultato.pronto) {
+        setPromemoria(risultato);
+      } else {
+        setEsito(risultato.motivo_testo);
+      }
     } catch (e) {
       setErrore(e.message);
     } finally {
@@ -383,6 +405,14 @@ export default function PreventivoDetail() {
             </button>
             <button
               type="button"
+              onClick={apriPromemoriaCaparra}
+              disabled={inCorso !== ""}
+              className="rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
+            >
+              {inCorso === "promemoria" ? "..." : "Stampa promemoria caparra"}
+            </button>
+            <button
+              type="button"
               onClick={apriWhatsApp}
               disabled={inCorso !== ""}
               className="rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
@@ -403,6 +433,7 @@ export default function PreventivoDetail() {
             Il foglio si salva in PDF dalla finestra di stampa. La mail parte
             davvero; su WhatsApp il messaggio lo mandi tu.
           </p>
+          {promemoria && <PromemoriaCaparra dati={promemoria} />}
         </>
       ) : (
         /* ⚠️ `print:hidden`: il foglio VIAGGIA, e una stampa fatta per

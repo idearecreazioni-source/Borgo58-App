@@ -195,12 +195,6 @@ export const ORFANE_PIANIFICATE = {
     versione: "20261104000005",
     perche: "chiamata dal ponte del mini-PC: scrive com'è andato il controllo regolare delle stampanti",
   },
-  // 29/11/2026: il promemoria della caparra. La funzione e' la PRIMA parte del lavoro; la sua porta (il pulsante
-  // «Stampa promemoria caparra» e il foglio A4 nel preventivo) arriva con la seconda parte. Si toglie da qui con quella PR.
-  promemoria_caparra: {
-    versione: "20261129000001",
-    perche: "la porta (pulsante e foglio A4 nel preventivo) arriva con la seconda parte del lavoro",
-  },
   // ⚠️ QUI NON CI SONO `prepara_invio_fattura` e `chiudi_invio_fattura`
   //    (13/11/2026, pezzo 3), anche se le chiama la funzione online
   //    `fattura-spedisci` e non una schermata: iscritte qui, la rete ha
