@@ -136,7 +136,9 @@ export default function Scontrini() {
                       ? `${c.documento_fiscale === "fattura" ? "Fattura" : "Scontrino"}${
                           c.documento_numero ? ` n. ${c.documento_numero}` : ""
                         }`
-                      : "Ancora senza scontrino"}
+                      : c.documento_fiscale === "fattura_da_emettere"
+                        ? "Fattura da emettere"
+                        : "Ancora senza scontrino"}
                   </div>
                 </div>
                 {/* ⚠️ Il gesto c'è solo dove serve. Su una fattura non
