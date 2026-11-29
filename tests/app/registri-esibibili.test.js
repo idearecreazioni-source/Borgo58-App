@@ -119,6 +119,14 @@ describe("i registri che si esibiscono non accettano righe che mentono", () => {
       .eq("id", conto.id);
     expect(eOk).toBeNull();
 
+    // 30/11/2026: un conto ha UN solo documento (guardiano orders_documento_guardia): da una fattura a uno scontrino
+    // non si passa direttamente, si toglie prima il documento (il gesto della rettifica).
+    const { error: eToglie } = await titolare
+      .from("orders")
+      .update({ documento_fiscale: null, documento_emesso_il: null, documento_numero: null })
+      .eq("id", conto.id);
+    expect(eToglie).toBeNull();
+
     // E lo scontrino non chiede né data né numero: il vincolo non si è
     // allargato a ciò che non riguarda.
     const { error: eScontrino } = await titolare

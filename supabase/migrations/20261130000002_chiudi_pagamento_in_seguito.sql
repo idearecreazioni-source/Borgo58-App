@@ -45,6 +45,9 @@ alter table orders drop constraint if exists orders_nome_da_incassare_corto;
 alter table orders add constraint orders_nome_da_incassare_corto
   check (nome_da_incassare is null or char_length(nome_da_incassare) <= 200);
 
+comment on constraint orders_nome_da_incassare_corto on orders is
+  'Il nome di chi paghera'' dopo puo'' avere al massimo 200 caratteri: scrivi un nome o una nota breve.';
+
 comment on column orders.nome_da_incassare is
   'Chi paghera'' dopo (nome o nota), scritto da chi ha chiuso il conto «da incassare». Puo'' restare vuoto: lo completa il titolare (29/11/2026).';
 comment on column orders.da_incassare_da is

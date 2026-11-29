@@ -355,6 +355,12 @@ export const GUARDIE_ESENTI = [
       "elenca come il cliente può pagare ADESSO, in sala (contante, carta), che dal 26/08/2026 è di proposito un sottoinsieme di ciò che `order_payments.mezzo` ammette: il terzo valore, «caparra», è una quota già saldata settimane prima e non un modo di pagare che un cameriere possa scegliere. Lo scrive solo il gestionale, quando Alessio conferma lo scalo. Sono due domande diverse — «come stai pagando» e «come è stata saldata questa quota» — e il discriminante del 17/08 dice che allora non si fondono. ⚠️ E il verso conta: se un giorno la guardia venisse allargata a «caparra», un cameriere potrebbe chiudere un conto dichiarando una caparra che non esiste",
   },
   {
+    funzione: "incassa_conto_differito",
+    parametro: "p_payment_method",
+    perche:
+      "è la stessa domanda di close_order_paid — come sta pagando il titolare ADESSO, quando incassa un conto «da incassare» (contante, carta) — e per la stessa ragione è di proposito un sottoinsieme di ciò che `order_payments.mezzo` ammette: «caparra» è una quota già saldata, che scrive solo il gestionale quando si scala una caparra, mai un gesto di chi incassa (30/11/2026)",
+  },
+  {
     funzione: "voce_risolvi_operazione",
     parametro: "p_tipo",
     perche:
