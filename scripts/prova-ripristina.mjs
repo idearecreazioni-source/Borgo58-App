@@ -14,6 +14,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { REGOLE_DEI_FILE } from "./regole-dei-file.mjs";
 import {
   leggiConfigurazione,
   obbligatorio,
@@ -176,6 +177,12 @@ for (const [file, descrizione] of [
        create extension if not exists pg_cron;`,
       "Il rimontaggio delle estensioni"
     );
+    // 🔴 LE REGOLE DEI FILE (29/11/2026). Le quattro regole del deposito dei documenti stanno su `storage.objects`, che
+    // la copia NON porta (e' della piattaforma), ma chiamano `is_titolare()`, che sta in `public`: `drop schema public
+    // cascade` le porta via insieme a lei. Senza, il titolare non puo' caricare un file e le prove del deposito e delle
+    // segnalazioni con immagine cadono con «row-level security» (visto il 29/11 dopo il ripristino di Prova).
+    // ⚠️ Sono le stesse di `20260910000003_il_deposito_dei_documenti_riapre.sql`: una prova le tiene allineate.
+    sql(REGOLE_DEI_FILE, "Il rimontaggio delle regole dei file");
   }
 }
 
