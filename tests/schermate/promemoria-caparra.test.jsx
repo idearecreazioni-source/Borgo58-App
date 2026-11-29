@@ -33,7 +33,7 @@ vi.mock("../../src/lib/supabase", () => ({
 }));
 
 const { default: PreventivoDetail } = await import("../../src/pages/calendario/PreventivoDetail");
-const { testoCosaAccordato } = await import("../../src/pages/calendario/PromemoriaCaparra");
+const { testoCosaAccordato } = await import("../../src/pages/calendario/testoCosaAccordato");
 
 const PREVENTIVO = {
   id: "p-1",
