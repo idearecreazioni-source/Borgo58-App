@@ -202,10 +202,9 @@ export const ORFANE_PIANIFICATE = {
     versione: "20261130000002",
     perche: "la porta (il pulsante «Chiudi, pagamento in seguito» in sala) arriva con la PR2",
   },
-  incassa_conto_differito: {
-    versione: "20261130000002",
-    perche: "la porta (il gesto «Incassa» del titolare) arriva con la PR2",
-  },
+  // ⚠️ QUI NON C'È `incassa_conto_differito` (30/11/2026): il suo nome compare in `GUARDIE_ESENTI` di
+  //    `src/lib/calcoli/vocabolari.js` (la sua guardia sul mezzo di pagamento), e per questa rete un nome nel codice è una
+  //    porta: iscritta qui, la rete risponde «questa ha una porta adesso». La porta vera (il gesto «Incassa») arriva con la PR2.
   conti_da_incassare: {
     versione: "20261130000002",
     perche: "la porta (la pagina «Da incassare» in Cassa) arriva con la PR2",
