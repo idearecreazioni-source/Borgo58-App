@@ -53,6 +53,8 @@ export const ARRIVO_PER_STATO = {
   aperto: true,
   chiuso: true,
   omaggiato: true,
+  // «Da incassare» (30/11/2026): ha consumato e paga un altro giorno, quindi È ARRIVATO.
+  da_incassare: true,
   annullato: false,
 };
 
