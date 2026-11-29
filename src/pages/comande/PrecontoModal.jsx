@@ -21,9 +21,9 @@ const nomeSulConto = (item) => {
 // Preconto (§3.2, §3.2.1): l'anteprima che si porta al cliente prima di
 // battere lo scontrino.
 //
-// Tre vincoli che non sono estetici ma di legge o di sostanza:
-//  - la dicitura "DOCUMENTO NON FISCALE" e' obbligatoria (DPR 696/1996,
-//    art. 12 L. 413/1991, art. 22 DPR 633/1972);
+// Tre vincoli che non sono estetici ma di sostanza:
+//  - la dicitura "Documento non fiscale" resta sul foglio, in piccolo,
+//    in fondo;
 //  - non chiude il conto e non registra alcun pagamento;
 //  - non passa MAI dal registratore telematico, nemmeno dalla sua stampa
 //    non fiscale interna: si stampa sulla termica non fiscale del bar.
@@ -100,9 +100,6 @@ export default function PrecontoModal({ order, copertoPrice, onClose }) {
               ingrandire — *è il foglio che legge chi sta pagando* — è
               soddisfatta lo stesso. */}
           <div className="ticket-preconto stampa-ticket font-mono testo-sala bg-b58-cream-dark/30 border border-dashed border-b58-charcoal/25 rounded-lg p-3">
-            <div className="text-center font-bold tracking-wide border border-b58-gold-dark/40 bg-b58-gold/15 rounded py-1 mb-2">
-              DOCUMENTO NON FISCALE
-            </div>
             <div className="text-center font-bold">BORGO 58</div>
             <div className="text-center mb-2">
               Preconto {order.table_label} · {coperti} {coperti === 1 ? "coperto" : "coperti"}
@@ -140,10 +137,7 @@ export default function PrecontoModal({ order, copertoPrice, onClose }) {
               </div>
             )}
 
-            <div className="print:text-[12px] text-center testo-sala mt-2 leading-snug">
-              Documento non fiscale, privo di valore ai fini IVA.<br />
-              Il conto resta aperto.
-            </div>
+            <div className="print:text-[12px] text-center testo-sala mt-2">Documento non fiscale</div>
           </div>
 
           {/* ⚠️ `print:hidden`: l'avviso è per chi porta il preconto, non
