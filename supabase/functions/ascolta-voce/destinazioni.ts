@@ -99,12 +99,22 @@ export const TIPO_LISTA = "lista_spesa";
  */
 export const TIPO_LISTA_NON_DETTA = "lista_non_detta";
 
-/** Minuscolo, senza accenti, con gli spazi normalizzati. */
+/**
+ * Minuscolo, senza accenti, senza punteggiatura, con gli spazi normalizzati.
+ *
+ * 🔴 LA PUNTEGGIATURA (29/11/2026): la dettatura scrive «spesa, spicciola» con
+ * la virgola, e con la virgola il nome non era più nessuna delle due liste:
+ * l'appunto restava non approvabile anche se Alessio l'aveva detta giusta.
+ * Virgole, punti e trattini diventano spazi; il resto non cambia. ⚠️ Sbaglia
+ * ancora nel verso innocuo: ciò che non riconosce resta un appunto non
+ * approvabile, mai una lista scambiata per l'altra.
+ */
 function senzaAccenti(testo: string): string {
   return testo
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
     .replace(/[\s]+/g, " ")
     .trim();
 }

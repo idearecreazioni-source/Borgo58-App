@@ -187,6 +187,39 @@ describe("una lista che non è nessuna delle due", () => {
   });
 });
 
+describe("🔴 la dettatura mette la punteggiatura nel nome della lista (29/11/2026)", () => {
+  // Il caso vero: la dettatura ha scritto «spesa, spicciola» con la virgola e l'appunto è rimasto non approvabile.
+  it("«spesa, spicciola» va nella spesa spicciola, con virgola, punto, trattino e maiuscole", () => {
+    for (const nome of ["spesa, spicciola", "Spesa, Spicciola.", "spesa - spicciola", "La spesa; spicciola!", "lista della spesa, spicciola", "SPESA,SPICCIOLA", "  spicciola, "]) {
+      expect(versoLaLista(listaSpesa({ lista: nome })), nome).toBe("spicciola");
+      expect(destinazioneDellaLista(listaSpesa({ lista: nome })).tipo, nome).toBe(TIPO_SPICCIOLA);
+    }
+  });
+
+  it("anche la lista della spesa normale tollera la punteggiatura, e resta un'altra cosa", () => {
+    for (const nome of ["la spesa,", "Lista, della spesa", "la lista della spesa."]) {
+      expect(versoLaLista(listaSpesa({ lista: nome })), nome).toBe("spesa");
+    }
+  });
+
+  it("la punteggiatura non fa riconoscere cio' che non lo è: una lista diversa resta «altra»", () => {
+    for (const nome of ["spesa, cantina", "lista, regali", "spesa spicciola, cantina"]) {
+      expect(versoLaLista(listaSpesa({ lista: nome })), nome).toBe("altra");
+      expect(listaNominata(listaSpesa({ lista: nome })), nome).toBe(nome);
+    }
+  });
+
+  it("un nome fatto solo di punteggiatura equivale a nessun nome riconosciuto, mai a una lista scelta", () => {
+    expect(versoLaLista(listaSpesa({ lista: ",," }))).toBe("altra");
+  });
+
+  it("il tipo inventato per una lista diversa resta lo stesso di prima", () => {
+    expect(tipoLibero("lista, regali!")).toBe("lista_nominata_lista_regali");
+    expect(tipoLibero("lista regali")).toBe("lista_nominata_lista_regali");
+    expect(tipoLibero("Cantina")).toMatch(/cantina$/);
+  });
+});
+
 describe("le altre destinazioni e la filza", () => {
   it("una cosa che non è una riga di lista non viene toccata", () => {
     const temperatura = { tipo: "temperatura", dati: { gradi: 3, lista: "spesa spicciola" } };
