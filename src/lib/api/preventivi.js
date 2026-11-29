@@ -123,6 +123,12 @@ export async function foglioPreventivo(id) {
   return data;
 }
 
+export async function promemoriaCaparra(id) {
+  const { data, error } = await supabase.rpc("promemoria_caparra", { p_preventivo_id: id });
+  if (error) throw error;
+  return data;
+}
+
 // Fotografa cosa diceva il foglio, e lo restituisce. ⚠️ Serve quando si farà
 // una versione nuova: ricostruirlo dai dati di allora è impossibile, perché
 // nel frattempo i prezzi si sono mossi.
