@@ -389,6 +389,7 @@ $fn$;
 -- ----------------------------------------------------------------------------
 -- Identico a `fattura_dal_conto_guardia` (13/11/2026) tranne il primo controllo: accetta il conto chiuso OPPURE da
 -- incassare. Un conto aperto o annullato resta rifiutato.
+-- rete-guardie: fattura_dal_conto_guardia — il messaggio «Si fattura un conto chiuso e pagato» diventa «Si fattura un conto chiuso (anche da incassare)»: ora accetta anche lo stato da_incassare (scelta di Alessio del 29/11)
 create or replace function fattura_dal_conto_guardia()
 returns trigger
 language plpgsql
