@@ -195,29 +195,12 @@ export const ORFANE_PIANIFICATE = {
     versione: "20261104000005",
     perche: "chiamata dal ponte del mini-PC: scrive com'è andato il controllo regolare delle stampanti",
   },
-  // 30/11/2026: «Chiudi, pagamento in seguito», PARTE DATABASE (PR1). Le pagine (sala, «Da incassare», «Incassa») arrivano
-  // con la PR2: allora si tolgono le prime tre da qui. `conto_e_da_incassare` NON ha mai una schermata: la chiamano le
-  // policy di order_items e order_payments, non una funzione ne' un trigger, e resta qui.
-  close_order_deferred: {
-    versione: "20261130000002",
-    perche: "la porta (il pulsante «Chiudi, pagamento in seguito» in sala) arriva con la PR2",
-  },
-  // ⚠️ QUI NON C'È `incassa_conto_differito` (30/11/2026): il suo nome compare in `GUARDIE_ESENTI` di
-  //    `src/lib/calcoli/vocabolari.js` (la sua guardia sul mezzo di pagamento), e per questa rete un nome nel codice è una
-  //    porta: iscritta qui, la rete risponde «questa ha una porta adesso». La porta vera (il gesto «Incassa») arriva con la PR2.
-  conti_da_incassare: {
-    versione: "20261130000002",
-    perche: "la porta (la pagina «Da incassare» in Cassa) arriva con la PR2",
-  },
+  // 30/11/2026: «Chiudi, pagamento in seguito». Le pagine (sala, «Da incassare», «Incassa») sono arrivate con la PR2 e le
+  // funzioni con una porta sono uscite da qui. `conto_e_da_incassare` NON ha mai una schermata: la chiamano le policy di
+  // order_items e order_payments, non una funzione ne' un trigger, e resta qui.
   conto_e_da_incassare: {
     versione: "20261130000002",
     perche: "chiamata dalle policy di order_items e order_payments: non ha e non avra' una schermata",
-  },
-  // 30/11/2026: il riepilogo del registro dei conti chiusi «in seguito». La porta (la tabella per persona in «Da incassare»)
-  // arriva con la PR2: allora si toglie da qui.
-  riepilogo_chiusure_in_seguito: {
-    versione: "20261130000003",
-    perche: "la porta (il riepilogo per persona nella pagina «Da incassare») arriva con la PR2",
   },
   // ⚠️ QUI NON CI SONO `prepara_invio_fattura` e `chiudi_invio_fattura`
   //    (13/11/2026, pezzo 3), anche se le chiama la funzione online
