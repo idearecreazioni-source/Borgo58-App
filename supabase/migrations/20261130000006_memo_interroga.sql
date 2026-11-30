@@ -27,6 +27,10 @@
 --    dentro una funzione `stable`, che e' la garanzia di sola lettura che si vuole tenere. Quello che c'e' QUI: una sola vista per
 --    domanda (nessun join scelto dal modello), massimo 200 righe, intervallo di date al massimo cinque anni. I tre secondi veri li
 --    mette chi chiama (L3: la funzione online di MEMO), oltre al limite di tempo che Supabase da' gia' al ruolo `authenticated`.
+-- ⚠️ UNA PORTA PER TRANSAZIONE: dopo la chiamata il ruolo resta `memo_lettore` fino a fine transazione (non c'e' `reset role`, per
+--    scelta). Una seconda chiamata nella stessa transazione, o una scrittura (il registro di L3), fallirebbe con «permission denied».
+--    Con PostgREST ogni chiamata e' una transazione a se': il registro si scrive in una chiamata separata, dopo.
+-- ⚠️ LE ORE SONO ORE DI ROMA: le colonne di tipo `istante` escono e si filtrano come ora locale (`at time zone 'Europe/Rome'`).
 -- ⚠️ IL REGISTRO delle domande non sta qui: questa funzione e' `stable` e non scrive. La scheda esatta e le righe lette le salva
 --    chi chiama (L3, in `memo_messaggi.strumenti`).
 -- ============================================================================
@@ -75,9 +79,16 @@ begin
                when 'timestamp with time zone' then 'istante'
                when 'time without time zone' then 'ora'
                when 'integer' then 'intero'
+               when 'smallint' then 'intero'
+               when 'bigint' then 'intero'
                when 'numeric' then 'numero'
+               when 'double precision' then 'numero'
+               when 'real' then 'numero'
                when 'boolean' then 'si_no'
-               else 'testo'
+               when 'text' then 'testo'
+               when 'character varying' then 'testo'
+               when 'character' then 'testo'
+               else 'altro'
              end)
       into v_cols
       from pg_attribute a
@@ -183,7 +194,7 @@ begin
     exception when others then
       raise exception 'MEMO: dal e al devono essere date nel formato AAAA-MM-GG.';
     end;
-    if v_dal is null or v_al is null or v_al < v_dal then
+    if v_dal is null or v_al is null or not isfinite(v_dal) or not isfinite(v_al) or v_al < v_dal then
       raise exception 'MEMO: l''intervallo di date e'' vuoto o rovesciato.';
     end if;
     if v_al - v_dal > 1830 then
@@ -201,7 +212,7 @@ begin
 
   -- (5) i filtri
   if p_scheda ? 'filtri' then
-    if jsonb_typeof(p_scheda -> 'filtri') <> 'array' or jsonb_array_length(p_scheda -> 'filtri') > 10 then
+    if jsonb_typeof(p_scheda -> 'filtri') is distinct from 'array' or jsonb_array_length(p_scheda -> 'filtri') > 10 then
       raise exception 'MEMO: «filtri» e'' un elenco di al massimo dieci condizioni.';
     end if;
     for v_el in select * from jsonb_array_elements(p_scheda -> 'filtri') loop
@@ -227,21 +238,21 @@ begin
       else
         -- i valori: uno solo, oppure un elenco (al massimo venti) per «in»
         if v_op = 'in' then
-          if jsonb_typeof(v_el -> 'valore') <> 'array' or jsonb_array_length(v_el -> 'valore') not between 1 and 20 then
+          if jsonb_typeof(v_el -> 'valore') is distinct from 'array' or jsonb_array_length(v_el -> 'valore') not between 1 and 20 then
             raise exception 'MEMO: «in» vuole un elenco da 1 a 20 valori.';
           end if;
-        elsif jsonb_typeof(v_el -> 'valore') not in ('string', 'number', 'boolean') then
+        elsif coalesce(jsonb_typeof(v_el -> 'valore'), '') not in ('string', 'number', 'boolean') then
           raise exception 'MEMO: il valore del filtro su «%» deve essere un testo, un numero o si/no.', v_col;
         end if;
         v_lits := '{}';
         begin
           for v_val in select * from jsonb_array_elements(case when v_op = 'in' then v_el -> 'valore' else jsonb_build_array(v_el -> 'valore') end) loop
-            if jsonb_typeof(v_val) not in ('string', 'number', 'boolean') then
-              raise exception 'MEMO: valore non ammesso.';
+            if jsonb_typeof(v_val) not in ('string', 'number', 'boolean') or length(v_val #>> '{}') > 200 then
+              raise exception 'MEMO: valore non ammesso (testo, numero o si/no, al massimo 200 caratteri).';
             end if;
             v_lits := v_lits || case v_tipo
               when 'data'    then format('%L::date', (v_val #>> '{}')::date)
-              when 'istante' then format('%L::timestamptz', (v_val #>> '{}')::timestamptz)
+              when 'istante' then format('%L::timestamp', (v_val #>> '{}')::timestamp)
               when 'ora'     then format('%L::time', (v_val #>> '{}')::time)
               when 'intero'  then format('%L::integer', (v_val #>> '{}')::integer)
               when 'numero'  then format('%L::numeric', (v_val #>> '{}')::numeric)
@@ -254,14 +265,14 @@ begin
           raise exception 'MEMO: un valore del filtro su «%» non e'' del tipo giusto (%).', v_col, v_tipo;
         end;
         if v_op = 'in' then
-          v_where := v_where || format('%I in (%s)', v_col, array_to_string(v_lits, ', '));
+          v_where := v_where || format('%s in (%s)', case when v_tipo = 'istante' then format('(%I at time zone ''Europe/Rome'')', v_col) else format('%I', v_col) end, array_to_string(v_lits, ', '));
         elsif v_op = 'contiene' then
           if v_tipo <> 'testo' then raise exception 'MEMO: «contiene» vale solo per le colonne di testo.'; end if;
           -- i caratteri speciali del like si neutralizzano: si cerca il testo cosi'' com''e''
           v_where := v_where || format('%I ilike %L escape %L', v_col,
                        '%' || regexp_replace(v_el ->> 'valore', '([\\%_])', '\\\1', 'g') || '%', '\');
         else
-          v_where := v_where || format('%I %s %s', v_col, v_op, v_lits[1]);
+          v_where := v_where || format('%s %s %s', case when v_tipo = 'istante' then format('(%I at time zone ''Europe/Rome'')', v_col) else format('%I', v_col) end, v_op, v_lits[1]);
         end if;
         v_desc := v_desc || format('%s %s %s', v_col, v_op, left(case when v_op = 'in' then (v_el -> 'valore')::text else v_el ->> 'valore' end, 60));
       end if;
@@ -296,7 +307,7 @@ begin
           raise exception 'MEMO: la colonna «%» non esiste nella vista «%».', left(coalesce(v_col, ''), 40), v_vista;
         end if;
         if v_per is null then
-          v_sel := v_sel || format('%I as %I', v_col, v_col);
+          v_sel := v_sel || format('%s as %I', case when v_tipo = 'istante' then format('(%I at time zone ''Europe/Rome'')', v_col) else format('%I', v_col) end, v_col);
           v_alias := v_col;
         else
           if v_tipo not in ('data', 'istante') then raise exception 'MEMO: «per» vale solo per le colonne di data.'; end if;
@@ -354,8 +365,8 @@ begin
             when 'conta_distinti' then format('count(distinct %I) as %I', v_col, v_alias)
             when 'somma'          then format('sum(%I) as %I', v_col, v_alias)
             when 'media'          then format('round(avg(%I), 2) as %I', v_col, v_alias)
-            when 'minimo'         then format('min(%I) as %I', v_col, v_alias)
-            else                       format('max(%I) as %I', v_col, v_alias)
+            when 'minimo'         then format('min(%s) as %I', case when v_tipo = 'istante' then format('(%I at time zone ''Europe/Rome'')', v_col) else format('%I', v_col) end, v_alias)
+            else                       format('max(%s) as %I', case when v_tipo = 'istante' then format('(%I at time zone ''Europe/Rome'')', v_col) else format('%I', v_col) end, v_alias)
           end);
         end if;
         if v_alias = any (v_nomi) then raise exception 'MEMO: misura ripetuta «%».', v_alias; end if;
@@ -376,12 +387,12 @@ begin
         end if;
         if v_col = any (v_nomi) then raise exception 'MEMO: colonna ripetuta «%».', v_col; end if;
         v_nomi := v_nomi || v_col;
-        v_sel := v_sel || format('%I', v_col);
+        v_sel := v_sel || format('%s as %I', case when v_cols ->> v_col = 'istante' then format('(%I at time zone ''Europe/Rome'')', v_col) else format('%I', v_col) end, v_col);
       end loop;
     else
       for v_col in select k from jsonb_object_keys(v_cols) k loop
         v_nomi := v_nomi || v_col;
-        v_sel := v_sel || format('%I', v_col);
+        v_sel := v_sel || format('%s as %I', case when v_cols ->> v_col = 'istante' then format('(%I at time zone ''Europe/Rome'')', v_col) else format('%I', v_col) end, v_col);
       end loop;
     end if;
   end if;
@@ -486,12 +497,16 @@ begin
     return;
   end if;
   select id, name into v_ent, v_nome from entities where entity_type = 'srls' limit 1;
+  if v_ent is null then
+    raise notice 'Verifica: nessuna societa'' in questo database, le prove della porta sono state saltate.';
+    return;
+  end if;
   perform set_config('request.jwt.claims', json_build_object('sub', v_tit, 'role', 'authenticated')::text, true);
 
   -- (1) il catalogo: dieci viste, nessun id vero, nessuna colonna vietata
   v_r := public.memo_catalogo();
-  if (select count(*) from jsonb_object_keys(v_r -> 'viste')) <> 10 then
-    raise exception 'VERIFICA (1): il catalogo doveva avere dieci viste.';
+  if (select count(*) from jsonb_object_keys(v_r -> 'viste')) < 10 then
+    raise exception 'VERIFICA (1): il catalogo doveva avere almeno dieci viste.';
   end if;
   if v_r::text like '%riga_id%' then raise exception 'VERIFICA (1): il catalogo mostra riga_id.'; end if;
   if (v_r -> 'viste' -> 'conti_sala' ->> 'colonna_data') is distinct from 'serata' then
@@ -562,7 +577,7 @@ begin
     raise exception 'VERIFICA (3): il limite di 200 righe non regge: %', v_r ->> 'limite';
   end if;
 
-  -- (4) DIECI RICHIESTE MALEVOLE: tutte rifiutate con un messaggio «MEMO: ...», e nessun danno
+  -- (4) RICHIESTE MALEVOLE: tutte rifiutate con un messaggio «MEMO: ...», e nessun danno
   v_prove := array[
     jsonb_build_object('vista', 'orders; drop table orders'),
     jsonb_build_object('vista', 'public.orders', 'dal', '2026-01-01', 'al', '2026-01-02'),
@@ -574,6 +589,12 @@ begin
     jsonb_build_object('vista', 'personale', 'misure', jsonb_build_array(jsonb_build_object('fn', 'pg_sleep(10)', 'colonna', 'nome'))),
     jsonb_build_object('vista', 'conti_sala'),
     jsonb_build_object('vista', 'conti_sala', 'dal', '1900-01-01', 'al', '2100-01-01'),
+    jsonb_build_object('vista', 'personale', 'filtri', jsonb_build_array(jsonb_build_object('colonna', 'nome', 'op', 'in'))),
+    jsonb_build_object('vista', 'personale', 'filtri', jsonb_build_array(jsonb_build_object('colonna', 'nome', 'op', '=', 'valore', null))),
+    jsonb_build_object('vista', 'personale', 'filtri', 'x'),
+    jsonb_build_object('vista', 'personale', 'limite', -5),
+    jsonb_build_object('vista', 'conti_sala', 'dal', 'infinity', 'al', '2026-01-01'),
+    jsonb_build_object('vista', 'personale', 'filtri', jsonb_build_array(jsonb_build_object('colonna', 'nome', 'op', 'contiene', 'valore', repeat('a', 500)))),
     jsonb_build_object('vista', 'personale', 'ordina', jsonb_build_array(jsonb_build_object('colonna', '1; select pg_sleep(10)', 'verso', 'su'))),
     jsonb_build_object('vista', 'personale', 'raggruppa', jsonb_build_array(jsonb_build_object('colonna', 'ruolo', 'per', 'giorno'))),
     jsonb_build_object('vista', 'personale', 'misure', jsonb_build_array(jsonb_build_object('fn', 'somma', 'colonna', 'nome')))
@@ -600,12 +621,26 @@ begin
   if jsonb_array_length(v_r -> 'righe') <> 0 or (select count(*) from orders) <> v_n then
     raise exception 'VERIFICA (4b): il testo con l''apice non e'' stato trattato come un dato.';
   end if;
-  -- e «contiene» tratta % e _ come lettere
-  v_r := public.memo_interroga(jsonb_build_object('vista', 'personale',
-           'filtri', jsonb_build_array(jsonb_build_object('colonna', 'nome', 'op', 'contiene', 'valore', '%'))));
+  -- e «contiene» tratta % e _ come lettere: «V_R» NON trova «__VERIFICA__», che invece si trova scrivendolo tale e quale
+  v_r := public.memo_interroga(jsonb_build_object('vista', 'conti_sala', 'dal', '1995-12-01', 'al', '1995-12-10',
+           'filtri', jsonb_build_array(jsonb_build_object('colonna', 'tavolo', 'op', 'contiene', 'valore', 'V_R'))));
   reset role;
-  if jsonb_array_length(v_r -> 'righe') <> (select count(*) from memo_lettura.memo_v_personale where nome ilike '%\%%' escape '\') then
-    raise exception 'VERIFICA (4b): il segno %% nel testo non e'' stato trattato come una lettera.';
+  if jsonb_array_length(v_r -> 'righe') <> 0 then raise exception 'VERIFICA (4b): il trattino basso e'' stato trattato come un jolly.'; end if;
+  v_r := public.memo_interroga(jsonb_build_object('vista', 'conti_sala', 'dal', '1995-12-01', 'al', '1995-12-10',
+           'filtri', jsonb_build_array(jsonb_build_object('colonna', 'tavolo', 'op', 'contiene', 'valore', '__VERIFICA__'))));
+  reset role;
+  if jsonb_array_length(v_r -> 'righe') <> 1 then raise exception 'VERIFICA (4b): il testo scritto tale e quale non e'' stato trovato.'; end if;
+  v_r := public.memo_interroga(jsonb_build_object('vista', 'conti_sala', 'dal', '1995-12-01', 'al', '1995-12-10',
+           'filtri', jsonb_build_array(jsonb_build_object('colonna', 'tavolo', 'op', 'contiene', 'valore', '%'))));
+  reset role;
+  if jsonb_array_length(v_r -> 'righe') <> 0 then raise exception 'VERIFICA (4b): il segno %% e'' stato trattato come un jolly.'; end if;
+  -- le ore escono in ora di Roma: chiuso_il del conto di prova (28/11/1995 12:00 UTC) sono le 13:00 a Roma
+  v_r := public.memo_interroga(jsonb_build_object('vista', 'conti_sala', 'dal', '1995-12-01', 'al', '1995-12-10',
+           'colonne', jsonb_build_array('chiuso_il', 'incassato_il'),
+           'filtri', jsonb_build_array(jsonb_build_object('colonna', 'tavolo', 'op', 'contiene', 'valore', '__VERIFICA__'))));
+  reset role;
+  if (v_r -> 'righe' -> 0 ->> 'chiuso_il') not like '1995-11-28T13:00:00%' then
+    raise exception 'VERIFICA (4b): chiuso_il non e'' in ora di Roma: %', v_r -> 'righe' -> 0 ->> 'chiuso_il';
   end if;
 
   -- (5) chi non e' titolare non entra

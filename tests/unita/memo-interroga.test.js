@@ -47,7 +47,7 @@ describe("memo_interroga: le regole della porta", () => {
     expect(SQL).toContain("DOMANDA 2");
     expect(SQL).toContain("DOMANDA 1");
     expect(SQL).toContain("DOMANDA 3");
-    expect(SQL).toContain("DIECI RICHIESTE MALEVOLE");
+    expect(SQL).toContain("RICHIESTE MALEVOLE");
     expect(SQL).toContain("pretendi_nessun_residuo");
   });
 });
