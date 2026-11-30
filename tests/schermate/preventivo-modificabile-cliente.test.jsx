@@ -108,8 +108,8 @@ describe("preventivo modificabile davanti al cliente", () => {
     expect(finte.salva.mock.calls[0][0].righe).toEqual(expect.arrayContaining([
       expect.objectContaining({ recipe_id: "r-1", porzioni_per_persona: 0.5 }),
     ]));
-    fireEvent.change(screen.getByDisplayValue("1"), { target: { value: "0" } });
-    fireEvent.blur(screen.getByDisplayValue("0"));
+    fireEvent.change(porzioni, { target: { value: "0" } });
+    fireEvent.blur(porzioni);
     // zero vale una porzione, che è già il valore salvato: non c'è niente da scrivere
     await new Promise((r) => setTimeout(r, 30));
     expect(finte.salva).toHaveBeenCalledTimes(1);
@@ -167,8 +167,7 @@ describe("preventivo modificabile davanti al cliente", () => {
     const sorgente = readFileSync("src/pages/calendario/PreventivoDetail.jsx", "utf8");
     expect(sorgente).toContain("<VistaCliente\n            prev={senzaCosti(prev)}");
     const funzione = sorgente.slice(sorgente.indexOf("function senzaCosti"), sorgente.indexOf("function VistaCliente"));
-    expect(funzione).toContain("costo_cibo");
-    expect(funzione).toContain("costo_rilevato_il");
+    expect(funzione).toContain("costo|food_cost|margine");
   });
 
   it("uscire da un campo senza cambiarlo non salva e non fa comparire l'avviso del prezzo a mano", async () => {
@@ -185,6 +184,58 @@ describe("preventivo modificabile davanti al cliente", () => {
   it("la pagina del preventivo vive solo dietro il titolare", () => {
     const app = readFileSync("src/App.jsx", "utf8");
     expect(app).toContain('path="/calendario-eventi/preventivi/:id" element={<RequireTitolare><PreventivoDetail /></RequireTitolare>}');
+  });
+
+  it("senza prezzo scritto a mano o con il preventivo in bozza gli avvisi non ci sono, anche dopo una modifica", async () => {
+    apri({ ...PREVENTIVO, stato: "bozza", prezzo_a_persona_scavalcato: null });
+    await attesa();
+    fireEvent.click(screen.getAllByRole("button", { name: "Togli" })[0]);
+    await waitFor(() => expect(finte.salva).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText(/già stato accettato/)).toBeNull();
+    expect(screen.queryByText(/Vuoi tornare al prezzo calcolato/)).toBeNull();
+  });
+
+  it("una quantità negativa non si salva, e le altre righe restano com'erano quando se ne cambia una", async () => {
+    apri();
+    await attesa();
+    const porzioni = screen.getByDisplayValue("1");
+    fireEvent.change(porzioni, { target: { value: "-2" } });
+    fireEvent.blur(porzioni);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(finte.salva).not.toHaveBeenCalled();
+    fireEvent.change(porzioni, { target: { value: "0.5" } });
+    fireEvent.blur(porzioni);
+    await waitFor(() => expect(finte.salva).toHaveBeenCalledTimes(1));
+    const righe = finte.salva.mock.calls[0][0].righe;
+    expect(righe).toHaveLength(2);
+    expect(righe.find((r) => r.descrizione === "Fiori")).toMatchObject({ natura: "extra", quantita: 1, prezzo: 20 });
+  });
+
+  it("il pulsante «In più» resta fermo con nome o prezzo vuoti", async () => {
+    apri();
+    await attesa();
+    const aggiungi = screen.getAllByRole("button", { name: "Aggiungi" })[1];
+    expect(aggiungi.disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText("Cosa"), { target: { value: "Musica" } });
+    expect(aggiungi.disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText("€"), { target: { value: "35" } });
+    expect(aggiungi.disabled).toBe(false);
+  });
+
+  it("se la versione nuova non si crea l'errore si vede", async () => {
+    finte.versione.mockRejectedValueOnce(new Error("versione non creata"));
+    apri({ ...PREVENTIVO, stato: "accettato" });
+    await attesa();
+    fireEvent.click(screen.getByRole("button", { name: "Fai una versione nuova" }));
+    expect(await screen.findByText("versione non creata")).toBeTruthy();
+  });
+
+  it("si apre sempre sulla vista del cliente", async () => {
+    apri();
+    await attesa();
+    expect(screen.getByText("Il menu concordato")).toBeTruthy();
+    expect(screen.queryByText("Quanto mi costa")).toBeNull();
   });
 
   it("nasconde controlli e avvisi dalla stampa", async () => {

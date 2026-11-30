@@ -323,7 +323,6 @@ export default function PreventivoDetail() {
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mt-3 mb-6">
         <input
           value={prev.cliente_nome}
-          disabled={salvando}
           onChange={(e) => setPrev({ ...prev, cliente_nome: e.target.value })}
           onBlur={(e) => salva({ cliente_nome: e.target.value })}
           className="font-display text-2xl text-b58-charcoal bg-transparent border-b border-transparent hover:border-b58-charcoal/20 focus:border-b58-terracotta focus:outline-none w-full"
@@ -338,7 +337,6 @@ export default function PreventivoDetail() {
             <input
               type="date"
               value={prev.data_evento ?? ""}
-              disabled={salvando}
               onChange={(e) => salva({ data_evento: e.target.value })}
               className={`${inputClass} campo-data`}
             />
@@ -352,7 +350,6 @@ export default function PreventivoDetail() {
             <input
               type="time"
               value={(prev.ora_evento ?? "").slice(0, 5)}
-              disabled={salvando}
               onChange={(e) => salva({ ora_evento: e.target.value || null })}
               className={`${inputClass} campo-ora`}
             />
@@ -363,7 +360,6 @@ export default function PreventivoDetail() {
               type="number"
               min="1"
               value={prev.persone}
-              disabled={salvando}
               onChange={(e) => setPrev({ ...prev, persone: e.target.value })}
               onBlur={(e) => salva({ persone: Number(e.target.value) || 1 })}
               className={inputClass}
@@ -379,7 +375,6 @@ export default function PreventivoDetail() {
             <input
               type="date"
               value={prev.valido_fino_al ?? ""}
-              disabled={salvando}
               onChange={(e) => salva({ valido_fino_al: e.target.value || null })}
               className={`${inputClass} campo-data`}
             />
@@ -388,7 +383,6 @@ export default function PreventivoDetail() {
             <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1">Telefono</label>
             <input
               value={prev.cliente_telefono ?? ""}
-              disabled={salvando}
               onChange={(e) => setPrev({ ...prev, cliente_telefono: e.target.value })}
               onBlur={(e) => salva({ cliente_telefono: e.target.value })}
               className={inputClass}
@@ -413,10 +407,15 @@ export default function PreventivoDetail() {
             righeExtra={righeExtra}
             piatti={piatti}
             salvando={salvando}
+            erroreSalva={errore}
             salva={salva}
             onVersione={async () => {
-              const nuovo = await nuovaVersionePreventivo(id);
-              window.location.href = `/calendario-eventi/preventivi/${nuovo}`;
+              try {
+                const nuovo = await nuovaVersionePreventivo(id);
+                window.location.href = `/calendario-eventi/preventivi/${nuovo}`;
+              } catch (e) {
+                setErrore(e.message);
+              }
             }}
           />
           {/* 🔴 TRE GESTI, TRE PULSANTI, e non si somigliano apposta: il
@@ -528,11 +527,11 @@ function numeroInternazionale(telefono) {
 // 🔴 Alla vista del cliente il preventivo arriva SENZA i numeri di costo che la tabella porta con sé (`select *`):
 // non basta non disegnarli, non devono nemmeno stare nelle proprietà della vista che si apre davanti al cliente.
 function senzaCosti(prev) {
-  const { costo_cibo: _costoCibo, costo_rilevato_il: _costoRilevatoIl, ...resto } = prev;
-  return resto;
+  // Per NOME della colonna, non per elenco: una colonna di costo aggiunta domani (costo_*, food_cost_*, margine_*) resta fuori da sola.
+  return Object.fromEntries(Object.entries(prev).filter(([nome]) => !/costo|food_cost|margine/i.test(nome)));
 }
 
-function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, piatti, salvando, salva, onVersione }) {
+function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, piatti, salvando, erroreSalva, salva, onVersione }) {
   const [nuovoPiatto, setNuovoPiatto] = useState("");
   const [extraNome, setExtraNome] = useState("");
   const [extraPrezzo, setExtraPrezzo] = useState("");
@@ -557,7 +556,9 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
         {menuModificato && prev.prezzo_a_persona_scavalcato != null && (
           <div className="rounded-lg bg-b58-olive/10 px-3 py-2 testo-sala text-b58-charcoal">
             <p>Il prezzo a persona è quello scritto da te e non cambia con il menu. Vuoi tornare al prezzo calcolato?</p>
-            <button type="button" onClick={() => salva({ prezzo_a_persona_scavalcato: null })} disabled={salvando} className="tocco-testo testo-sala text-b58-charcoal underline hover:text-b58-terracotta-dark-testo disabled:opacity-60">
+            <button type="button" onClick={async () => {
+              if (await salva({ prezzo_a_persona_scavalcato: null })) setMenuModificato(false);
+            }} disabled={salvando} className="tocco-testo testo-sala text-b58-charcoal underline hover:text-b58-terracotta-dark-testo disabled:opacity-60">
               Torna al prezzo calcolato
             </button>
           </div>
@@ -572,14 +573,15 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
             <span className="flex-1">{r.recipe?.name ?? r.descrizione ?? "—"}</span>
             <span className="print:hidden flex items-center gap-2">
               <input
-                key={`${r.id}-${r.porzioni_per_persona}-${salvando}`}
+                key={`${r.id}-${r.porzioni_per_persona}-${erroreSalva}`}
                 type="number"
                 step="0.05"
                 min="0.05"
                 defaultValue={Number(r.porzioni_per_persona)}
                 onBlur={(e) => {
                   // ⚠️ Solo se è cambiato: un tocco che esce dal campo senza cambiare niente non deve salvare né far comparire avvisi.
-                  const porzioni = Number(e.target.value) || 1;
+                  const scritto = Number(e.target.value);
+                  const porzioni = scritto > 0 ? scritto : 1;
                   if (porzioni !== Number(r.porzioni_per_persona)) cambiaRiga(r.id, { porzioni_per_persona: porzioni });
                 }}
                 disabled={salvando}
@@ -626,7 +628,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                 <span>{formatEUR(Number(r.prezzo) * Number(r.quantita))}</span>
                 <span className="print:hidden flex items-center gap-2 ml-3">
                   <input
-                    key={`${r.id}-${r.descrizione}-${salvando}`}
+                    key={`${r.id}-${r.descrizione}-${erroreSalva}`}
                     defaultValue={r.descrizione}
                     onBlur={(e) => {
                       const descrizione = e.target.value.trim();
@@ -636,7 +638,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                     className="w-32 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala disabled:opacity-60"
                   />
                   <input
-                    key={`${r.id}-${r.prezzo}-${salvando}`}
+                    key={`${r.id}-${r.prezzo}-${erroreSalva}`}
                     type="number"
                     step="0.01"
                     defaultValue={Number(r.prezzo)}
