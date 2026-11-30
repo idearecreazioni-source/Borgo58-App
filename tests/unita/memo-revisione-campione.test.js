@@ -33,6 +33,13 @@ describe("la revisione del lunedì", () => {
     expect(sql).toContain("'45 1,2 * * 1'");
   });
 
+  it("niente falsi allarmi: confronto con tolleranza, risposte troncate non confrontate, tempo massimo del giro", () => {
+    expect(sql).toContain("abs(a - b) > 0.011");
+    expect(sql).toContain("r.tronc = 'true'::jsonb");
+    expect(sql).toContain("interval '4 minutes'");
+    expect(sql).toContain("set local statement_timeout = '10min'");
+  });
+
   it("un controllo che tace perché è rotto è il caso peggiore: avviso d'errore, battito e sentinella", () => {
     expect(sql).toContain("'memo_revisione_errore'");
     expect(sql).toContain("insert into stato_lavori (nome, ultimo_successo) values ('memo_revisione', now())");
@@ -43,7 +50,8 @@ describe("la revisione del lunedì", () => {
     expect(sql).toContain("revoke all on function lancia_revisione_memo(boolean) from public, anon, authenticated;");
     expect(sql).toContain("revoke all on function memo_rivedi_letture_libere(timestamptz, boolean, integer, uuid) from public, anon, authenticated;");
     expect(sql).toContain("for select to authenticated using ((select is_titolare()))");
-    expect(sql).not.toMatch(/grant (select|insert|update|delete|execute)/i);
+    expect(sql).toContain("revoke all on memo_revisioni from anon, authenticated;");
+    expect(sql).not.toMatch(/grant (insert|update|delete|execute)/i);
   });
 
   it("il blocco di verifica prova la risposta sbagliata inserita apposta e non lascia residui", () => {

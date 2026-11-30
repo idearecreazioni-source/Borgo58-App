@@ -25,7 +25,7 @@
 -- ⚠️ La porta lascia il ruolo di sola lettura fino a fine transazione: ogni rilancio avviene dentro un blocco che si annulla
 --    apposta, cosi' il ruolo torna com'era e se ne possono rifare molti di fila.
 -- ⚠️ Un controllo che tace perche' e' rotto e' il caso peggiore: il lavoro lascia il battito (`stato_lavori`), la sentinella
---    lo sorveglia (se non gira per piu' di 8 giorni lo dice), e un errore a meta' ha il suo avviso.
+--    lo sorveglia (se non gira per piu' di 8 giorni lo dice), e un errore a meta' ha il suo avviso. (I numeri dell'avviso sono quelli della lettura rifatta, mai nomi.)
 --
 -- Solo lettura dei dati di MEMO, niente intelligenza artificiale (costo zero), nessun dato personale nell'avviso.
 -- =====================================================================
@@ -44,6 +44,8 @@ create table if not exists memo_revisioni (
 comment on table memo_revisioni is
   'La revisione a campione delle risposte di MEMO che usano la lettura libera: ogni lunedi'' la scheda salvata si rifa e si confrontano i numeri. Scritta solo da memo_rivedi_letture_libere(). Leggibile dal titolare.';
 comment on column memo_revisioni.esito is 'uguale, cambiata (periodo non chiuso), diversa (periodo chiuso: avviso), non_rifatta, non_confrontabile.';
+comment on constraint memo_revisione_esito_noto on memo_revisioni is
+  'L''esito di una revisione e'' uno solo tra: uguale, cambiata, diversa, non_rifatta, non_confrontabile.';
 create index if not exists idx_memo_revisioni_data on memo_revisioni (eseguita_il desc);
 create index if not exists idx_memo_revisioni_messaggio on memo_revisioni (messaggio_id);
 
@@ -51,6 +53,9 @@ alter table memo_revisioni enable row level security;
 drop policy if exists memo_revisioni_leggi on memo_revisioni;
 create policy memo_revisioni_leggi on memo_revisioni
   for select to authenticated using ((select is_titolare()));
+-- solo lettura per il titolare: nessuna scrittura da fuori, nemmeno bloccata dalla sola RLS
+revoke all on memo_revisioni from anon, authenticated;
+grant select on memo_revisioni to authenticated;
 
 -- ---------------------------------------------------------------------
 -- I numeri di una risposta della porta: tutte le celle numeriche, arrotondate al centesimo, in ordine crescente
@@ -99,7 +104,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_titolare, 'role', 'authenticated')::text, true);
 
   for r in
-    select m.id as mid, m.creato_il, (e.value ->> 'rif') as rif, e.value -> 'scheda' as scheda, e.value -> 'numeri' as numeri
+    select m.id as mid, m.creato_il, (e.value ->> 'rif') as rif, e.value -> 'scheda' as scheda, e.value -> 'numeri' as numeri, e.value -> 'troncato' as tronc
       from memo_messaggi m
       cross join lateral jsonb_array_elements(case when jsonb_typeof(m.strumenti) = 'array' then m.strumenti else '[]'::jsonb end) e(value)
      where m.ruolo = 'memo'
@@ -112,6 +117,8 @@ begin
      order by random()
      limit (case when p_tutte then null else greatest(coalesce(p_quanti, 5), 1) end)
   loop
+    -- tempo massimo del giro: il resto si recupera il lunedi' dopo (la prima settimana «tutte» resta accesa finche' serve)
+    if clock_timestamp() - v_ora > interval '4 minutes' then exit; end if;
     v_ris := null; v_err := null; v_esito := null; v_det := null; v_nuovi := null; v_salvati := null;
 
     -- il rilancio dentro un blocco che si annulla: la porta passa al ruolo di sola lettura fino a fine transazione
@@ -125,6 +132,9 @@ begin
     if v_err is not null then
       v_esito := 'non_rifatta';
       v_det := left(v_err, 300);
+    elsif r.tronc = 'true'::jsonb then
+      v_esito := 'non_confrontabile';
+      v_det := 'La risposta era troncata (piu'' di 200 righe): le prime righe possono cambiare ordine tra una lettura e l''altra.';
     elsif r.numeri is null or jsonb_typeof(r.numeri) <> 'array' then
       v_esito := 'non_confrontabile';
       v_det := 'La risposta non porta l''elenco dei numeri visti dalla chat (e'' di prima della revisione, o ne ha troppi).';
@@ -132,11 +142,17 @@ begin
       v_nuovi := memo_numeri_di(v_ris -> 'righe');
       select coalesce(array_agg(round(x.value::numeric, 2) order by round(x.value::numeric, 2)), '{}'::numeric[])
         into v_salvati from jsonb_array_elements_text(r.numeri) x(value);
-      if v_nuovi = v_salvati then
+      -- confronto con tolleranza: la chat arrotonda in JavaScript, il database con round(): a meta' centesimo possono differire di 0,01
+      if coalesce(array_length(v_nuovi, 1), 0) = coalesce(array_length(v_salvati, 1), 0)
+         and not exists (select 1 from unnest(v_nuovi, v_salvati) as t(a, b) where abs(a - b) > 0.011) then
         v_esito := 'uguale';
       else
         -- «chiuso» = il periodo finisce PRIMA del giorno in cui la chat ha risposto: i numeri non dovrebbero piu' cambiare
-        v_chiuso := (r.scheda ? 'al') and (r.scheda ->> 'al')::date < (r.creato_il at time zone 'Europe/Rome')::date;
+        begin
+          v_chiuso := (r.scheda ? 'al') and (r.scheda ->> 'al')::date < (r.creato_il at time zone 'Europe/Rome')::date;
+        exception when others then
+          v_chiuso := false;
+        end;
         v_esito := case when v_chiuso then 'diversa' else 'cambiata' end;
         v_det := 'La chat aveva visto ' || coalesce(array_to_string(v_salvati[1:12], ', '), '-')
               || ' e oggi la stessa scheda da'' ' || coalesce(array_to_string(v_nuovi[1:12], ', '), '-')
@@ -228,7 +244,7 @@ on conflict (nome_lavoro) do nothing;
 insert into stato_lavori (nome, ultimo_successo) values ('memo_revisione', now())
 on conflict (nome) do nothing;
 
-select cron.schedule('memo-revisione-settimanale', '45 1,2 * * 1', $$select lancia_revisione_memo();$$);
+select cron.schedule('memo-revisione-settimanale', '45 1,2 * * 1', $$set local statement_timeout = '10min'; select lancia_revisione_memo();$$);
 
 -- ---------------------------------------------------------------------
 -- Verifica: una risposta SBAGLIATA inserita apposta viene vista; quella giusta no. Non manda niente su Telegram. Zero residui.
