@@ -406,7 +406,7 @@ export default function PreventivoDetail() {
       {vista === VISTA_CLIENTE ? (
         <>
           <VistaCliente
-            prev={prev}
+            prev={senzaCosti(prev)}
             prezzoAPersona={prezzo?.prezzo_a_persona ?? null}
             totale={prezzo?.prezzo_a_persona == null ? null : Number(prezzo.prezzo_a_persona) * prev.persone}
             righeCibo={righeCibo}
@@ -525,6 +525,13 @@ function numeroInternazionale(telefono) {
 // «food cost»: al cliente si mostra il prezzo, non come è stato costruito.
 // La stessa frase che il database restituisce per Alessio — «10,00 € di cibo
 // diventano 40,00 €» — qui non si scrive.
+// 🔴 Alla vista del cliente il preventivo arriva SENZA i numeri di costo che la tabella porta con sé (`select *`):
+// non basta non disegnarli, non devono nemmeno stare nelle proprietà della vista che si apre davanti al cliente.
+function senzaCosti(prev) {
+  const { costo_cibo: _costoCibo, costo_rilevato_il: _costoRilevatoIl, ...resto } = prev;
+  return resto;
+}
+
 function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, piatti, salvando, salva, onVersione }) {
   const [nuovoPiatto, setNuovoPiatto] = useState("");
   const [extraNome, setExtraNome] = useState("");
@@ -570,7 +577,11 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                 step="0.05"
                 min="0.05"
                 defaultValue={Number(r.porzioni_per_persona)}
-                onBlur={(e) => cambiaRiga(r.id, { porzioni_per_persona: Number(e.target.value) || 1 })}
+                onBlur={(e) => {
+                  // ⚠️ Solo se è cambiato: un tocco che esce dal campo senza cambiare niente non deve salvare né far comparire avvisi.
+                  const porzioni = Number(e.target.value) || 1;
+                  if (porzioni !== Number(r.porzioni_per_persona)) cambiaRiga(r.id, { porzioni_per_persona: porzioni });
+                }}
                 disabled={salvando}
                 className="w-20 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala-grande disabled:opacity-60"
               />
@@ -619,7 +630,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                     defaultValue={r.descrizione}
                     onBlur={(e) => {
                       const descrizione = e.target.value.trim();
-                      if (descrizione) cambiaRiga(r.id, { descrizione });
+                      if (descrizione && descrizione !== r.descrizione) cambiaRiga(r.id, { descrizione });
                     }}
                     disabled={salvando}
                     className="w-32 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala disabled:opacity-60"
@@ -630,7 +641,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                     step="0.01"
                     defaultValue={Number(r.prezzo)}
                     onBlur={(e) => {
-                      if (e.target.value !== "") cambiaRiga(r.id, { prezzo: Number(e.target.value) });
+                      if (e.target.value !== "" && Number(e.target.value) !== Number(r.prezzo)) cambiaRiga(r.id, { prezzo: Number(e.target.value) });
                     }}
                     disabled={salvando}
                     className="w-24 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala disabled:opacity-60"

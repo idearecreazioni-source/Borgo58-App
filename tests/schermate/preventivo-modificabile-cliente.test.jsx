@@ -110,10 +110,9 @@ describe("preventivo modificabile davanti al cliente", () => {
     ]));
     fireEvent.change(screen.getByDisplayValue("1"), { target: { value: "0" } });
     fireEvent.blur(screen.getByDisplayValue("0"));
-    await waitFor(() => expect(finte.salva).toHaveBeenCalledTimes(2));
-    expect(finte.salva.mock.calls[1][0].righe).toEqual(expect.arrayContaining([
-      expect.objectContaining({ recipe_id: "r-1", porzioni_per_persona: 1 }),
-    ]));
+    // zero vale una porzione, che è già il valore salvato: non c'è niente da scrivere
+    await new Promise((r) => setTimeout(r, 30));
+    expect(finte.salva).toHaveBeenCalledTimes(1);
   });
 
   it("toglie un piatto e aggiunge una voce in più senza ricetta", async () => {
@@ -162,6 +161,30 @@ describe("preventivo modificabile davanti al cliente", () => {
     fireEvent.click(screen.getByRole("button", { name: "Torna al prezzo calcolato" }));
     await waitFor(() => expect(finte.salva).toHaveBeenCalledTimes(2));
     expect(finte.salva.mock.calls[1][0].testata.prezzo_a_persona_scavalcato).toBeNull();
+  });
+
+  it("🔴 alla vista cliente il preventivo arriva senza i numeri di costo che la tabella porta con sé", () => {
+    const sorgente = readFileSync("src/pages/calendario/PreventivoDetail.jsx", "utf8");
+    expect(sorgente).toContain("<VistaCliente\n            prev={senzaCosti(prev)}");
+    const funzione = sorgente.slice(sorgente.indexOf("function senzaCosti"), sorgente.indexOf("function VistaCliente"));
+    expect(funzione).toContain("costo_cibo");
+    expect(funzione).toContain("costo_rilevato_il");
+  });
+
+  it("uscire da un campo senza cambiarlo non salva e non fa comparire l'avviso del prezzo a mano", async () => {
+    apri({ ...PREVENTIVO, prezzo_a_persona_scavalcato: 40 });
+    await attesa();
+    fireEvent.blur(screen.getByDisplayValue("1"));
+    fireEvent.blur(screen.getByDisplayValue("Fiori"));
+    fireEvent.blur(screen.getByDisplayValue("20"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(finte.salva).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Vuoi tornare al prezzo calcolato/)).toBeNull();
+  });
+
+  it("la pagina del preventivo vive solo dietro il titolare", () => {
+    const app = readFileSync("src/App.jsx", "utf8");
+    expect(app).toContain('path="/calendario-eventi/preventivi/:id" element={<RequireTitolare><PreventivoDetail /></RequireTitolare>}');
   });
 
   it("nasconde controlli e avvisi dalla stampa", async () => {
