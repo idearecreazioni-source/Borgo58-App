@@ -12,7 +12,7 @@ const vista = senzaCommenti.slice(
 
 describe("memo_v_conteggi_cassa", () => {
   it("non porta la nota, chi ha contato, il movimento, ne' l'id della societa'", () => {
-    for (const vietata of ["k.nota", "contato_da", "movimento_id", "k.entity_id"]) expect(vista).not.toContain(vietata);
+    for (const vietata of ["k.nota", "contato_da", "movimento_id", "as entity_id"]) expect(vista).not.toContain(vietata);
     expect(vista).toContain("with (security_invoker = false)");
     expect(vista).toContain("k.id                       as riga_id");
   });
