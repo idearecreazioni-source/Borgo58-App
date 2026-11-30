@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   riepilogoChiusureInSeguito: vi.fn(),
   incassaContoDifferito: vi.fn(),
   nomeContoDaIncassare: vi.fn(),
+  avvisoIncassoInMeseChiuso: vi.fn(),
   caparraDelConto: vi.fn(),
 }));
 vi.mock("../../src/lib/api/orders", () => api);
@@ -48,6 +49,7 @@ describe("Da incassare", () => {
     api.caparraDelConto.mockResolvedValue(null);
     api.incassaContoDifferito.mockResolvedValue(null);
     api.nomeContoDaIncassare.mockResolvedValue(undefined);
+    api.avvisoIncassoInMeseChiuso.mockResolvedValue(null);
   });
 
   it("mostra il conto: tavolo, importo, da quanti giorni aspetta, chi l'ha chiuso, i piatti", async () => {
@@ -198,5 +200,23 @@ describe("Da incassare", () => {
     await waitFor(() => expect(btn.disabled).toBe(false));
     fireEvent.click(btn);
     await waitFor(() => expect(api.contiDaIncassare).toHaveBeenCalledTimes(2));
+  });
+
+  it("🔴 se il mese del consumo e' chiuso lo dice, e NON blocca l'incasso", async () => {
+    api.avvisoIncassoInMeseChiuso.mockResolvedValue("Questo conto e' stato consumato il 28/11/2026 e quel mese e' gia' chiuso.");
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    await waitFor(() => expect(document.querySelector("[data-avviso-mese-chiuso]")).toBeTruthy());
+    const btn = await screen.findByText("Incassato in contanti");
+    await waitFor(() => expect(btn.disabled).toBe(false));
+  });
+
+  it("senza avviso non scrive nessun riquadro", async () => {
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    await screen.findByText("Incassato in contanti");
+    expect(document.querySelector("[data-avviso-mese-chiuso]")).toBeNull();
   });
 });

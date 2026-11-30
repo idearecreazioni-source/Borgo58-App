@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import Didascalia from "../../components/Didascalia";
 import {
+  avvisoIncassoInMeseChiuso,
   caparraDelConto,
   contiDaIncassare,
   incassaContoDifferito,
@@ -31,6 +32,8 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
   const [scelta, setScelta] = useState(null);
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState("");
+  // Una frase che dice se il mese del consumo e' gia' chiuso. NON blocca niente.
+  const [avviso, setAvviso] = useState(null);
 
   const leggiCaparra = useCallback(() => {
     setCaparra(null);
@@ -42,6 +45,12 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
   useEffect(() => {
     leggiCaparra();
   }, [leggiCaparra]);
+
+  useEffect(() => {
+    // SILENZIO MOTIVATO: l'avviso e' un di piu' che non blocca l'incasso; se non si legge non si scrive, e l'incasso e i numeri
+    // restano quelli di sempre (i soldi entrano comunque nel giorno dell'incasso).
+    avvisoIncassoInMeseChiuso(conto.order_id).then(setAvviso).catch(() => setAvviso(null));
+  }, [conto.order_id]);
 
   const siPuoScalare = Boolean(caparra && caparra.si_puo_scalare);
   const aspetta = caparra === null || nonLetto(caparra) || (siPuoScalare && scelta === null);
@@ -105,6 +114,11 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
             </div>
           )}
         </div>
+      )}
+      {avviso && (
+        <p role="note" className="testo-sala text-b58-charcoal bg-b58-cream-dark rounded-lg px-3 py-2" data-avviso-mese-chiuso>
+          {avviso}
+        </p>
       )}
       {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
       <div className="flex flex-wrap gap-2">

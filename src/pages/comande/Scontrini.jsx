@@ -45,13 +45,20 @@ export default function Scontrini() {
       // giorno, che è prima di qualunque servizio.
       const { data, error } = await supabase
         .from("orders")
-        .select("id, table_label, closed_at, documento_fiscale, documento_numero, coperti")
+        .select("id, table_label, closed_at, incassato_il, documento_fiscale, documento_numero, coperti")
         .in("status", ["chiuso", "omaggiato"])
-        .gte("closed_at", `${s}T00:00:00`)
+        // ⚠️ Un conto chiuso «in seguito» e incassato oggi e' di OGGI anche se consumato giorni fa: lo scontrino si fa ora.
+        .or(`closed_at.gte.${s}T00:00:00,incassato_il.gte.${s}T00:00:00`)
         .order("closed_at", { ascending: false })
         .limit(100);
       if (error) throw error;
-      setConti(data ?? []);
+      // Il momento che si mostra e' quello dell'incasso, se c'e' (un conto normale non ce l'ha: resta la chiusura).
+      // L'ordine e' quello del momento che si mostra: l'incasso, se c'e'.
+      setConti(
+        (data ?? [])
+          .map((c) => ({ ...c, closed_at: c.incassato_il ?? c.closed_at }))
+          .sort((x, y) => String(y.closed_at).localeCompare(String(x.closed_at)))
+      );
     } catch (e) {
       // ⚠️ Non si disegna un elenco vuoto quando la lettura è fallita:
       // «non ci sono conti» e «non lo so» sono due cose diverse.
