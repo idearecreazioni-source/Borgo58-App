@@ -195,13 +195,15 @@ begin
 
   select id into v_forn from suppliers order by created_at limit 1;
 
+  -- ⚠️ Il giorno e' quello di Roma (oggi_a_roma), non `now()`: di notte i due
+  -- differiscono di uno e il test cadeva. Mezzogiorno di Roma, 40 giorni fa.
   -- ⚠️ QUARANTA giorni di fermo, non undici: con un valore appena sopra la
   -- soglia, «ferma» e «non ferma» darebbero quasi lo stesso numero e la
   -- prova passerebbe anche col confronto sbagliato di un giorno.
   insert into stock_lots (ingredient_id, supplier_id, quantity_received, quantity_remaining, received_at)
-  values (v_ing_con, v_forn, 5, 5, now() - interval '40 days') returning id into v_lotto_c;
+  values (v_ing_con, v_forn, 5, 5, (((oggi_a_roma() - 40)::timestamp + interval '12 hours') at time zone 'Europe/Rome')) returning id into v_lotto_c;
   insert into stock_lots (ingredient_id, supplier_id, quantity_received, quantity_remaining, received_at)
-  values (v_ing_senza, v_forn, 5, 5, now() - interval '40 days') returning id into v_lotto_s;
+  values (v_ing_senza, v_forn, 5, 5, (((oggi_a_roma() - 40)::timestamp + interval '12 hours') at time zone 'Europe/Rome')) returning id into v_lotto_s;
 
   -- (a) Quella CON durata risulta ferma in tutti e due gli elenchi.
   if not exists (select 1 from partite_ferme() where lotto_id = v_lotto_c) then
