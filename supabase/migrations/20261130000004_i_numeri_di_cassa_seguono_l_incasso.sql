@@ -665,12 +665,20 @@ begin
   select * into v_r from misure_del_mese(v_ent, 1995, 12);
   if v_r.conti_chiusi < 1 or v_r.ricavi < 20 then raise exception 'VERIFICA (3): il mese dell''incasso non ha il conto: %', v_r; end if;
   select * into v_r from misure_del_mese(v_ent, 1995, 11);
-  if v_r.conti_chiusi <> 0 or v_r.ricavi <> 0 then raise exception 'VERIFICA (3): il mese del consumo ha ancora il conto: %', v_r; end if;
+  if coalesce(v_r.conti_chiusi, 0) <> 0 or coalesce(v_r.ricavi, 0) <> 0 then raise exception 'VERIFICA (3): il mese del consumo ha ancora il conto: %', v_r; end if;
 
   -- (4) l'avviso: niente da dire su un conto gia' incassato
   if avviso_incasso_in_mese_chiuso(v_c) is not null then
     raise exception 'VERIFICA (4): avviso su un conto non da incassare.';
   end if;
+
+  -- (5) le altre funzioni cambiate compilano e girano come titolare (il risultato non conta: conta che non si rompano)
+  perform count(*) from conti_fiscalizzati(v_ent, date '1995-12-01', date '1995-12-10');
+  perform count(*) from conti_fiscalizzati_in_ritardo(v_ent, date '1995-12-01', date '1995-12-10');
+  perform count(*) from conti_senza_quadratura(v_ent);
+  perform count(*) from ricavi_non_fiscalizzati(v_ent, 1995);
+  perform count(*) from pos_in_transito(v_ent);
+  perform count(*) from quadratura_fiscale(v_ent, date '1995-12-01', date '1995-12-10');
 
   -- Pulizia: per identificativo, dentro l'ordine giusto.
   v_ids := array[v_c::text]

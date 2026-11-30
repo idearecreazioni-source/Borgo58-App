@@ -53,7 +53,12 @@ export default function Scontrini() {
         .limit(100);
       if (error) throw error;
       // Il momento che si mostra e' quello dell'incasso, se c'e' (un conto normale non ce l'ha: resta la chiusura).
-      setConti((data ?? []).map((c) => ({ ...c, closed_at: c.incassato_il ?? c.closed_at })));
+      // L'ordine e' quello del momento che si mostra: l'incasso, se c'e'.
+      setConti(
+        (data ?? [])
+          .map((c) => ({ ...c, closed_at: c.incassato_il ?? c.closed_at }))
+          .sort((x, y) => String(y.closed_at).localeCompare(String(x.closed_at)))
+      );
     } catch (e) {
       // ⚠️ Non si disegna un elenco vuoto quando la lettura è fallita:
       // «non ci sono conti» e «non lo so» sono due cose diverse.
