@@ -47,7 +47,7 @@ Copia → migrazioni 0006…0011 → funzione `memo-chat`. Solo con il sì scrit
 
 # Quarta vista: la prima nota (30/11/2026)
 
-**Migrazione 20261130000013** — `memo_v_prima_nota`: un movimento per riga, come la lettura fissa `memo_leggi_cassa`: soggetto (società o tasca), data, verso, importo, **importo con segno (entrata meno uscita, la regola con cui la lettura fissa calcola il totale)**, causale, descrizione, mezzo, è investimento, versamento del socio, registrato il. **Senza**: codice fiscale e regione del raccoglitore, note, riferimenti del pagamento e del documento, collegamenti con fatture/prestiti/prenotazioni/conti, id.
+**Migrazione 20261130000013** — `memo_v_prima_nota`: un movimento per riga, come la lettura fissa `memo_leggi_cassa`: soggetto (società o tasca), data, verso, importo, **importo con segno (entrata meno uscita, la regola con cui la lettura fissa calcola il totale)**, causale, descrizione, mezzo, versamento del socio, registrato il. **Senza**: codice fiscale e regione del raccoglitore, note, riferimenti del pagamento e del documento, collegamenti con fatture/prestiti/prenotazioni/conti, id.
 - ⚠️ **La somma di un periodo non è il saldo**: il saldo vero è `saldo_tesoreria`, nella lettura fissa. Lo dice la descrizione della vista.
 - Verifica su Prova: la vista conta e somma **come la tabella soggetto per soggetto**, due movimenti finti con codice fiscale, nota e riferimento: la porta li conta (2, somma con segno 70) e non li mostra; senza date la porta rifiuta; la tabella resta chiusa; zero residui.
 

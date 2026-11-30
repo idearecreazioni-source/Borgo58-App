@@ -23,7 +23,6 @@ select m.id                                                          as riga_id,
        c.label::text                                                 as causale,
        m.business_purpose                                            as descrizione,
        m.mezzo                                                       as mezzo,
-       m.e_investimento                                              as e_investimento,
        m.is_owner_injection                                          as versamento_del_socio,
        m.created_at                                                  as registrato_il
   from public.cash_movements m
