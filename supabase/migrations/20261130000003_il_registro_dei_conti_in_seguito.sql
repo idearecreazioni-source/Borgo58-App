@@ -22,13 +22,20 @@ create table if not exists chiusure_in_seguito (
   chiuso_il       timestamptz not null default now(),
   incassato_da    uuid,
   incassato_il    timestamptz,
-  importo_incassato numeric(12,2)
+  importo_incassato numeric(12,2),
+  esito           text
 );
 
-alter table chiusure_in_seguito drop constraint if exists chiusure_in_seguito_un_conto_una_riga;
-alter table chiusure_in_seguito add constraint chiusure_in_seguito_un_conto_una_riga unique (order_id);
-comment on constraint chiusure_in_seguito_un_conto_una_riga on chiusure_in_seguito is
-  'Ogni conto ha una sola riga nel registro: se torna «da incassare» la riga si riapre, non se ne scrive una seconda.';
+alter table chiusure_in_seguito drop constraint if exists chiusure_in_seguito_esito_noto;
+alter table chiusure_in_seguito add constraint chiusure_in_seguito_esito_noto
+  check (esito is null or esito in ('incassato', 'annullato', 'omaggiato', 'riaperto'));
+comment on constraint chiusure_in_seguito_esito_noto on chiusure_in_seguito is
+  'Come e'' finito il conto: incassato, annullato, omaggiato, riaperto. Vuoto finche'' il conto aspetta ancora.';
+
+-- ⚠️ UNA SOLA RIGA APERTA PER CONTO, non una sola riga: se un conto gia' finito torna «da incassare», nasce una riga NUOVA
+--    e la vecchia resta com'e' (la storia non si riscrive).
+create unique index if not exists chiusure_in_seguito_una_aperta_per_conto
+  on chiusure_in_seguito (order_id) where esito is null;
 
 comment on table chiusure_in_seguito is
   'Registro permanente dei conti chiusi «in seguito»: chi, quando, quanto, e quando e da chi sono stati incassati. Non si cancella e non si riscrive da nessuna schermata; lo legge solo il titolare (30/11/2026).';
@@ -52,21 +59,24 @@ security definer
 set search_path = public
 as $fn$
 begin
-  if new.status::text = 'da_incassare' and old.status::text is distinct from 'da_incassare' then
+  if new.status::text = 'da_incassare' and (tg_op = 'INSERT' or old.status::text is distinct from 'da_incassare') then
     insert into chiusure_in_seguito (order_id, tavolo, nome, importo, chiuso_da, chiuso_il)
     values (new.id, new.table_label, new.nome_da_incassare, incasso_conto(new.id),
             coalesce(new.da_incassare_da, auth.uid()), coalesce(new.closed_at, now()))
-    on conflict (order_id) do update
-       set tavolo = excluded.tavolo, nome = excluded.nome, importo = excluded.importo,
-           chiuso_da = excluded.chiuso_da, chiuso_il = excluded.chiuso_il,
-           incassato_da = null, incassato_il = null, importo_incassato = null;
-  elsif old.status::text = 'da_incassare' and new.status::text is distinct from 'da_incassare' then
+    on conflict (order_id) where esito is null do nothing;
+  elsif tg_op = 'UPDATE' and old.status::text = 'da_incassare' and new.status::text is distinct from 'da_incassare' then
+    -- ⚠️ Solo 'chiuso' e' un INCASSO. Annullato, omaggiato o riaperto chiudono la riga con il loro esito e NON scrivono
+    --    nessun incasso: un incasso mai avvenuto nel registro sarebbe un dato falso.
     update chiusure_in_seguito
-       set incassato_il      = coalesce(new.incassato_il, now()),
-           incassato_da      = auth.uid(),
-           importo_incassato = incasso_conto(new.id),
+       set esito             = case new.status::text when 'chiuso' then 'incassato'
+                                                     when 'annullato' then 'annullato'
+                                                     when 'omaggiato' then 'omaggiato'
+                                                     else 'riaperto' end,
+           incassato_il      = case when new.status::text = 'chiuso' then coalesce(new.incassato_il, now()) end,
+           incassato_da      = case when new.status::text = 'chiuso' then auth.uid() end,
+           importo_incassato = case when new.status::text = 'chiuso' then incasso_conto(new.id) end,
            nome              = coalesce(new.nome_da_incassare, nome)
-     where order_id = new.id;
+     where order_id = new.id and esito is null;
   end if;
   return new;
 end;
@@ -78,8 +88,48 @@ revoke all on function orders_registro_in_seguito() from public, anon, authentic
 
 drop trigger if exists orders_registro_in_seguito on orders;
 create trigger orders_registro_in_seguito
-  after update of status on orders
+  after insert or update of status on orders
   for each row execute function orders_registro_in_seguito();
+
+-- ----------------------------------------------------------------------------
+-- Il registro non si riscrive: nemmeno dal proprietario o da service_role
+-- ----------------------------------------------------------------------------
+-- Si puo' SOLO completare una riga aperta (esito, incassato_*, nome). Chi ha chiuso, quando e quanto valeva non cambiano mai;
+-- cancellare e svuotare sono vietati. Solo la pulizia delle verifiche, che annunciano da sole il loro scopo, passa.
+create or replace function chiusure_in_seguito_non_si_riscrive()
+returns trigger
+language plpgsql
+set search_path = public
+as $fn$
+begin
+  if coalesce(current_setting('borgo58.pulizia_registro', true), '') = '1' then
+    return coalesce(old, new);
+  end if;
+  if tg_op = 'UPDATE' then
+    if old.esito is null
+       and new.order_id = old.order_id and new.chiuso_da is not distinct from old.chiuso_da
+       and new.chiuso_il = old.chiuso_il and new.importo is not distinct from old.importo
+       and new.tavolo is not distinct from old.tavolo and new.id = old.id then
+      return new;
+    end if;
+  end if;
+  raise exception 'Il registro dei conti chiusi in seguito non si riscrive e non si cancella: si completa soltanto una riga ancora aperta.'
+    using errcode = '42501';
+end;
+$fn$;
+
+comment on function chiusure_in_seguito_non_si_riscrive() is
+  'Il registro dei conti chiusi «in seguito» si completa e basta: nessuna modifica a chi/quando/quanto, nessuna cancellazione, nemmeno dal proprietario (30/11/2026).';
+revoke all on function chiusure_in_seguito_non_si_riscrive() from public, anon, authenticated;
+
+drop trigger if exists chiusure_in_seguito_non_si_riscrive on chiusure_in_seguito;
+create trigger chiusure_in_seguito_non_si_riscrive
+  before update or delete on chiusure_in_seguito
+  for each row execute function chiusure_in_seguito_non_si_riscrive();
+drop trigger if exists chiusure_in_seguito_non_si_svuota on chiusure_in_seguito;
+create trigger chiusure_in_seguito_non_si_svuota
+  before truncate on chiusure_in_seguito
+  for each statement execute function chiusure_in_seguito_non_si_riscrive();
 
 -- ----------------------------------------------------------------------------
 -- Il riepilogo per persona — solo il titolare
@@ -109,11 +159,11 @@ begin
   select r.chiuso_da,
          (select u.email::text from auth.users u where u.id = r.chiuso_da),
          count(*)::integer,
-         (count(*) filter (where r.incassato_il is not null))::integer,
-         (count(*) filter (where r.incassato_il is null))::integer,
+         (count(*) filter (where r.esito = 'incassato'))::integer,
+         (count(*) filter (where r.esito is null))::integer,
          coalesce(sum(r.importo), 0),
-         coalesce(sum(r.importo) filter (where r.incassato_il is null), 0),
-         coalesce(max(serata_di_servizio() - serata_di_servizio(r.chiuso_il)) filter (where r.incassato_il is null), 0)::integer
+         coalesce(sum(r.importo) filter (where r.esito is null), 0),
+         coalesce(max(serata_di_servizio() - serata_di_servizio(r.chiuso_il)) filter (where r.esito is null), 0)::integer
     from chiusure_in_seguito r
    where (p_dal is null or serata_di_servizio(r.chiuso_il) >= p_dal)
      and (p_al  is null or serata_di_servizio(r.chiuso_il) <= p_al)
@@ -139,6 +189,7 @@ declare
   v_chi    uuid;
   v_c      uuid;
   v_c3     uuid;
+  v_c4     uuid;
   v_ids    text[] := '{}';
   v_n      integer;
   v_r      record;
@@ -229,17 +280,55 @@ begin
     raise exception 'VERIFICA (5): un conto normale e'' finito nel registro.';
   end if;
 
+  -- (6) UN CONTO «IN SEGUITO» ANNULLATO NON RISULTA INCASSATO: esito annullato, nessun incasso scritto
+  insert into orders (entity_id, table_label, coperti, coperto_unit_price)
+  values (v_ent, '__VERIFICA__ registro annullato', 1, 0) returning id into v_c4;
+  insert into order_items (order_id, free_text_name, destination, quantity, unit_price, sent_at)
+  values (v_c4, 'VERIFICA piatto', 'cucina', 1, 10, now());
+  perform close_order_deferred(v_c4);
+  update orders set status = 'annullato' where id = v_c4;
+  select * into v_r from chiusure_in_seguito where order_id = v_c4;
+  if v_r.esito is distinct from 'annullato' or v_r.incassato_il is not null or v_r.incassato_da is not null
+     or v_r.importo_incassato is not null then
+    raise exception 'VERIFICA (6): un conto annullato risulta incassato o senza esito: %', v_r;
+  end if;
+
+  -- (7) LA STORIA NON SI RISCRIVE: nemmeno da proprietario si cambia il chi/quanto o si cancella
+  begin
+    update chiusure_in_seguito set importo = 1 where order_id = v_c;
+    raise exception 'VERIFICA (7): il registro si e'' lasciato riscrivere.';
+  exception when others then
+    if sqlerrm like 'VERIFICA (7)%' then raise; end if;
+    if sqlstate <> '42501' then raise exception 'VERIFICA (7): errore diverso (%): %', sqlstate, sqlerrm; end if;
+  end;
+  begin
+    delete from chiusure_in_seguito where order_id = v_c;
+    raise exception 'VERIFICA (7): il registro si e'' lasciato cancellare.';
+  exception when others then
+    if sqlerrm like 'VERIFICA (7)%' then raise; end if;
+    if sqlstate <> '42501' then raise exception 'VERIFICA (7): errore diverso (%): %', sqlstate, sqlerrm; end if;
+  end;
+
+  -- (8) UN CONTO INCASSATO CHE TORNA «DA INCASSARE» NON CANCELLA LA STORIA: due righe, la vecchia intatta
+  update orders set status = 'da_incassare' where id = v_c;
+  select count(*) into v_n from chiusure_in_seguito where order_id = v_c;
+  if v_n <> 2 or not exists (select 1 from chiusure_in_seguito where order_id = v_c and esito = 'incassato' and incassato_il is not null) then
+    raise exception 'VERIFICA (8): tornando «da incassare» la storia dell''incasso e'' stata persa (righe: %).', v_n;
+  end if;
+
   -- Pulizia: per identificativo, dentro l'ordine giusto.
-  v_ids := v_ids || v_c::text || v_c3::text
+  v_ids := v_ids || v_c::text || v_c3::text || v_c4::text
         || coalesce((select array_agg(id::text) from order_items where order_id = v_c), '{}')
         || coalesce((select array_agg(id::text) from order_payments where order_id = v_c), '{}');
   alter table order_items disable trigger trg_riga_servita;
-  delete from chiusure_in_seguito where order_id in (v_c, v_c3);
-  delete from anomalie_scarico where order_id in (v_c, v_c3);
-  delete from stock_consumptions where order_id in (v_c, v_c3);
-  delete from order_items where order_id in (v_c, v_c3);
-  delete from order_payments where order_id in (v_c, v_c3);
-  delete from orders where id in (v_c, v_c3);
+  perform set_config('borgo58.pulizia_registro', '1', true);
+  delete from chiusure_in_seguito where order_id in (v_c, v_c3, v_c4);
+  perform set_config('borgo58.pulizia_registro', '', true);
+  delete from anomalie_scarico where order_id in (v_c, v_c3, v_c4);
+  delete from stock_consumptions where order_id in (v_c, v_c3, v_c4);
+  delete from order_items where order_id in (v_c, v_c3, v_c4);
+  delete from order_payments where order_id in (v_c, v_c3, v_c4);
+  delete from orders where id in (v_c, v_c3, v_c4);
   alter table order_items enable trigger trg_riga_servita;
   delete from deleted_records where record_id = any(v_ids);
 
