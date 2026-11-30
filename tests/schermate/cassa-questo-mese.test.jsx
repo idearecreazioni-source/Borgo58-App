@@ -23,7 +23,7 @@ vi.mock("../../src/lib/api/cash", () => ({
   costoDelProgetto: vi.fn(async () => []),
   righeCostoDelProgetto: vi.fn(async () => []),
 }));
-vi.mock("../../src/lib/api/orders", () => ({ esisteUnoScontrino: vi.fn(async () => true) }));
+vi.mock("../../src/lib/api/orders", () => ({ esisteUnoScontrino: vi.fn(async () => true), contiDaIncassare: vi.fn(async () => []) }));
 vi.mock("../../src/lib/api/entities", () => ({
   getEntities: vi.fn(async () => ({ srls: { id: "e1", name: "Borgo 58" } })),
 }));

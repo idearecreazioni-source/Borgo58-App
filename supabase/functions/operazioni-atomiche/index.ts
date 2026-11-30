@@ -59,6 +59,10 @@ const OPERAZIONI = new Set([
   // non è più un update su una riga — tocca conto, lotti, movimenti e le
   // righe che non si è potuto scaricare. Quattro tabelle, una decisione.
   "close_order_paid",
+  // 30/11/2026 — «Chiudi, pagamento in seguito»: chiudere il conto senza incasso (lo fa anche lo staff) e incassarlo dopo
+  // (solo il titolare). Scrivono conto, magazzino, quote e registro insieme: stessa ragione di `close_order_paid`.
+  "close_order_deferred",
+  "incassa_conto_differito",
   // Blocco 1 — cessioni intercompany e mance
   "create_intercompany_cession",
   "create_tip_distribution",
