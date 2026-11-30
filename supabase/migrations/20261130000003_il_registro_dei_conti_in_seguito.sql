@@ -318,9 +318,10 @@ begin
 
   -- Pulizia: per identificativo, dentro l'ordine giusto.
   v_ids := v_ids || v_c::text || v_c3::text || v_c4::text
-        || coalesce((select array_agg(id::text) from order_items where order_id = v_c), '{}')
-        || coalesce((select array_agg(id::text) from order_payments where order_id = v_c), '{}');
+        || coalesce((select array_agg(id::text) from order_items where order_id in (v_c, v_c3, v_c4)), '{}')
+        || coalesce((select array_agg(id::text) from order_payments where order_id in (v_c, v_c3, v_c4)), '{}');
   alter table order_items disable trigger trg_riga_servita;
+  v_ids := v_ids || coalesce((select array_agg(id::text) from chiusure_in_seguito where order_id in (v_c, v_c3, v_c4)), '{}');
   perform set_config('borgo58.pulizia_registro', '1', true);
   delete from chiusure_in_seguito where order_id in (v_c, v_c3, v_c4);
   perform set_config('borgo58.pulizia_registro', '', true);
