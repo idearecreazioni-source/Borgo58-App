@@ -594,7 +594,14 @@ ${String(corpoDocumento.risultato.testo).slice(0, CARATTERI_DOCUMENTO).replace(/
             righe: righePorta.map((riga) => Object.fromEntries(Object.entries(riga).map(([k, v]) => [k, cellaCorta(v)]))),
           };
           // Il registro: la scheda ESATTA e quante righe sono arrivate al modello (il controllo del lunedi' le rifa e le confronta).
-          voceRegistro = { nome: "interroga", rif: riferimentoLibero, scheda, vista: corpoPorta.vista ?? null, quante: corpoPorta.quante ?? righePorta.length, troncato: corpoPorta.troncato === true, righe_al_modello: righePorta.length };
+          // I numeri visti dal modello (celle numeriche al centesimo, in ordine crescente, solo se sono al massimo 60): la revisione
+          // a campione del lunedì rilancia la scheda e li confronta (migrazione 20261130000009).
+          const numeriVisti = righePorta
+            .flatMap((riga) => Object.values(riga))
+            .filter((v): v is number => typeof v === "number" && Number.isFinite(v))
+            .map((v) => Math.round(v * 100) / 100)
+            .sort((a, b) => a - b);
+          voceRegistro = { nome: "interroga", rif: riferimentoLibero, scheda, vista: corpoPorta.vista ?? null, quante: corpoPorta.quante ?? righePorta.length, troncato: corpoPorta.troncato === true, righe_al_modello: righePorta.length, numeri: numeriVisti.length <= 60 ? numeriVisti : null };
         }
         else {
           const nome = richiesta.name?.replace(/^leggi_/, "memo_leggi_");
