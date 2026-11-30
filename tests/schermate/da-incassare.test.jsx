@@ -175,4 +175,28 @@ describe("Da incassare", () => {
     await waitFor(() => screen.getByText(/Tavolo 5/));
     expect(document.querySelector("[data-riepilogo-in-seguito]")).toBeNull();
   });
+
+  it("🔴 salvare il nome NON ricarica l'elenco: il pannello Incassa aperto resta dov'e", async () => {
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    await screen.findByText("Incassato in contanti");
+    const campo = screen.getByLabelText("Chi deve pagare il conto Tavolo 5");
+    fireEvent.change(campo, { target: { value: "Rossi" } });
+    fireEvent.blur(campo);
+    await waitFor(() => expect(api.nomeContoDaIncassare).toHaveBeenCalled());
+    expect(api.contiDaIncassare).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Incassato in contanti")).toBeTruthy();
+  });
+
+  it("dopo un errore d'incasso rilegge l'elenco prima di riproporre i pulsanti", async () => {
+    api.incassaContoDifferito.mockRejectedValue(new Error("rete"));
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    const btn = await screen.findByText("Incassato in contanti");
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+    await waitFor(() => expect(api.contiDaIncassare).toHaveBeenCalledTimes(2));
+  });
 });

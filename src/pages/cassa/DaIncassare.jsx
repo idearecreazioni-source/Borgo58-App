@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import Didascalia from "../../components/Didascalia";
@@ -25,7 +25,7 @@ import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
 
 const giorniFrase = (g) => (g <= 0 ? "oggi" : g === 1 ? "da 1 giorno" : `da ${g} giorni`);
 
-function Incassa({ conto, onFatto, onChiudi }) {
+function Incassa({ conto, onFatto, onErrore, onChiudi }) {
   // `null` = ancora in lettura; `NON_LETTO` = la lettura non è riuscita; altrimenti la proposta (o `{}` se non c'e').
   const [caparra, setCaparra] = useState(null);
   const [scelta, setScelta] = useState(null);
@@ -55,8 +55,12 @@ function Incassa({ conto, onFatto, onChiudi }) {
     } catch (e) {
       setErrore(e.message);
       setBusy(false);
+      // ⚠️ Un errore ambiguo (la risposta non arriva ma il database ha scritto) non deve far reincassare: si rilegge l'elenco.
+      onErrore();
     }
   };
+
+  const etichetta = `${conto.tavolo}, ${formatEUR(conto.importo)}`;
 
   return (
     <div className="mt-3 space-y-2 rounded-lg bg-b58-cream-dark/60 p-3" data-incassa={conto.order_id}>
@@ -77,9 +81,9 @@ function Incassa({ conto, onFatto, onChiudi }) {
           </button>
         </div>
       )}
-      {caparra && caparra.frase && (
+      {caparra && (caparra.frase || siPuoScalare) && (
         <div className="testo-sala space-y-2">
-          <p className="text-b58-charcoal testo-sala-grande">{caparra.frase}</p>
+          <p className="text-b58-charcoal testo-sala-grande">{caparra.frase || "Questo cliente ha versato una caparra."}</p>
           {siPuoScalare && (
             <div className="flex flex-wrap gap-2">
               <button
@@ -102,12 +106,14 @@ function Incassa({ conto, onFatto, onChiudi }) {
           )}
         </div>
       )}
-      {errore && <p className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
+      {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           disabled={busy || aspetta}
           onClick={() => paga("contante")}
+          aria-label={`Incassato in contanti, ${etichetta}`}
+          autoFocus
           className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
         >
           Incassato in contanti
@@ -116,11 +122,12 @@ function Incassa({ conto, onFatto, onChiudi }) {
           type="button"
           disabled={busy || aspetta}
           onClick={() => paga("carta")}
+          aria-label={`Incassato con la carta, ${etichetta}`}
           className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
         >
           Incassato con la carta
         </button>
-        <button type="button" onClick={onChiudi} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
+        <button type="button" onClick={onChiudi} aria-label={`Indietro, ${etichetta}`} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
           Indietro
         </button>
       </div>
@@ -128,7 +135,7 @@ function Incassa({ conto, onFatto, onChiudi }) {
   );
 }
 
-function ContoDaIncassare({ conto, onCambiato }) {
+function ContoDaIncassare({ conto, onIncassato, onErrore }) {
   const [nome, setNome] = useState(conto.nome ?? "");
   const [salvato, setSalvato] = useState(false);
   const [errore, setErrore] = useState("");
@@ -139,8 +146,8 @@ function ContoDaIncassare({ conto, onCambiato }) {
     setErrore("");
     try {
       await nomeContoDaIncassare(conto.order_id, nome);
+      // ⚠️ NON si rilegge l'elenco: smonterebbe la lista, il pannello «Incassa» aperto e i nomi ancora da salvare.
       setSalvato(true);
-      onCambiato();
     } catch (e) {
       setErrore(e.message);
     }
@@ -176,10 +183,15 @@ function ContoDaIncassare({ conto, onCambiato }) {
           placeholder="Chi deve pagare (facoltativo)"
           className="flex-1 min-w-[12rem] rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
         />
-        {salvato && <span className="testo-sala text-b58-charcoal-soft">Nome salvato</span>}
+        {salvato && (
+          <span role="status" className="testo-sala text-b58-charcoal-soft">
+            Nome salvato
+          </span>
+        )}
         {!incassando && (
           <button
             type="button"
+            aria-label={`Incassa il conto ${conto.tavolo}`}
             onClick={() => setIncassando(true)}
             className="tocco-bottone rounded-lg bg-b58-olive hover:bg-b58-olive-dark transition-colors text-b58-sul-colore testo-sala-grande font-semibold px-5"
           >
@@ -187,9 +199,13 @@ function ContoDaIncassare({ conto, onCambiato }) {
           </button>
         )}
       </div>
-      {errore && <p className="testo-sala text-b58-terracotta-dark-testo mt-1">{errore}</p>}
+      {errore && (
+        <p role="alert" className="testo-sala text-b58-terracotta-dark-testo mt-1">
+          {errore}
+        </p>
+      )}
       {incassando && (
-        <Incassa conto={conto} onFatto={onCambiato} onChiudi={() => setIncassando(false)} />
+        <Incassa conto={conto} onFatto={() => onIncassato(conto.order_id)} onErrore={onErrore} onChiudi={() => setIncassando(false)} />
       )}
     </li>
   );
@@ -200,22 +216,40 @@ export default function DaIncassare() {
   const [riepilogo, setRiepilogo] = useState(null);
   const [errore, setErrore] = useState("");
 
-  const leggi = useCallback(() => {
-    setErrore("");
-    setConti(null);
+  // ⚠️ Una risposta vecchia non deve rimettere in elenco un conto appena incassato: conta solo l'ultima richiesta.
+  const sequenza = useRef(0);
+
+  const leggi = useCallback((silenziosa = false) => {
+    const mia = ++sequenza.current;
+    if (!silenziosa) {
+      setErrore("");
+      setConti(null);
+    }
     contiDaIncassare()
-      .then(setConti)
-      .catch((e) => setErrore(e.message));
+      .then((l) => {
+        if (mia === sequenza.current) setConti(l);
+      })
+      .catch((e) => {
+        if (mia === sequenza.current && !silenziosa) setErrore(e.message);
+      });
     // SILENZIO MOTIVATO: il riepilogo per persona e' un di piu' sotto l'elenco; se non si legge non si scrive, e l'elenco
     // dei conti (che e' la pagina) dichiara da solo se non si e' letto.
     riepilogoChiusureInSeguito()
-      .then(setRiepilogo)
+      .then((r) => {
+        if (mia === sequenza.current) setRiepilogo(r);
+      })
       .catch(() => setRiepilogo(null));
   }, []);
 
   useEffect(() => {
     leggi();
   }, [leggi]);
+
+  // Dopo un incasso la riga esce subito dall'elenco e si rilegge in silenzio.
+  const incassato = (orderId) => {
+    setConti((l) => (l ?? []).filter((c) => c.order_id !== orderId));
+    leggi(true);
+  };
 
   const totale = (conti ?? []).reduce((s, c) => s + Number(c.importo || 0), 0);
 
@@ -239,7 +273,7 @@ export default function DaIncassare() {
         <DatoNonLetto
           cosa="i conti da incassare"
           nonVuolDire="Non vuol dire che non ce ne sono: vuol dire che non lo so."
-          onRiprova={leggi}
+          onRiprova={() => leggi()}
         />
       ) : conti === null ? (
         <p className="testo-sala-grande text-b58-charcoal-soft">Caricamento…</p>
@@ -252,7 +286,7 @@ export default function DaIncassare() {
           </p>
           <ul className="space-y-2">
             {conti.map((c) => (
-              <ContoDaIncassare key={c.order_id} conto={c} onCambiato={leggi} />
+              <ContoDaIncassare key={c.order_id} conto={c} onIncassato={incassato} onErrore={() => leggi(true)} />
             ))}
           </ul>
         </>

@@ -240,13 +240,13 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
       async () => {
         if (vuoleFattura) {
           const serata = await serataCorrente().catch(() => null);
-          // SILENZIO MOTIVATO: stessa regola della chiusura normale — se la fattura promessa non si scrive, il conto
-          // resta senza documento e si fa notare dall'elenco di Cassa; non si ferma la sala per uno stato interno.
+          // ⚠️ QUI NIENTE SILENZIO: dopo la chiusura lo staff non vede piu' il conto e un conto «in seguito» non finisce fra i
+          //    «da fiscalizzare». Se la fattura promessa non si scrive, il tavolo resta aperto e si riprova.
           await setDocumentoFiscale(order.id, {
             tipo: "fattura_da_emettere",
             numero: null,
             emessoIl: serata ?? null,
-          }).catch(() => {});
+          });
         }
         await chiudiPagamentoInSeguito(order.id, nomeInSeguito);
       },

@@ -123,4 +123,21 @@ describe("Chiudi, pagamento in seguito", () => {
     await waitFor(() => expect(document.body.textContent).toContain("già stato chiuso"));
     expect(onDone).not.toHaveBeenCalled();
   });
+
+  it("🔴 se la fattura promessa non si scrive NON chiude: il tavolo resta aperto e si riprova", async () => {
+    const { setDocumentoFiscale } = await import("../../src/lib/api/orders");
+    setDocumentoFiscale.mockRejectedValueOnce(new Error("scrittura rifiutata"));
+    const onDone = vi.fn();
+    apri(onDone);
+    await waitFor(() => expect(pulsante("Chiudi, pagamento in seguito")).toBeTruthy());
+    const spunta = [...document.querySelectorAll('input[type="checkbox"]')].find((c) =>
+      c.closest("label")?.textContent.includes("vuole fattura")
+    );
+    fireEvent.click(spunta);
+    fireEvent.click(pulsante("Chiudi, pagamento in seguito"));
+    fireEvent.click(pulsante("Conferma: pagherà dopo"));
+    await waitFor(() => expect(document.body.textContent).toContain("scrittura rifiutata"));
+    expect(spie.inSeguito).toEqual([]);
+    expect(onDone).not.toHaveBeenCalled();
+  });
 });

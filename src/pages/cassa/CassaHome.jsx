@@ -52,7 +52,7 @@ export default function CassaHome() {
   // legge non si scrive, e dentro la pagina l'elenco dichiara da solo se non si è letto. Zero non si scrive.
   const [daIncassare, setDaIncassare] = useState(0);
   useEffect(() => {
-    contiDaIncassare().then((l) => setDaIncassare(l.length)).catch(() => setDaIncassare(0));
+    contiDaIncassare().then((l) => setDaIncassare(l.length)).catch(() => setDaIncassare(NON_LETTO));
   }, []);
   const [quadratura, setQuadratura] = useState([]);
   const [monthMovements, setMonthMovements] = useState([]);
@@ -469,7 +469,7 @@ export default function CassaHome() {
                 resterebbero un elenco che nessuno apre. Il numero dice quante
                 aspettano: zero non si scrive. */}
             <Scorciatoia to="/cassa/da-incassare">
-              Da incassare{daIncassare > 0 && ` (${daIncassare})`}
+              Da incassare{nonLetto(daIncassare) ? " (?)" : daIncassare > 0 && ` (${daIncassare})`}
             </Scorciatoia>
             <Scorciatoia to="/cassa/da-collocare">
               Da collocare{daCollocare > 0 && ` (${daCollocare})`}
