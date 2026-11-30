@@ -16,6 +16,7 @@ vi.mock("../../src/lib/supabase", () => ({
         select: () => q,
         in: () => q,
         gte: () => q,
+        or: () => q,
         order: () => q,
         limit: () => Promise.resolve({ data: conti.righe, error: null }),
       };

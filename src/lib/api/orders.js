@@ -754,3 +754,11 @@ export async function riepilogoChiusureInSeguito({ dal = null, al = null } = {})
   if (error) throw error;
   return data ?? [];
 }
+
+// Una frase (o niente) che dice se il conto da incassare e' stato consumato in un mese o anno GIA' chiuso. Non blocca:
+// i soldi entrano nel giorno dell'incasso e i numeri del periodo chiuso non cambiano (30/11/2026). Solo il titolare.
+export async function avvisoIncassoInMeseChiuso(orderId) {
+  const { data, error } = await supabase.rpc("avviso_incasso_in_mese_chiuso", { p_order_id: orderId });
+  if (error) throw error;
+  return data ?? null;
+}
