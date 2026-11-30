@@ -19,3 +19,15 @@ Copia di sicurezza → migrazione 20261130000010 (dopo la 0006…0009) → funzi
 
 ## Prossime viste della L5
 HACCP dettaglio, scontrini, chiusure Z, prima nota: una alla volta, ognuna con la sua regola della pagina.
+
+---
+
+# Seconda vista: i conteggi di cassa (30/11/2026)
+
+Alessio ha scelto «chiusure Z». **Le chiusure Z non sono un elenco nel database**: Z e scontrino passano dal ponte delle stampanti (`lavori_stampa`, risultato in un blocco che dipende dal registratore) e non c'è una tabella di chiusure con i totali; costruire una vista senza dati veri sarebbe indovinare. La parte di «chiusura» che il database ha davvero, con la sua regola e la sua pagina, è il **conteggio di cassa di fine giornata** (`conteggi_cassa`). Si parte da lì; le Z vere si guardano con i dati di work.
+
+## Migrazione 20261130000011
+`memo_v_conteggi_cassa`: società, giorno, teorico (fotografato quel giorno, mai ricalcolato), contato, differenza, «non quadrava», conti da fiscalizzare, registrato il. **Senza** nota, chi ha contato, movimento di prima nota, id della società. Data dichiarata sulla colonna (`memo:data`): nessuna funzione riscritta. Provata su Prova (conta come la tabella, «quante volte non quadrava», la nota non esce, senza date la porta rifiuta, la tabella resta chiusa, zero residui).
+
+## Su work (release B)
+Copia → migrazioni 0006…0011 → funzione `memo-chat`. Solo con il sì scritto di Alessio, nessun «Approve».
