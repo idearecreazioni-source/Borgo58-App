@@ -142,11 +142,12 @@ export const ORFANE_SEMPRE = {
 //    funzione che entrera' davvero senza chiamante, e la prova qui accanto
 //    continua a sorvegliarne la forma su un elenco inventato.
 export const ORFANE_PIANIFICATE = {
-  // MEMO libero, passo L2 (30/11/2026): la porta della lettura libera. La chiamera' la funzione online memo-chat al passo L3
-  // (memo_catalogo ha gia' la sua porta: la chiama memo_interroga dentro il database): fino ad allora e' dichiarata qui. Si toglie quando memo-chat la nomina.
+  // MEMO libero (L2/L3, 30/11/2026): la porta della lettura libera la chiama la funzione online memo-chat (strumento «interroga»),
+  // non una schermata in src/: per questa rete resta senza porta, come memo_leggi_elenco_drive. (memo_catalogo la chiama
+  // memo_interroga dentro il database: non e' mai stata orfana.)
   memo_interroga: {
     versione: "20261130000006",
-    perche: "la porta della lettura libera di MEMO: la chiamera' memo-chat al passo L3",
+    perche: "chiamata da memo-chat: lo strumento «interroga» della lettura libera (non da src/)",
   },
   // ⚠️ Le chiama il passo iniziale delle prove sul database
   //    (`tests/app/silenzio-globale.js`), non una schermata: aprono e chiudono

@@ -88,3 +88,14 @@ describe("le parole che il pannello mostra", () => {
     expect(dataDellaConversazione("2026-11-14T10:00:00Z")).toMatch(/nov 2026/i);
   });
 });
+
+describe("lettura libera nel pannello (L3)", () => {
+  it("i riferimenti Q e L restano, e la lettura libera si scrive a parte", async () => {
+    const { partiDellaRisposta, riferimentiBrevi } = await import("../../src/lib/calcoli/chatMemo.js");
+    expect(riferimentiBrevi([{ rif: "F1" }, { rif: "Q1" }, { rif: "L2" }])).toEqual(["F1", "Q1", "L2"]);
+    const r = partiDellaRisposta("Ecco.\n\nDove l'ho letto: [F1]; lettura libera [Q1].", [{ rif: "F1" }, { rif: "Q1" }]);
+    expect(r.dove).toBe("[F1]; lettura libera [Q1]");
+    const solo = partiDellaRisposta("Ecco.\n\nDove l'ho letto: lettura libera [Q1], [Q2].", [{ rif: "Q1" }, { rif: "Q2" }]);
+    expect(solo.dove).toBe("lettura libera [Q1], [Q2]");
+  });
+});
