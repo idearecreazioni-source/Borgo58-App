@@ -239,6 +239,8 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
     run(
       async () => {
         if (vuoleFattura) {
+          // SILENZIO MOTIVATO: se la serata non si legge, `setDocumentoFiscale` ripiega su `oggiLocale()`, che nel caso
+          // normale e' lo stesso giorno; fermare la chiusura per la data di un documento sarebbe la sala bloccata.
           const serata = await serataCorrente().catch(() => null);
           // ⚠️ QUI NIENTE SILENZIO: dopo la chiusura lo staff non vede piu' il conto e un conto «in seguito» non finisce fra i
           //    «da fiscalizzare». Se la fattura promessa non si scrive, il tavolo resta aperto e si riprova.
