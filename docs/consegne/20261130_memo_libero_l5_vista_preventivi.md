@@ -31,3 +31,14 @@ Alessio ha scelto «chiusure Z». **Le chiusure Z non sono un elenco nel databas
 
 ## Su work (release B)
 Copia → migrazioni 0006…0011 → funzione `memo-chat`. Solo con il sì scritto di Alessio, nessun «Approve».
+
+---
+
+# Terza vista: l'HACCP (30/11/2026)
+
+**Migrazione 20261130000012** — `memo_v_haccp`: i cinque registri (temperature, non conformità, ricevimento merci, pulizie, disinfestazione) in un solo elenco, con la stessa regola della lettura fissa `memo_leggi_haccp` (che segue le pagine). Colonne: registro, quando (istante, in ora di Roma), cosa, temperatura, minimo, massimo, conforme, risolta, risolta il, descrizione, rimedio, nota. **Senza** chi ha eseguito la disinfestazione, il fornitore, gli id veri.
+- La vista della pagina delle temperature (`v_haccp_temperature_logs`) è «security_invoker» e il ruolo di sola lettura non può leggerla: la stessa unione e la stessa regola del «conforme» sono ripetute dentro la vista; la verifica confronta con la vista della pagina.
+- Verifica su Prova: la vista ha **lo stesso numero di righe della lettura fissa**, le temperature fuori soglia sono quelle della pagina, una non conformità finta aperta viene trovata dalla porta con il suo periodo, senza date la porta rifiuta, la tabella resta chiusa, zero residui.
+- La lettura fissa resta (ultime 50, senza date): la vista serve per periodi, conti e filtri.
+
+**Su work (release B):** copia → migrazioni 0006…0012 → funzione `memo-chat`. Solo con il sì scritto di Alessio, nessun «Approve».
