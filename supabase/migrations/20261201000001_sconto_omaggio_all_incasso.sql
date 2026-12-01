@@ -12,8 +12,10 @@
 --
 -- ⚠️ PERCHE' UNA FUNZIONE SORELLA E NON `close_order_as_discount_gift` (misurato nel codice):
 --   1. quella pretende il conto APERTO: un conto «da incassare» non lo e';
---   2. quella SCARICA IL MAGAZZINO: su un conto «in seguito» il magazzino e' GIA' sceso alla chiusura (`close_order_deferred`),
---      rifarlo scaricherebbe due volte, senza nessun errore;
+--   2. quella SCARICA IL MAGAZZINO: su un conto «in seguito» il magazzino e' GIA' sceso alla chiusura (`close_order_deferred`).
+--      `scarica_magazzino_conto` non scarica due volte (si ferma se `magazzino_scaricato_il` e' pieno), ma qui non va chiamata
+--      lo stesso: se lo scarico di allora fosse fallito (`anomalie_scarico`) l'incasso non lo ritenta e non lo nasconde. Che la
+--      funzione non la chiami lo prova un test sul testo (`tests/unita/sconto-omaggio-all-incasso-db.test.js`);
 --   3. quella RISCRIVE `closed_at`: qui deve restare il momento del consumo; l'incasso si scrive in `incassato_il`.
 --
 -- Le scelte di Alessio (1/12):
@@ -25,7 +27,11 @@
 --     di cassa della 20261130000004);
 --   · un conto che ha gia' un documento fiscale (fattura da emettere o emessa) NON si sconta e NON si omaggia.
 --
--- ⚠️ UNA DIFFERENZA DALLA SALA, DICHIARATA (da dire ad Alessio): in Sala uno sconto non scrive nessuna quota di pagamento
+-- ⚠️ DUE DIFFERENZE DALLA SALA, DICHIARATE (da dire ad Alessio):
+--    (a) SULLO SCONTO CON LA CAPARRA: in Sala `close_order_as_discount_gift` passa sempre zero a `sistema_caparra_del_conto`, quindi
+--        anche su uno sconto la caparra tornerebbe intera in contanti. Qui, per scelta di Alessio (1/12), sullo sconto la caparra
+--        si SCALA dal dovuto (una quota «caparra» per la parte che copre il conto, il resto in contanti). Sull'omaggio e' uguale.
+--    (b) LE QUOTE: in Sala uno sconto non scrive nessuna quota di pagamento
 --    (contanti o carta) e quindi il conto compare fra quelli «senza quadratura» (incassato da una parte, quote zero dall'altra).
 --    Qui lo SCONTO scrive le quote (contanti, carta, o divise), con la stessa regola di `incassa_conto_differito`: nel pannello
 --    «Incassa» il titolare sceglie comunque contanti o carta, e il conto torna alla quadratura. L'omaggio non scrive quote.
@@ -81,7 +87,9 @@ begin
 
   -- Un conto con la fattura (da emettere o gia' emessa) non si sconta e non si omaggia: il documento dice un importo, e
   -- cambiarlo dopo lo renderebbe falso. Si fa prima la fattura giusta, o si incassa il conto com'e'.
-  if v_order.documento_fiscale is not null then
+  -- ⚠️ ANCHE UNA FATTURA SOLO IN BOZZA (`fatture_emesse.order_id`): il documento esiste prima di valorizzare `documento_fiscale`.
+  if v_order.documento_fiscale is not null
+     or exists (select 1 from fatture_emesse where order_id = p_order_id) then
     raise exception 'Questo conto ha gia'' una fattura (o la deve avere): non si puo'' scontare o offrire. Incassalo cosi'' com''e''.';
   end if;
 
@@ -112,6 +120,10 @@ begin
     if v_incassato > v_conto.totale then
       raise exception 'L''importo incassato (%) non puo'' superare il totale del conto (%)', v_incassato, v_conto.totale;
     end if;
+    -- Uno «sconto» di zero euro non e' uno sconto: farebbe sparire lo scontrino automatico (un conto con sconto lo rifiuta).
+    if v_incassato >= v_conto.totale then
+      raise exception 'Uno sconto incassa meno del totale (%): se il cliente paga tutto, usa «Incassato in contanti» o «con la carta».', v_conto.totale;
+    end if;
   end if;
 
   -- Il conto passa allo stato finale e porta il suo incasso. `closed_at` NON si tocca: e' il momento del consumo.
@@ -128,7 +140,7 @@ begin
     v_conto.totale,
     v_incassato,
     serata_di_servizio(),
-    p_causale_id, p_causale_note, p_customer_id, p_device_id, p_note, v_utente,
+    p_causale_id, left(btrim(p_causale_note), 500), p_customer_id, p_device_id, left(btrim(p_note), 500), v_utente,
     v_costo.costo, coalesce(v_costo.valorizzate, 0), coalesce(v_costo.senza_costo, 0)
   )
   returning id into v_dg_id;
@@ -161,6 +173,12 @@ begin
     else
       if jsonb_typeof(p_pagamenti) <> 'array' or jsonb_array_length(p_pagamenti) = 0 then
         raise exception 'La divisione del pagamento non contiene nessuna quota.';
+      end if;
+
+      -- ⚠️ SOLO CONTANTE E CARTA: la quota «caparra» la scrive solo `sistema_caparra_del_conto` (revisione di sicurezza 1/12):
+      --    chi manda una divisione a mano non puo' inventarsi una caparra che non c'e'.
+      if exists (select 1 from jsonb_array_elements(p_pagamenti) as q where coalesce(q->>'mezzo', '') not in ('contante', 'carta')) then
+        raise exception 'Metodo di pagamento non valido nella divisione: sono ammessi solo contante e carta.';
       end if;
 
       insert into order_payments (order_id, mezzo, importo)
@@ -205,6 +223,7 @@ declare
   v_c3     uuid;
   v_c4     uuid;
   v_c5     uuid;
+  v_c6     uuid;
   v_conti  uuid[] := '{}';
   v_dgs    uuid[] := '{}';
   v_dg     uuid;
@@ -238,7 +257,8 @@ begin
   insert into orders (entity_id, table_label, coperti, coperto_unit_price) values (v_ent, '__VERIFICA__ fattura', 2, 0) returning id into v_c3;
   insert into orders (entity_id, table_label, coperti, coperto_unit_price, reservation_id) values (v_ent, '__VERIFICA__ sconto caparra', 2, 0, v_res4) returning id into v_c4;
   insert into orders (entity_id, table_label, coperti, coperto_unit_price, reservation_id) values (v_ent, '__VERIFICA__ omaggio caparra', 2, 0, v_res5) returning id into v_c5;
-  v_conti := array[v_c1, v_c2, v_c3, v_c4, v_c5];
+  insert into orders (entity_id, table_label, coperti, coperto_unit_price) values (v_ent, '__VERIFICA__ sconto diviso', 2, 0) returning id into v_c6;
+  v_conti := array[v_c1, v_c2, v_c3, v_c4, v_c5, v_c6];
   insert into order_items (order_id, free_text_name, destination, quantity, unit_price, sent_at)
   select c, 'VERIFICA piatto', 'cucina', 2, 10, now() from unnest(v_conti) as c;
 
@@ -372,6 +392,40 @@ begin
     if sqlerrm like 'VERIFICA (5)%' then raise; end if;
     if sqlerrm not like '%Metodo di pagamento non valido%' then raise exception 'VERIFICA (5): errore diverso da quello atteso: %', sqlerrm; end if;
   end;
+  begin
+    perform incassa_conto_differito_con_sconto_omaggio(v_c4, false, 20, 20, v_caus, null, null, null, null, 'contante');
+    raise exception 'VERIFICA (5): uno sconto da zero euro e'' passato.';
+  exception when others then
+    if sqlerrm like 'VERIFICA (5)%' then raise; end if;
+    if sqlerrm not like '%meno del totale%' then raise exception 'VERIFICA (5): errore diverso da quello atteso: %', sqlerrm; end if;
+  end;
+  -- una divisione a mano NON puo' inventarsi la caparra
+  begin
+    perform incassa_conto_differito_con_sconto_omaggio(v_c4, false, 15, 20, v_caus, null, null, null, null, null,
+      '[{"mezzo":"caparra","importo":15}]'::jsonb);
+    raise exception 'VERIFICA (5): una quota «caparra» scritta a mano e'' passata.';
+  exception when others then
+    if sqlerrm like 'VERIFICA (5)%' then raise; end if;
+    if sqlerrm not like '%ammessi solo contante e carta%' then raise exception 'VERIFICA (5): errore diverso da quello atteso: %', sqlerrm; end if;
+  end;
+  -- una divisione che non torna al centesimo si rifiuta; una che torna passa (conto 6: 10 contanti + 5 carta = 15)
+  begin
+    perform incassa_conto_differito_con_sconto_omaggio(v_c6, false, 15, 20, v_caus, null, null, null, null, null,
+      '[{"mezzo":"contante","importo":10},{"mezzo":"carta","importo":4}]'::jsonb);
+    raise exception 'VERIFICA (5): una divisione che non torna e'' passata.';
+  exception when others then
+    if sqlerrm like 'VERIFICA (5)%' then raise; end if;
+    if sqlerrm not like '%deve tornare al centesimo%' then raise exception 'VERIFICA (5): errore diverso da quello atteso: %', sqlerrm; end if;
+  end;
+  v_dg := incassa_conto_differito_con_sconto_omaggio(v_c6, false, 15, 20, v_caus, null, null, null, null, null,
+    '[{"mezzo":"contante","importo":10},{"mezzo":"carta","importo":5}]'::jsonb);
+  v_dgs := v_dgs || v_dg;
+  if (select sum(importo) from order_payments where order_id = v_c6) is distinct from 15
+     or (select count(*) from order_payments where order_id = v_c6) <> 2 then
+    raise exception 'VERIFICA (5): la divisione contanti + carta non e'' stata scritta (10 + 5).';
+  end if;
+  select count(*) into v_n from conti_senza_quadratura(v_ent) where order_id = v_c6;
+  if v_n <> 0 then raise exception 'VERIFICA (5): il conto scontato con la divisione risulta senza quadratura.'; end if;
   if (select status::text from orders where id = v_c4) <> 'da_incassare' or exists (select 1 from discounts_gifts where id in (select discount_gift_id from orders where id = v_c4)) then
     raise exception 'VERIFICA (5): un tentativo rifiutato ha lasciato tracce sul conto.';
   end if;
@@ -429,7 +483,7 @@ begin
 
   perform set_config('request.jwt.claims', null, true);
   perform pretendi_nessun_residuo(v_foto, 'la verifica dello sconto e dell''omaggio all''incasso');
-  raise notice 'verifica: omaggio e sconto all''incasso con causale, magazzino non scaricato due volte, caparra, conto con fattura rifiutato, staff escluso';
+  raise notice 'verifica: omaggio e sconto all''incasso con causale, ora di chiusura invariata, caparra (scalata e restituita), divisione dei pagamenti, conto con fattura rifiutato, staff escluso (il magazzino non viene toccato: lo prova il test sul testo)';
 end $verifica$;
 
 insert into applied_migrations (version, name)

@@ -43,8 +43,18 @@ describe("la funzione sorella dell'incasso con sconto o omaggio", () => {
     expect(FUNZIONE).toMatch(/serata_di_servizio\(\),/);
   });
 
-  it("un conto con un documento fiscale non si sconta ne' si omaggia", () => {
-    expect(FUNZIONE).toMatch(/v_order\.documento_fiscale is not null/);
+  it("un conto con un documento fiscale, o anche solo con una fattura in bozza, non si sconta ne' si omaggia", () => {
+    expect(FUNZIONE).toMatch(/v_order\.documento_fiscale is not null\s+or exists \(select 1 from fatture_emesse where order_id = p_order_id\)/);
+  });
+
+  it("una divisione a mano ammette solo contante e carta: la caparra la scrive solo il database", () => {
+    expect(FUNZIONE).toMatch(/not in \('contante', 'carta'\)\) then\s+raise exception 'Metodo di pagamento non valido nella divisione/);
+  });
+
+  it("uno sconto incassa meno del totale (zero euro di sconto non e' uno sconto) e le note hanno un tetto", () => {
+    expect(FUNZIONE).toMatch(/if v_incassato >= v_conto\.totale then/);
+    expect(FUNZIONE).toContain("left(btrim(p_causale_note), 500)");
+    expect(FUNZIONE).toContain("left(btrim(p_note), 500)");
   });
 
   it("la caparra passa dalla stessa funzione dell'incasso normale: omaggio = zero scalato, sconto = quanto incassato", () => {
