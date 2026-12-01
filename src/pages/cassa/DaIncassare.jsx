@@ -7,9 +7,11 @@ import {
   caparraDelConto,
   contiDaIncassare,
   incassaContoDifferito,
+  incassaContoDifferitoConSconto,
   nomeContoDaIncassare,
   riepilogoChiusureInSeguito,
 } from "../../lib/api/orders";
+import { listCausali } from "../../lib/api/cash";
 import { formatDate, formatEUR } from "../../lib/constants";
 import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
 
@@ -54,6 +56,70 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
 
   const siPuoScalare = Boolean(caparra && caparra.si_puo_scalare);
   const aspetta = caparra === null || nonLetto(caparra) || (siPuoScalare && scelta === null);
+
+  // SCONTO E OMAGGIO ALL'INCASSO (1/12/2026): stessa regola della Sala (registro sconti e omaggi, causale OBBLIGATORIA, il
+  // database confronta il totale che hai davanti col suo). `modo` = null | "sconto" | "omaggio".
+  // ⚠️ Un conto che ha la fattura (da emettere o già emessa) non si sconta e non si omaggia: i pulsanti non ci sono.
+  const [modo, setModo] = useState(null);
+  const [causali, setCausali] = useState(null); // null = non ancora letta, NON_LETTO = lettura fallita
+  const [causaleId, setCausaleId] = useState("");
+  const [incassato, setIncassato] = useState("");
+  const conFattura = Boolean(conto.documento_fiscale);
+  const totale = Number(conto.importo);
+
+  const apriModo = (m) => {
+    setModo(m);
+    setErrore("");
+    if (causali === null || nonLetto(causali)) {
+      setCausali(null);
+      listCausali("sconto_omaggio")
+        .then((c) => setCausali(c ?? []))
+        .catch(() => setCausali(NON_LETTO));
+    }
+  };
+
+  const importoSconto = Number(String(incassato).replace(",", "."));
+  const scontoValido = Number.isFinite(importoSconto) && importoSconto > 0 && importoSconto < totale;
+  const pronto = !aspetta && Boolean(causaleId) && Array.isArray(causali);
+
+  const confermaSconto = async (mezzo) => {
+    setBusy(true);
+    setErrore("");
+    try {
+      await incassaContoDifferitoConSconto(conto.order_id, {
+        isGift: false,
+        fullAmount: totale,
+        collectedAmount: importoSconto,
+        causaleId,
+        mezzo,
+        scalaCaparra: siPuoScalare && scelta === true,
+      });
+      onFatto();
+    } catch (e) {
+      setErrore(e.message);
+      setBusy(false);
+      onErrore();
+    }
+  };
+
+  const confermaOmaggio = async () => {
+    setBusy(true);
+    setErrore("");
+    try {
+      await incassaContoDifferitoConSconto(conto.order_id, {
+        isGift: true,
+        fullAmount: totale,
+        causaleId,
+        // ⚠️ Sull'omaggio la caparra torna INTERA al cliente in contanti (decisione di Alessio, 27/08).
+        scalaCaparra: siPuoScalare && scelta === true,
+      });
+      onFatto();
+    } catch (e) {
+      setErrore(e.message);
+      setBusy(false);
+      onErrore();
+    }
+  };
 
   const paga = async (mezzo) => {
     setBusy(true);
@@ -121,6 +187,86 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
         </p>
       )}
       {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
+      {modo === "omaggio" && siPuoScalare && (
+        <p className="testo-sala text-b58-charcoal-soft">Con l'omaggio la caparra, se la scali, torna intera al cliente in contanti.</p>
+      )}
+      {modo && (
+        <div className="space-y-2" data-sconto-omaggio={modo}>
+          <h3 className="testo-sala font-medium text-b58-charcoal">
+            {modo === "sconto" ? "Sconto" : "Omaggio"} — {formatEUR(totale)} a listino
+          </h3>
+          {modo === "sconto" && (
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              max={totale}
+              value={incassato}
+              onChange={(e) => setIncassato(e.target.value)}
+              aria-label="Importo effettivamente incassato"
+              placeholder="Importo effettivamente incassato €"
+              className="w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+            />
+          )}
+          {nonLetto(causali) ? (
+            <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+              Non riesco a leggere i motivi di sconto e omaggio. Chiudi e riprova: senza il motivo non si può confermare.
+            </p>
+          ) : (
+            <select
+              value={causaleId}
+              onChange={(e) => setCausaleId(e.target.value)}
+              aria-label="Perché? — obbligatorio"
+              className="w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+            >
+              <option value="">Perché? — obbligatorio</option>
+              {(causali ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {modo === "sconto" ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy || !pronto || !scontoValido}
+                  onClick={() => confermaSconto("contante")}
+                  aria-label={`Sconto, incassato in contanti, ${etichetta}`}
+                  className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+                >
+                  Conferma: incassato in contanti
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !pronto || !scontoValido}
+                  onClick={() => confermaSconto("carta")}
+                  aria-label={`Sconto, incassato con la carta, ${etichetta}`}
+                  className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+                >
+                  Conferma: incassato con la carta
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={busy || !pronto}
+                onClick={confermaOmaggio}
+                aria-label={`Conferma l'omaggio, ${etichetta}`}
+                className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+              >
+                Conferma l'omaggio
+              </button>
+            )}
+            <button type="button" onClick={() => setModo(null)} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
+              Indietro
+            </button>
+          </div>
+        </div>
+      )}
+      {!modo && (
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -141,10 +287,36 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
         >
           Incassato con la carta
         </button>
+        {!conFattura && (
+          <>
+            <button
+              type="button"
+              disabled={busy || aspetta}
+              onClick={() => apriModo("sconto")}
+              aria-label={`Sconto, ${etichetta}`}
+              className="tocco-bottone rounded-lg border border-b58-charcoal/15 hover:bg-b58-cream-dark disabled:opacity-40 transition-colors text-b58-charcoal testo-sala font-medium px-4"
+            >
+              Sconto
+            </button>
+            <button
+              type="button"
+              disabled={busy || aspetta}
+              onClick={() => apriModo("omaggio")}
+              aria-label={`Omaggio, ${etichetta}`}
+              className="tocco-bottone rounded-lg border border-b58-charcoal/15 hover:bg-b58-cream-dark disabled:opacity-40 transition-colors text-b58-charcoal testo-sala font-medium px-4"
+            >
+              Omaggio
+            </button>
+          </>
+        )}
         <button type="button" onClick={onChiudi} aria-label={`Indietro, ${etichetta}`} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
           Indietro
         </button>
       </div>
+      )}
+      {!modo && conFattura && (
+        <p className="testo-sala text-b58-charcoal-soft">Questo conto ha la fattura: si incassa com'è, senza sconto né omaggio.</p>
+      )}
     </div>
   );
 }
