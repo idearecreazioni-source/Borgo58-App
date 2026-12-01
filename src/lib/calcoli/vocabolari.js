@@ -361,6 +361,12 @@ export const GUARDIE_ESENTI = [
       "è la stessa domanda di close_order_paid — come sta pagando il titolare ADESSO, quando incassa un conto «da incassare» (contante, carta) — e per la stessa ragione è di proposito un sottoinsieme di ciò che `order_payments.mezzo` ammette: «caparra» è una quota già saldata, che scrive solo il gestionale quando si scala una caparra, mai un gesto di chi incassa (30/11/2026)",
   },
   {
+    funzione: "incassa_conto_differito_con_sconto_omaggio",
+    parametro: "p_payment_method",
+    perche:
+      "è la stessa domanda di incassa_conto_differito — come sta pagando il titolare ADESSO, quando incassa con uno sconto un conto «da incassare» (contante, carta) — e per la stessa ragione è di proposito un sottoinsieme di ciò che `order_payments.mezzo` ammette: «caparra» è una quota già saldata, che scrive solo il gestionale quando si scala una caparra, mai un gesto di chi incassa (01/12/2026)",
+  },
+  {
     funzione: "voce_risolvi_operazione",
     parametro: "p_tipo",
     perche:

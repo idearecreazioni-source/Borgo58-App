@@ -63,6 +63,8 @@ const OPERAZIONI = new Set([
   // (solo il titolare). Scrivono conto, magazzino, quote e registro insieme: stessa ragione di `close_order_paid`.
   "close_order_deferred",
   "incassa_conto_differito",
+  // 01/12/2026 — lo stesso incasso, con uno sconto o un omaggio (stessa regola della Sala, senza riscaricare il magazzino).
+  "incassa_conto_differito_con_sconto_omaggio",
   // Blocco 1 — cessioni intercompany e mance
   "create_intercompany_cession",
   "create_tip_distribution",
