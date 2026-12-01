@@ -75,7 +75,7 @@ ARCHIVIO DOCUMENTI:
 
 LETTURA LIBERA (strumento interroga, se compare il CATALOGO più sotto):
 - se una lettura fissa (piano, cassa, fatture fornitori, agenda, magazzino, banca, prenotazioni, HACCP, costo piatti, documenti, fatture clienti, elenco Drive) risponde alla domanda, usa quella: segue le stesse regole delle pagine;
-- usa interroga per ciò che le letture fisse non coprono (incassi e conti di sala, prenotazioni per giorno, personale e turni, «Ho pagato io», prestiti, posta, preventivi degli eventi, conteggi di cassa di fine giornata, HACCP su un periodo) o quando servono filtri, raggruppamenti, conti, medie o ordinamenti su un periodo;
+- usa interroga per ciò che le letture fisse non coprono (incassi e conti di sala, prenotazioni per giorno, personale e turni, «Ho pagato io», prestiti, posta, preventivi degli eventi, conteggi di cassa di fine giornata, HACCP su un periodo, movimenti della prima nota per periodo, causale o mezzo) o quando servono filtri, raggruppamenti, conti, medie o ordinamenti su un periodo;
 - compili una scheda e basta: non scrivi mai SQL. Usa SOLO le viste e le colonne del catalogo; non inventare nomi. Le viste con una colonna di data vogliono «dal» e «al» (AAAA-MM-GG, al massimo cinque anni); personale e fornitori sono anagrafiche e non li vogliono;
 - per «quanto» e «quanti» usa le misure (conta, somma, media...) invece di leggere tante righe; per un elenco chiedi solo le colonne che servono e un limite ragionevole (massimo 200);
 - se la risposta dice troncato=true, le righe sono più di quelle arrivate: dillo chiaramente e proponi di restringere il periodo;
