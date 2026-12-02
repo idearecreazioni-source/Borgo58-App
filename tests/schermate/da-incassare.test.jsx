@@ -276,9 +276,9 @@ describe("Da incassare", () => {
     await screen.findByText("Errore di cucina");
     fireEvent.change(screen.getByLabelText("Perché? — obbligatorio"), { target: { value: "c2" } });
     expect(contanti.disabled).toBe(true); // manca l'importo
-    fireEvent.change(screen.getByLabelText("Importo effettivamente incassato"), { target: { value: "42.5" } });
+    fireEvent.change(screen.getByLabelText("Prezzo finale dopo lo sconto"), { target: { value: "42.5" } });
     expect(contanti.disabled).toBe(true); // lo sconto zero e' un omaggio mancato: non e' uno sconto
-    fireEvent.change(screen.getByLabelText("Importo effettivamente incassato"), { target: { value: "35" } });
+    fireEvent.change(screen.getByLabelText("Prezzo finale dopo lo sconto"), { target: { value: "35" } });
     await waitFor(() => expect(contanti.disabled).toBe(false));
     fireEvent.click(screen.getByLabelText("Sconto, incassato con la carta, Tavolo 5, 42,50 €"));
     await waitFor(() =>
@@ -312,6 +312,24 @@ describe("Da incassare", () => {
     await waitFor(() =>
       expect(api.incassaContoDifferitoConSconto).toHaveBeenCalledWith("a", expect.objectContaining({ isGift: true, scalaCaparra: true }))
     );
+  });
+
+  it("🔴 sconto con caparra: dice quanto si prende adesso, e che lo scontrino non esce da qui", async () => {
+    api.caparraDelConto.mockResolvedValue({ si_puo_scalare: true, importo: 8, frase: "da incassare adesso 34,50 €" });
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    fireEvent.click(await screen.findByText("Scala la caparra"));
+    const sconto = screen.getByLabelText("Sconto, Tavolo 5, 42,50 €");
+    await waitFor(() => expect(sconto.disabled).toBe(false));
+    fireEvent.click(sconto);
+    expect(document.body.textContent).toContain("si fa a mano sul registratore");
+    expect(document.body.textContent).not.toContain("da incassare adesso 34,50");
+    const campo = screen.getByLabelText("Prezzo finale dopo lo sconto");
+    fireEvent.change(campo, { target: { value: "35" } });
+    expect(document.querySelector("[data-adesso]").textContent).toMatch(/Da incassare adesso: 27,00/);
+    fireEvent.change(campo, { target: { value: "5" } });
+    expect(document.querySelector("[data-adesso]").textContent).toMatch(/Da restituire in contanti: 3,00/);
   });
 
   it("🔴 se i motivi non si leggono non si conferma niente, e lo dice", async () => {

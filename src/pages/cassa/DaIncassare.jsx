@@ -78,9 +78,21 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
     }
   };
 
-  const importoSconto = Number(String(incassato).replace(",", "."));
+  // Ai centesimi, come fa il database: 42,499 è 42,50 anche per lui.
+  const importoSconto = Math.round(Number(String(incassato).replace(",", ".")) * 100) / 100;
   const scontoValido = Number.isFinite(importoSconto) && importoSconto > 0 && importoSconto < totale;
   const pronto = !aspetta && Boolean(causaleId) && Array.isArray(causali);
+
+  // ⚠️ Con la caparra scalata il prezzo finale la COMPRENDE: quello che si prende (o si rende) adesso è la differenza.
+  const caparraScalata = siPuoScalare && scelta === true ? Number(caparra.importo) : 0;
+  const adesso = Math.round((importoSconto - caparraScalata) * 100) / 100;
+
+  const chiudiModo = () => {
+    setModo(null);
+    setCausaleId("");
+    setIncassato("");
+    setErrore("");
+  };
 
   const confermaSconto = async (mezzo) => {
     setBusy(true);
@@ -158,7 +170,9 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
       )}
       {caparra && (caparra.frase || siPuoScalare) && (
         <div className="testo-sala space-y-2">
-          <p className="text-b58-charcoal testo-sala-grande">{caparra.frase || "Questo cliente ha versato una caparra."}</p>
+          <p className="text-b58-charcoal testo-sala-grande">
+            {modo || !caparra.frase ? "Questo cliente ha versato una caparra." : caparra.frase}
+          </p>
           {siPuoScalare && (
             <div className="flex flex-wrap gap-2">
               <button
@@ -196,17 +210,42 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
             {modo === "sconto" ? "Sconto" : "Omaggio"} — {formatEUR(totale)} a listino
           </h3>
           {modo === "sconto" && (
+            <>
+            <p className="testo-sala text-b58-charcoal" role="note">
+              Lo scontrino di un conto scontato non esce da qui: per ora si fa a mano sul registratore.
+            </p>
+            <label className="block testo-sala text-b58-charcoal">
+              Prezzo finale dopo lo sconto{caparraScalata > 0 ? " (caparra compresa)" : ""}
             <input
               type="number"
+              autoFocus
               step="0.01"
               min="0"
               max={totale}
               value={incassato}
               onChange={(e) => setIncassato(e.target.value)}
-              aria-label="Importo effettivamente incassato"
-              placeholder="Importo effettivamente incassato €"
-              className="w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+              aria-label="Prezzo finale dopo lo sconto"
+              placeholder="€"
+              className="mt-1 w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
             />
+            </label>
+            {incassato !== "" && !scontoValido && (
+              <p className="testo-sala text-b58-terracotta-dark-testo">
+                Scrivi un prezzo più di zero e meno di {formatEUR(totale)}.
+              </p>
+            )}
+            {scontoValido && caparraScalata > 0 && (
+              <p className="testo-sala testo-sala-grande text-b58-charcoal" data-adesso>
+                {adesso >= 0 ? `Da incassare adesso: ${formatEUR(adesso)}` : `Da restituire in contanti: ${formatEUR(-adesso)}`}
+              </p>
+            )}
+            </>
+          )}
+          {modo === "omaggio" && (
+            <p className="testo-sala text-b58-charcoal" role="note">
+              Per l'omaggio non esce nessuno scontrino.
+              {caparraScalata > 0 ? ` Restituisci ${formatEUR(caparraScalata)} di caparra in contanti.` : ""}
+            </p>
           )}
           {nonLetto(causali) ? (
             <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
@@ -214,6 +253,7 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
             </p>
           ) : (
             <select
+              autoFocus={modo === "omaggio"}
               value={causaleId}
               onChange={(e) => setCausaleId(e.target.value)}
               aria-label="Perché? — obbligatorio"
@@ -260,7 +300,7 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
                 Conferma l'omaggio
               </button>
             )}
-            <button type="button" onClick={() => setModo(null)} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
+            <button type="button" disabled={busy} onClick={chiudiModo} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
               Indietro
             </button>
           </div>
