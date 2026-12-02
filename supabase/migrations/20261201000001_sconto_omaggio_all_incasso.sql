@@ -475,6 +475,9 @@ begin
   delete from order_payments where order_id = any(v_conti);
   update orders set discount_gift_id = null where id = any(v_conti);
   delete from discounts_gifts where id = any(v_dgs);
+  -- ⚠️ L'ORDINE NON È LIBERO: `reservation_deposits.movimento_id` punta al movimento di cassa (on delete restrict),
+  --    quindi la riga della caparra va tolta PRIMA del movimento (parere del database, 2/12; come la 20260826000018).
+  delete from reservation_deposits where reservation_id in (v_res4, v_res5);
   delete from cash_movements where reservation_id in (v_res4, v_res5);
   delete from orders where id = any(v_conti);
   alter table order_items enable trigger trg_riga_servita;
