@@ -19,6 +19,9 @@ vi.mock("../../src/lib/api/orders", () => api);
 const cash = vi.hoisted(() => ({ listCausali: vi.fn() }));
 vi.mock("../../src/lib/api/cash", () => cash);
 
+const interruttore = vi.hoisted(() => ({ scontoIncassoAcceso: vi.fn(() => true) }));
+vi.mock("../../src/lib/ambiente", () => interruttore);
+
 import DaIncassare from "../../src/pages/cassa/DaIncassare.jsx";
 
 const conto = (id, tavolo, extra = {}) => ({
@@ -46,6 +49,7 @@ const disegna = () =>
 
 describe("Da incassare", () => {
   beforeEach(() => {
+    interruttore.scontoIncassoAcceso.mockReturnValue(true);
     Object.values(api).forEach((f) => f.mockReset());
     api.contiDaIncassare.mockResolvedValue([conto("a", "Tavolo 5")]);
     api.riepilogoChiusureInSeguito.mockResolvedValue([]);
@@ -234,6 +238,14 @@ describe("Da incassare", () => {
     const contanti = await screen.findByText("Incassato in contanti");
     await waitFor(() => expect(contanti.disabled).toBe(false));
   };
+
+  it("🔴 con l'interruttore spento non ci sono né «Sconto» né «Omaggio», e l'incasso resta quello di sempre", async () => {
+    interruttore.scontoIncassoAcceso.mockReturnValue(false);
+    await apriIncassa();
+    expect(screen.queryByLabelText(/^Sconto,/)).toBeNull();
+    expect(screen.queryByLabelText(/^Omaggio,/)).toBeNull();
+    expect(screen.getByText("Incassato con la carta")).toBeTruthy();
+  });
 
   it("il pannello Incassa ha anche «Sconto» e «Omaggio»", async () => {
     await apriIncassa();
