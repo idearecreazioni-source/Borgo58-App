@@ -34,7 +34,8 @@ export async function listFattureEmesse({ anno } = {}) {
     .select(
       "*, cliente:clienti_fattura(id, denominazione, nome, cognome), righe:fatture_emesse_righe(*), " +
         "invii:fatture_emesse_invii(id, stato, nome_file, creato_il), " +
-        "incasso:cash_movements(id, movement_date, mezzo)"
+        "incasso:cash_movements(id, movement_date, mezzo), " +
+        "conto:orders(status)"
     )
     .order("data", { ascending: false })
     .order("numero", { ascending: false, nullsFirst: true });

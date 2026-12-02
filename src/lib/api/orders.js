@@ -786,3 +786,16 @@ export async function avvisoIncassoInMeseChiuso(orderId) {
   if (error) throw error;
   return data ?? null;
 }
+
+// I conti per cui il cliente ha chiesto la fattura e non c'è ancora nessuna bozza (3/12/2026). Chiusi o ancora da incassare:
+// la fattura si può fare in tutti e due i casi.
+export async function contiConFatturaDaEmettere() {
+  const { data, error } = await supabase
+    .from("orders")
+    .select("id, table_label, closed_at, status, nome_da_incassare, fatture:fatture_emesse(id)")
+    .eq("documento_fiscale", "fattura_da_emettere")
+    .in("status", ["chiuso", "da_incassare"])
+    .order("closed_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).filter((o) => !o.fatture?.length);
+}
