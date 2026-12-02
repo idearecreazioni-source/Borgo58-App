@@ -176,6 +176,10 @@ describe("nessuna lettura resta muta", () => {
       // foto che non si apre non tace affatto — lo scrive al suo posto.
       "src/pages/cassa/CassaHome.jsx",
       "src/pages/cassa/DaCollocare.jsx",
+      // ⚠️ AGGIUNTO IL 30/11/2026 con «Da incassare». Tace solo il RIEPILOGO per persona sotto l'elenco: è un di più, e
+      // l'elenco dei conti (che è la pagina) dichiara da sé se non si è letto. La caparra non letta NON tace: marca
+      // NON_LETTO e spegne i pulsanti di pagamento.
+      "src/pages/cassa/DaIncassare.jsx",
       // ⚠️ AGGIUNTO IL 23/08 col pulsante che smette di mentire. Qui non
       // manca un dato: manca una **precisazione su un numero che c'è già**.
       // La schermata chiede alla funzione online quanti prodotti compilerà

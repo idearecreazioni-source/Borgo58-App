@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import DatoNonLetto from "../../components/DatoNonLetto";
+import Didascalia from "../../components/Didascalia";
+import {
+  avvisoIncassoInMeseChiuso,
+  caparraDelConto,
+  contiDaIncassare,
+  incassaContoDifferito,
+  nomeContoDaIncassare,
+  riepilogoChiusureInSeguito,
+} from "../../lib/api/orders";
+import { formatDate, formatEUR } from "../../lib/constants";
+import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
+
+// I CONTI DA INCASSARE — 30/11/2026.
+//
+// Un conto chiuso «in seguito» (il cliente se n'è andato senza pagare) sta qui finché il titolare non lo incassa. Il
+// tavolo è libero e il magazzino è già sceso: qui si vede soltanto chi deve pagare, quanto, e da quanti giorni aspetta.
+//
+// ⚠️ NESSUNA NOTIFICA, ed è voluto (Alessio, 29/11): è un elenco da guardare, non un campanello. «Da quanti giorni»
+//    sale da solo ed è il solo segnale; il titolare decide quando incassare.
+// ⚠️ «NON LO SO» NON È «NESSUNO»: se la lettura fallisce si dice, con la via per riprovare (regola del 19/08).
+// ⚠️ SE IL CLIENTE HA VERSATO UNA CAPARRA SI PROPONE, NON SI SCALA DA SOLA (decisione del 26/08): finché il titolare non
+//    sceglie, i pulsanti di pagamento restano spenti. Stessa regola della chiusura in sala.
+
+const giorniFrase = (g) => (g <= 0 ? "oggi" : g === 1 ? "da 1 giorno" : `da ${g} giorni`);
+
+function Incassa({ conto, onFatto, onErrore, onChiudi }) {
+  // `null` = ancora in lettura; `NON_LETTO` = la lettura non è riuscita; altrimenti la proposta (o `{}` se non c'e').
+  const [caparra, setCaparra] = useState(null);
+  const [scelta, setScelta] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [errore, setErrore] = useState("");
+  // Una frase che dice se il mese del consumo e' gia' chiuso. NON blocca niente.
+  const [avviso, setAvviso] = useState(null);
+
+  const leggiCaparra = useCallback(() => {
+    setCaparra(null);
+    caparraDelConto(conto.order_id)
+      .then((c) => setCaparra(c ?? {}))
+      .catch(() => setCaparra(NON_LETTO));
+  }, [conto.order_id]);
+
+  useEffect(() => {
+    leggiCaparra();
+  }, [leggiCaparra]);
+
+  useEffect(() => {
+    // SILENZIO MOTIVATO: l'avviso e' un di piu' che non blocca l'incasso; se non si legge non si scrive, e l'incasso e i numeri
+    // restano quelli di sempre (i soldi entrano comunque nel giorno dell'incasso).
+    avvisoIncassoInMeseChiuso(conto.order_id).then(setAvviso).catch(() => setAvviso(null));
+  }, [conto.order_id]);
+
+  const siPuoScalare = Boolean(caparra && caparra.si_puo_scalare);
+  const aspetta = caparra === null || nonLetto(caparra) || (siPuoScalare && scelta === null);
+
+  const paga = async (mezzo) => {
+    setBusy(true);
+    setErrore("");
+    try {
+      await incassaContoDifferito(conto.order_id, { mezzo, scalaCaparra: siPuoScalare && scelta === true });
+      onFatto();
+    } catch (e) {
+      setErrore(e.message);
+      setBusy(false);
+      // ⚠️ Un errore ambiguo (la risposta non arriva ma il database ha scritto) non deve far reincassare: si rilegge l'elenco.
+      onErrore();
+    }
+  };
+
+  const etichetta = `${conto.tavolo}, ${formatEUR(conto.importo)}`;
+
+  return (
+    <div className="mt-3 space-y-2 rounded-lg bg-b58-cream-dark/60 p-3" data-incassa={conto.order_id}>
+      {nonLetto(caparra) && (
+        <div className="testo-sala bg-b58-terracotta/15 ring-2 ring-b58-terracotta-dark/40 rounded-lg px-3 py-2">
+          <p className="text-b58-charcoal font-medium testo-sala-grande">
+            Non sono riuscito a controllare se questo cliente ha versato una caparra.
+          </p>
+          <p className="text-b58-charcoal-soft mt-0.5">
+            Non vuol dire che non ce ne sia una. Riprova prima di incassare: potrebbe pagare due volte.
+          </p>
+          <button
+            type="button"
+            onClick={leggiCaparra}
+            className="tocco-bottone mt-2 rounded-lg bg-b58-azione hover:bg-b58-azione-dark transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+          >
+            Riprova
+          </button>
+        </div>
+      )}
+      {caparra && (caparra.frase || siPuoScalare) && (
+        <div className="testo-sala space-y-2">
+          <p className="text-b58-charcoal testo-sala-grande">{caparra.frase || "Questo cliente ha versato una caparra."}</p>
+          {siPuoScalare && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setScelta(true)}
+                aria-pressed={scelta === true}
+                className={`tocco-bottone rounded-lg border px-3 testo-sala font-medium ${scelta === true ? "bg-b58-azione text-b58-sul-colore border-transparent" : "border-b58-charcoal/15 text-b58-charcoal"}`}
+              >
+                Scala la caparra
+              </button>
+              <button
+                type="button"
+                onClick={() => setScelta(false)}
+                aria-pressed={scelta === false}
+                className={`tocco-bottone rounded-lg border px-3 testo-sala font-medium ${scelta === false ? "bg-b58-azione text-b58-sul-colore border-transparent" : "border-b58-charcoal/15 text-b58-charcoal"}`}
+              >
+                Non scalarla
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {avviso && (
+        <p role="note" className="testo-sala text-b58-charcoal bg-b58-cream-dark rounded-lg px-3 py-2" data-avviso-mese-chiuso>
+          {avviso}
+        </p>
+      )}
+      {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || aspetta}
+          onClick={() => paga("contante")}
+          aria-label={`Incassato in contanti, ${etichetta}`}
+          autoFocus
+          className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+        >
+          Incassato in contanti
+        </button>
+        <button
+          type="button"
+          disabled={busy || aspetta}
+          onClick={() => paga("carta")}
+          aria-label={`Incassato con la carta, ${etichetta}`}
+          className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+        >
+          Incassato con la carta
+        </button>
+        <button type="button" onClick={onChiudi} aria-label={`Indietro, ${etichetta}`} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
+          Indietro
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ContoDaIncassare({ conto, onIncassato, onErrore }) {
+  const [nome, setNome] = useState(conto.nome ?? "");
+  const [salvato, setSalvato] = useState(false);
+  const [errore, setErrore] = useState("");
+  const [incassando, setIncassando] = useState(false);
+
+  const salvaNome = async () => {
+    if ((nome ?? "").trim() === (conto.nome ?? "")) return;
+    setErrore("");
+    try {
+      await nomeContoDaIncassare(conto.order_id, nome);
+      // ⚠️ NON si rilegge l'elenco: smonterebbe la lista, il pannello «Incassa» aperto e i nomi ancora da salvare.
+      setSalvato(true);
+    } catch (e) {
+      setErrore(e.message);
+    }
+  };
+
+  const piatti = (conto.piatti ?? []).map((p) => `${p.quantita}× ${p.nome}`).join(", ");
+
+  return (
+    <li className="rounded-lg border border-b58-charcoal/15 px-3 py-2" data-conto-da-incassare={conto.order_id}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <span className="testo-sala-grande text-b58-charcoal font-medium">
+          {conto.tavolo} · {conto.serata ? formatDate(conto.serata) : "serata non indicata"}
+        </span>
+        <span className="testo-sala-grande font-medium text-b58-charcoal">{formatEUR(conto.importo)}</span>
+      </div>
+      <p className="testo-sala text-b58-charcoal-soft">
+        Aspetta {giorniFrase(conto.giorni)}
+        {conto.chiuso_da_email ? ` · chiuso da ${conto.chiuso_da_email}` : ""}
+        {conto.documento_fiscale === "fattura_da_emettere" ? " · il cliente vuole la fattura" : ""}
+        {conto.documento_fiscale === "fattura" ? " · fattura già emessa" : ""}
+      </p>
+      {piatti && <p className="testo-sala text-b58-charcoal-soft">{piatti}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          value={nome}
+          onChange={(e) => {
+            setNome(e.target.value);
+            setSalvato(false);
+          }}
+          onBlur={salvaNome}
+          maxLength={200}
+          aria-label={`Chi deve pagare il conto ${conto.tavolo}`}
+          placeholder="Chi deve pagare (facoltativo)"
+          className="flex-1 min-w-[12rem] rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+        />
+        {salvato && (
+          <span role="status" className="testo-sala text-b58-charcoal-soft">
+            Nome salvato
+          </span>
+        )}
+        {!incassando && (
+          <button
+            type="button"
+            aria-label={`Incassa il conto ${conto.tavolo}`}
+            onClick={() => setIncassando(true)}
+            className="tocco-bottone rounded-lg bg-b58-olive hover:bg-b58-olive-dark transition-colors text-b58-sul-colore testo-sala-grande font-semibold px-5"
+          >
+            Incassa
+          </button>
+        )}
+      </div>
+      {errore && (
+        <p role="alert" className="testo-sala text-b58-terracotta-dark-testo mt-1">
+          {errore}
+        </p>
+      )}
+      {incassando && (
+        <Incassa conto={conto} onFatto={() => onIncassato(conto.order_id)} onErrore={onErrore} onChiudi={() => setIncassando(false)} />
+      )}
+    </li>
+  );
+}
+
+export default function DaIncassare() {
+  const [conti, setConti] = useState(null);
+  const [riepilogo, setRiepilogo] = useState(null);
+  const [errore, setErrore] = useState("");
+
+  // ⚠️ Una risposta vecchia non deve rimettere in elenco un conto appena incassato: conta solo l'ultima richiesta.
+  const sequenza = useRef(0);
+
+  const leggi = useCallback((silenziosa = false) => {
+    const mia = ++sequenza.current;
+    if (!silenziosa) {
+      setErrore("");
+      setConti(null);
+    }
+    contiDaIncassare()
+      .then((l) => {
+        if (mia === sequenza.current) setConti(l);
+      })
+      .catch((e) => {
+        if (mia === sequenza.current && !silenziosa) setErrore(e.message);
+      });
+    // SILENZIO MOTIVATO: il riepilogo per persona e' un di piu' sotto l'elenco; se non si legge non si scrive, e l'elenco
+    // dei conti (che e' la pagina) dichiara da solo se non si e' letto.
+    riepilogoChiusureInSeguito()
+      .then((r) => {
+        if (mia === sequenza.current) setRiepilogo(r);
+      })
+      .catch(() => setRiepilogo(null));
+  }, []);
+
+  useEffect(() => {
+    leggi();
+  }, [leggi]);
+
+  // Dopo un incasso la riga esce subito dall'elenco e si rilegge in silenzio.
+  const incassato = (orderId) => {
+    setConti((l) => (l ?? []).filter((c) => c.order_id !== orderId));
+    leggi(true);
+  };
+
+  const totale = (conti ?? []).reduce((s, c) => s + Number(c.importo || 0), 0);
+
+  return (
+    <div className="max-w-3xl mx-auto pb-16">
+      <Link
+        to="/cassa"
+        className="tocco-bottone inline-flex items-center testo-sala-grande text-b58-charcoal-soft hover:text-b58-terracotta-testo"
+      >
+        ← Cassa
+      </Link>
+      <h1 className="font-display text-2xl text-b58-charcoal mt-1 mb-6">
+        Da incassare
+        <Didascalia>
+          I conti chiusi «in seguito»: il cliente ha consumato e deve ancora pagare. Il tavolo è libero e il magazzino è già
+          sceso; qui si incassano.
+        </Didascalia>
+      </h1>
+
+      {errore ? (
+        <DatoNonLetto
+          cosa="i conti da incassare"
+          nonVuolDire="Non vuol dire che non ce ne sono: vuol dire che non lo so."
+          onRiprova={() => leggi()}
+        />
+      ) : conti === null ? (
+        <p className="testo-sala-grande text-b58-charcoal-soft">Caricamento…</p>
+      ) : conti.length === 0 ? (
+        <p className="testo-sala-grande text-b58-charcoal-soft">Nessun conto da incassare.</p>
+      ) : (
+        <>
+          <p className="testo-sala-grande text-b58-charcoal mb-3">
+            {conti.length === 1 ? "1 conto" : `${conti.length} conti`} · {formatEUR(totale)}
+          </p>
+          <ul className="space-y-2">
+            {conti.map((c) => (
+              <ContoDaIncassare key={c.order_id} conto={c} onIncassato={incassato} onErrore={() => leggi(true)} />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {riepilogo && riepilogo.length > 0 && (
+        <section className="mt-8" data-riepilogo-in-seguito>
+          <h2 className="font-display text-xl text-b58-charcoal mb-2">Chi li ha chiusi</h2>
+          <ul className="space-y-1">
+            {riepilogo.map((r) => (
+              <li key={r.chi ?? "nessuno"} className="testo-sala text-b58-charcoal">
+                {r.email ?? "Persona non indicata"}: {r.chiusi === 1 ? "1 conto chiuso" : `${r.chiusi} conti chiusi`},{" "}
+                {r.incassati} incassati, {r.ancora_da_incassare} ancora da incassare ({formatEUR(r.importo_ancora_da_incassare)}
+                {r.ancora_da_incassare > 0 ? `, il più vecchio ${giorniFrase(r.attesa_massima_giorni)}` : ""})
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

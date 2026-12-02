@@ -47,7 +47,8 @@ describe("le istruzioni di MEMO in tre pezzi", () => {
   });
 
   it("il preventivo del giro conta anche la lunghezza della Scheda", () => {
-    expect(codice).toContain("ISTRUZIONI.length + (scheda?.testo.length ?? 0)");
+    // (dal passo L3 conta anche il catalogo della lettura libera, che sta davanti alla Scheda)
+    expect(codice).toContain("(scheda?.testo.length ?? 0)");
   });
 
   it("le istruzioni fisse spiegano come usare la Scheda", () => {
@@ -64,7 +65,7 @@ describe("le citazioni [S#]", () => {
   });
 
   it("le voci citate entrano in «Dove l'ho letto», accanto alle righe del gestionale", () => {
-    expect(codice).toContain("[elencoRighe, elencoScheda]");
+    expect(codice).toContain("[elencoRighe, elencoLibere, elencoScheda]");
     expect(codice).toContain("citateScheda");
   });
 });

@@ -17,7 +17,7 @@ export function contestoDellaChat(location, moduli = []) {
 export function riferimentiBrevi(riferimenti) {
   return (riferimenti ?? [])
     .map((r) => String(r?.rif ?? "").replaceAll("[", "").replaceAll("]", "").trim())
-    .filter((rif) => /^[PCFAMBRHIDE]\d+$/.test(rif));
+    .filter((rif) => /^[PCFAMBRHIDELQ]\d+$/.test(rif));
 }
 
 // Più di otto riferimenti si scrivono per intervallo, come fa il server.
@@ -53,7 +53,12 @@ export function partiDellaRisposta(testo, riferimenti = []) {
   // Le voci della Scheda [S#] non sono righe del gestionale: arrivano solo nella riga scritta dal server, e restano.
   const scheda = /Scheda\s+(S\d+(?:,\s*S\d+)*)/i.exec(dove);
   const brevi = riferimentiBrevi(riferimenti);
-  if (brevi.length) dove = compattaRiferimenti(brevi);
+  if (brevi.length) {
+    // La lettura libera (Q) e' un conto compilato dal modello, non una pagina: resta separata dalle righe del gestionale.
+    const fissi = brevi.filter((rif) => !rif.startsWith("Q"));
+    const liberi = brevi.filter((rif) => rif.startsWith("Q"));
+    dove = [fissi.length ? compattaRiferimenti(fissi) : "", liberi.length ? `lettura libera ${compattaRiferimenti(liberi)}` : ""].filter(Boolean).join("; ");
+  }
   if (brevi.length && scheda) dove = `${dove}; Scheda ${scheda[1]}`;
   return { testo: corpo, dove, controllalo };
 }

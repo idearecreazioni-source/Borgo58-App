@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useChiudiConEsc } from "../../lib/chiudiConEsc";
 import {
   cancelOrder,
+  chiudiPagamentoInSeguito,
   closeOrderAsDiscountGift,
   caparraDelConto,
   closeOrderPaid,
@@ -42,8 +43,10 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
   // Conto chiuso con un registratore acceso: si passa allo scontrino (04/11).
   const [chiuso, setChiuso] = useState(false);
   useChiudiConEsc(!chiuso, onClose);
-  const [mode, setMode] = useState(null); // null | "sconto" | "omaggio" | "annulla" | "romana" | "misto"
+  const [mode, setMode] = useState(null); // null | "sconto" | "omaggio" | "annulla" | "romana" | "misto" | "inseguito"
   const [quotaCarta, setQuotaCarta] = useState("");
+  // Il nome di chi pagherà dopo (facoltativo): «Rossi», «il signore del 5», niente.
+  const [nomeInSeguito, setNomeInSeguito] = useState("");
   // Divisione alla romana con arrotondamento (§3.2.2, deciso da Alessio il
   // 09/08/2026): 25 € in 2 → si propone la cifra tonda (12), il conto si
   // chiude a 24 e il 1 € di differenza resta registrato come cortesia
@@ -226,6 +229,31 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
     nonLetto(caparra) || (Boolean(caparra?.si_puo_scalare) && sceltaCaparra === null);
   const scalando =
     !nonLetto(caparra) && Boolean(caparra?.si_puo_scalare) && sceltaCaparra === true;
+
+  // 🔴 «PAGAMENTO IN SEGUITO» (30/11/2026): il cliente se ne va senza pagare e paga dopo, di solito dal titolare. Il tavolo
+  //    si libera e il magazzino scende come sempre, ma NESSUN incasso, NESSUNA quota e NESSUNO scontrino: il conto resta
+  //    «da incassare» e lo incassa il titolare da Cassa.
+  // ⚠️ La fattura promessa si segna PRIMA di chiudere: dopo, il conto è del titolare e lo staff non lo vede più.
+  // ⚠️ Niente fiscalizzazione qui: un conto da incassare NON può avere lo scontrino (lo vieta il database).
+  const handleInSeguito = () =>
+    run(
+      async () => {
+        if (vuoleFattura) {
+          // SILENZIO MOTIVATO: se la serata non si legge, `setDocumentoFiscale` ripiega su `oggiLocale()`, che nel caso
+          // normale e' lo stesso giorno; fermare la chiusura per la data di un documento sarebbe la sala bloccata.
+          const serata = await serataCorrente().catch(() => null);
+          // ⚠️ QUI NIENTE SILENZIO: dopo la chiusura lo staff non vede piu' il conto e un conto «in seguito» non finisce fra i
+          //    «da fiscalizzare». Se la fattura promessa non si scrive, il tavolo resta aperto e si riprova.
+          await setDocumentoFiscale(order.id, {
+            tipo: "fattura_da_emettere",
+            numero: null,
+            emessoIl: serata ?? null,
+          });
+        }
+        await chiudiPagamentoInSeguito(order.id, nomeInSeguito);
+      },
+      { fiscalizza: false }
+    );
 
   const handlePaid = (method) =>
     run(() => closeOrderPaid(order.id, method, copertoUnitPrice, null, scalando));
@@ -551,6 +579,9 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
                   Omaggio
                 </button>
               </div>
+              <button type="button" onClick={() => setMode("inseguito")} className="tocco-bottone w-full rounded-lg border border-b58-charcoal/15 hover:bg-b58-cream-dark transition-colors text-b58-charcoal testo-sala font-medium px-3">
+                Chiudi, pagamento in seguito
+              </button>
               <button type="button" onClick={() => setMode("annulla")} className="tocco-bottone w-full testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo">
                 Annulla tavolo
               </button>
@@ -793,6 +824,39 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
                   className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-60 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
                 >
                   Conferma
+                </button>
+                <button type="button" onClick={() => setMode(null)} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
+                  Indietro
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode === "inseguito" && (
+            <div className="space-y-2">
+              <p className="testo-sala text-b58-charcoal">
+                Il tavolo si libera e il magazzino scende, ma <strong>nessun incasso</strong> e nessuno scontrino: il
+                conto resta «da incassare» e lo incassa il titolare dopo, da Cassa.
+              </p>
+              <input
+                value={nomeInSeguito}
+                onChange={(e) => setNomeInSeguito(e.target.value)}
+                maxLength={200}
+                aria-label="Chi pagherà dopo (facoltativo)"
+                placeholder="Chi pagherà dopo (facoltativo)"
+                className={inputClass}
+              />
+              {vuoleFattura && (
+                <p className="testo-sala text-b58-charcoal-soft">Il cliente ha chiesto la fattura: resta segnato sul conto.</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleInSeguito}
+                  className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-60 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+                >
+                  Conferma: pagherà dopo
                 </button>
                 <button type="button" onClick={() => setMode(null)} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
                   Indietro

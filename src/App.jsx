@@ -81,6 +81,7 @@ const SezionePersonale = lazy(() => import("./pages/cassa/SezionePersonale"));
 const Prestiti = lazy(() => import("./pages/cassa/Prestiti"));
 const CaparreTenute = lazy(() => import("./pages/cassa/CaparreTenute"));
 const DaCollocare = lazy(() => import("./pages/cassa/DaCollocare"));
+const DaIncassare = lazy(() => import("./pages/cassa/DaIncassare"));
 const Segnalazioni = lazy(() => import("./pages/assistente/Segnalazioni"));
 const Scontrinato = lazy(() => import("./pages/cassa/Scontrinato"));
 const ContiCorrenti = lazy(() => import("./pages/cassa/ContiCorrenti"));
@@ -338,6 +339,7 @@ function AppRoutes() {
         {/* ⚠️ Titolare-only: chi ha prestato soldi ad Alessio e quanto
             gliene deve ancora è un fatto suo e di quelle persone. */}
         <Route path="/cassa/da-collocare" element={<RequireTitolare><DaCollocare /></RequireTitolare>} />
+        <Route path="/cassa/da-incassare" element={<RequireTitolare><DaIncassare /></RequireTitolare>} />
         <Route path="/cassa/prestiti" element={<RequireTitolare><Prestiti /></RequireTitolare>} />
         <Route path="/cassa/caparre-tenute" element={<RequireTitolare><CaparreTenute /></RequireTitolare>} />
         <Route path="/cassa/scontrinato" element={<RequireTitolare><Scontrinato /></RequireTitolare>} />

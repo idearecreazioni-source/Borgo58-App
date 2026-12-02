@@ -704,3 +704,61 @@ export async function esisteUnoScontrino() {
   if (error) throw error;
   return (data ?? []).length > 0;
 }
+
+// ============================================================================
+// «CHIUDI, PAGAMENTO IN SEGUITO» (30/11/2026)
+// ============================================================================
+// Il conto si chiude in sala senza incasso: il tavolo si libera, il magazzino scende, nessuno scontrino. Resta «da
+// incassare» finché il titolare non lo incassa dalla pagina «Da incassare» in Cassa.
+//
+// ⚠️ DOPO LA CHIUSURA LO STAFF NON VEDE PIU' IL CONTO (e' del titolare): chi chiama deve ricaricare l'elenco dei tavoli,
+//    non aspettarsi di rileggerlo.
+// ⚠️ Il nome e' facoltativo: «il signore del tavolo 5», «Rossi», niente. Lo completa il titolare, dopo.
+export async function chiudiPagamentoInSeguito(orderId, nome = null) {
+  return eseguiOperazione("close_order_deferred", {
+    p_order_id: orderId,
+    p_nome: (nome ?? "").trim() || null,
+  });
+}
+
+// L'elenco dei conti consumati e non ancora incassati — SOLO IL TITOLARE (per lo staff la funzione rifiuta).
+export async function contiDaIncassare() {
+  const { data, error } = await supabase.rpc("conti_da_incassare");
+  if (error) throw error;
+  return data ?? [];
+}
+
+// Incassa un conto «da incassare». `pagamenti` e' la divisione su piu' mezzi, come in `closeOrderPaid`;
+// `scalaCaparra` e' FALSO se nessuno dice il contrario (la caparra si propone, non si scala in silenzio).
+export async function incassaContoDifferito(orderId, { mezzo = null, pagamenti = null, scalaCaparra = false } = {}) {
+  return eseguiOperazione("incassa_conto_differito", {
+    p_order_id: orderId,
+    p_payment_method: pagamenti ? null : mezzo,
+    p_pagamenti: pagamenti,
+    p_scala_caparra: scalaCaparra,
+  });
+}
+
+// Il nome di chi pagera' dopo: lo completa il titolare (la traccia e' protetta, lo staff non la cambia).
+export async function nomeContoDaIncassare(orderId, nome) {
+  const { error } = await supabase
+    .from("orders")
+    .update({ nome_da_incassare: (nome ?? "").trim() || null })
+    .eq("id", orderId);
+  if (error) throw error;
+}
+
+// Per ogni persona: quanti conti ha chiuso «in seguito», quanti incassati, quanti restano e da quanto aspettano. Titolare.
+export async function riepilogoChiusureInSeguito({ dal = null, al = null } = {}) {
+  const { data, error } = await supabase.rpc("riepilogo_chiusure_in_seguito", { p_dal: dal, p_al: al });
+  if (error) throw error;
+  return data ?? [];
+}
+
+// Una frase (o niente) che dice se il conto da incassare e' stato consumato in un mese o anno GIA' chiuso. Non blocca:
+// i soldi entrano nel giorno dell'incasso e i numeri del periodo chiuso non cambiano (30/11/2026). Solo il titolare.
+export async function avvisoIncassoInMeseChiuso(orderId) {
+  const { data, error } = await supabase.rpc("avviso_incasso_in_mese_chiuso", { p_order_id: orderId });
+  if (error) throw error;
+  return data ?? null;
+}

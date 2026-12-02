@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Didascalia from "../../components/Didascalia";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -57,9 +57,10 @@ export default function PreventivoDetail() {
   const [inCorso, setInCorso] = useState("");
   const [esito, setEsito] = useState("");
   const [promemoria, setPromemoria] = useState(null);
+  const salvataggioInCorso = useRef(false);
 
-  const carica = async () => {
-    setErrore("");
+  const carica = async ({ mantieniErrore = false } = {}) => {
+    if (!mantieniErrore) setErrore("");
     try {
       const p = await getPreventivo(id);
       setPrev(p);
@@ -91,6 +92,8 @@ export default function PreventivoDetail() {
   );
 
   const salva = async (patchTestata, righe) => {
+    if (salvataggioInCorso.current) return false;
+    salvataggioInCorso.current = true;
     setSalvando(true);
     setErrore("");
     try {
@@ -119,9 +122,13 @@ export default function PreventivoDetail() {
         })),
       });
       await carica();
+      return true;
     } catch (e) {
       setErrore(e.message);
+      await carica({ mantieniErrore: true });
+      return false;
     } finally {
+      salvataggioInCorso.current = false;
       setSalvando(false);
     }
   };
@@ -286,6 +293,7 @@ export default function PreventivoDetail() {
           <button
             type="button"
             onClick={() => setVista(VISTA_CLIENTE)}
+            disabled={salvando}
             className={`rounded-full testo-sala px-3 py-1.5 ${
               vista === VISTA_CLIENTE ? "bg-b58-parchment text-b58-charcoal" : "text-b58-charcoal-soft"
             }`}
@@ -295,6 +303,7 @@ export default function PreventivoDetail() {
           <button
             type="button"
             onClick={() => setVista(VISTA_COSTO)}
+            disabled={salvando}
             className={`rounded-full testo-sala px-3 py-1.5 ${
               vista === VISTA_COSTO ? "bg-b58-azione text-b58-sul-colore" : "text-b58-charcoal-soft"
             }`}
@@ -390,7 +399,25 @@ export default function PreventivoDetail() {
 
       {vista === VISTA_CLIENTE ? (
         <>
-          <VistaCliente prev={prev} prezzo={prezzo} righeCibo={righeCibo} righeExtra={righeExtra} />
+          <VistaCliente
+            prev={senzaCosti(prev)}
+            prezzoAPersona={prezzo?.prezzo_a_persona ?? null}
+            totale={prezzo?.prezzo_a_persona == null ? null : Number(prezzo.prezzo_a_persona) * prev.persone}
+            righeCibo={righeCibo}
+            righeExtra={righeExtra}
+            piatti={piatti}
+            salvando={salvando}
+            erroreSalva={errore}
+            salva={salva}
+            onVersione={async () => {
+              try {
+                const nuovo = await nuovaVersionePreventivo(id);
+                window.location.href = `/calendario-eventi/preventivi/${nuovo}`;
+              } catch (e) {
+                setErrore(e.message);
+              }
+            }}
+          />
           {/* 🔴 TRE GESTI, TRE PULSANTI, e non si somigliano apposta: il
               foglio è una cosa che si produce, la mail è una cosa che parte,
               WhatsApp è una cosa che apri. Mai un tocco che manda tutto. */}
@@ -497,21 +524,95 @@ function numeroInternazionale(telefono) {
 // «food cost»: al cliente si mostra il prezzo, non come è stato costruito.
 // La stessa frase che il database restituisce per Alessio — «10,00 € di cibo
 // diventano 40,00 €» — qui non si scrive.
-function VistaCliente({ prev, prezzo, righeCibo, righeExtra }) {
-  const totale = prezzo?.prezzo_a_persona ? Number(prezzo.prezzo_a_persona) * prev.persone : null;
+// 🔴 Alla vista del cliente il preventivo arriva SENZA i numeri di costo che la tabella porta con sé (`select *`):
+// non basta non disegnarli, non devono nemmeno stare nelle proprietà della vista che si apre davanti al cliente.
+function senzaCosti(prev) {
+  // Per NOME della colonna, non per elenco: una colonna di costo aggiunta domani (costo_*, food_cost_*, margine_*) resta fuori da sola.
+  return Object.fromEntries(Object.entries(prev).filter(([nome]) => !/costo|food_cost|margine/i.test(nome)));
+}
+
+function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, piatti, salvando, erroreSalva, salva, onVersione }) {
+  const [nuovoPiatto, setNuovoPiatto] = useState("");
+  const [extraNome, setExtraNome] = useState("");
+  const [extraPrezzo, setExtraPrezzo] = useState("");
+  const [menuModificato, setMenuModificato] = useState(false);
+  const salvaMenu = async (righe) => {
+    if (await salva(null, righe)) setMenuModificato(true);
+  };
+  const cambiaRiga = (rigaId, patch) => salvaMenu(prev.righe.map((r) => (r.id === rigaId ? { ...r, ...patch } : r)));
+  const togliRiga = (rigaId) => salvaMenu(prev.righe.filter((r) => r.id !== rigaId));
   return (
     <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6">
       <h2 className="font-display testo-sala-titolo text-b58-charcoal mb-4">Il menu concordato</h2>
+      <div className="print:hidden space-y-3 mb-5">
+        {prev.stato === "accettato" && (
+          <div className="rounded-lg bg-b58-terracotta/10 px-3 py-2 testo-sala text-b58-charcoal">
+            <p>Questo preventivo è già stato accettato: stai cambiando quello che il cliente ha accettato. Se serve, fai una versione nuova.</p>
+            <button type="button" onClick={onVersione} disabled={salvando} className="tocco-testo testo-sala text-b58-charcoal underline hover:text-b58-terracotta-dark-testo disabled:opacity-60">
+              Fai una versione nuova
+            </button>
+          </div>
+        )}
+        {menuModificato && prev.prezzo_a_persona_scavalcato != null && (
+          <div className="rounded-lg bg-b58-olive/10 px-3 py-2 testo-sala text-b58-charcoal">
+            <p>Il prezzo a persona è quello scritto da te e non cambia con il menu. Vuoi tornare al prezzo calcolato?</p>
+            <button type="button" onClick={async () => {
+              if (await salva({ prezzo_a_persona_scavalcato: null })) setMenuModificato(false);
+            }} disabled={salvando} className="tocco-testo testo-sala text-b58-charcoal underline hover:text-b58-terracotta-dark-testo disabled:opacity-60">
+              Torna al prezzo calcolato
+            </button>
+          </div>
+        )}
+      </div>
       {righeCibo.length === 0 && righeExtra.length === 0 && (
         <p className="testo-sala-grande text-b58-charcoal-soft">Ancora niente.</p>
       )}
       <ul className="space-y-1 testo-sala-grande">
         {righeCibo.map((r) => (
-          <li key={r.id} className="text-b58-charcoal">
-            {r.recipe?.name ?? r.descrizione ?? "—"}
+          <li key={r.id} className="flex items-center gap-3 text-b58-charcoal">
+            <span className="flex-1">{r.recipe?.name ?? r.descrizione ?? "—"}</span>
+            <span className="print:hidden flex items-center gap-2">
+              <input
+                key={`${r.id}-${r.porzioni_per_persona}-${erroreSalva}`}
+                type="number"
+                step="0.05"
+                min="0.05"
+                defaultValue={Number(r.porzioni_per_persona)}
+                onBlur={(e) => {
+                  // ⚠️ Solo se è cambiato: un tocco che esce dal campo senza cambiare niente non deve salvare né far comparire avvisi.
+                  const scritto = Number(e.target.value);
+                  const porzioni = scritto > 0 ? scritto : 1;
+                  if (porzioni !== Number(r.porzioni_per_persona)) cambiaRiga(r.id, { porzioni_per_persona: porzioni });
+                }}
+                disabled={salvando}
+                className="w-20 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala-grande disabled:opacity-60"
+              />
+              <span className="testo-sala text-b58-charcoal-soft">porzioni</span>
+              <button type="button" onClick={() => togliRiga(r.id)} disabled={salvando} className="tocco-testo testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo disabled:opacity-60">
+                Togli
+              </button>
+            </span>
           </li>
         ))}
       </ul>
+      <div className="print:hidden flex gap-2 mt-4">
+        <select value={nuovoPiatto} onChange={(e) => setNuovoPiatto(e.target.value)} disabled={salvando} className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60">
+          <option value="">Aggiungi un piatto…</option>
+          {nonLetto(piatti) && <option disabled>— non riesco a leggere il Ricettario —</option>}
+          {(nonLetto(piatti) ? [] : piatti).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <button
+          type="button"
+          disabled={!nuovoPiatto || salvando}
+          onClick={async () => {
+            await salvaMenu([...prev.righe, { natura: "cibo", recipe_id: nuovoPiatto, porzioni_per_persona: 1 }]);
+            setNuovoPiatto("");
+          }}
+          className="rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
+        >
+          Aggiungi
+        </button>
+      </div>
       {righeExtra.length > 0 && (
         <>
           <h3 className="font-display text-b58-charcoal mt-5 mb-2">In più</h3>
@@ -525,14 +626,56 @@ function VistaCliente({ prev, prezzo, righeCibo, righeExtra }) {
                   )}
                 </span>
                 <span>{formatEUR(Number(r.prezzo) * Number(r.quantita))}</span>
+                <span className="print:hidden flex items-center gap-2 ml-3">
+                  <input
+                    key={`${r.id}-${r.descrizione}-${erroreSalva}`}
+                    defaultValue={r.descrizione}
+                    onBlur={(e) => {
+                      const descrizione = e.target.value.trim();
+                      if (descrizione && descrizione !== r.descrizione) cambiaRiga(r.id, { descrizione });
+                    }}
+                    disabled={salvando}
+                    className="w-32 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala disabled:opacity-60"
+                  />
+                  <input
+                    key={`${r.id}-${r.prezzo}-${erroreSalva}`}
+                    type="number"
+                    step="0.01"
+                    defaultValue={Number(r.prezzo)}
+                    onBlur={(e) => {
+                      if (e.target.value !== "" && Number(e.target.value) !== Number(r.prezzo)) cambiaRiga(r.id, { prezzo: Number(e.target.value) });
+                    }}
+                    disabled={salvando}
+                    className="w-24 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala disabled:opacity-60"
+                  />
+                  <button type="button" onClick={() => togliRiga(r.id)} disabled={salvando} className="tocco-testo testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo disabled:opacity-60">
+                    Togli
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
         </>
       )}
+      <div className="print:hidden flex gap-2 mt-4">
+        <input value={extraNome} onChange={(e) => setExtraNome(e.target.value)} disabled={salvando} placeholder="Cosa" className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60" />
+        <input type="number" step="0.01" value={extraPrezzo} onChange={(e) => setExtraPrezzo(e.target.value)} disabled={salvando} placeholder="€" className="w-28 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60" />
+        <button
+          type="button"
+          disabled={!extraNome.trim() || extraPrezzo === "" || salvando}
+          onClick={async () => {
+            await salvaMenu([...prev.righe, { natura: "extra", descrizione: extraNome.trim(), quantita: 1, prezzo: Number(extraPrezzo) }]);
+            setExtraNome("");
+            setExtraPrezzo("");
+          }}
+          className="rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
+        >
+          Aggiungi
+        </button>
+      </div>
 
       <div className="border-t border-b58-charcoal/10 mt-5 pt-4">
-        {prezzo?.prezzo_a_persona == null ? (
+        {prezzoAPersona == null ? (
           // ⚠️ Non si scrive zero: «non c'è ancora un prezzo» e «costa zero»
           // sono due cose diverse.
           <p className="testo-sala-grande text-b58-charcoal-soft">Il prezzo non è ancora stato deciso.</p>
@@ -540,7 +683,7 @@ function VistaCliente({ prev, prezzo, righeCibo, righeExtra }) {
           <div className="flex items-baseline justify-between">
             <span className="text-b58-charcoal-soft testo-sala-grande">A persona</span>
             <span className="text-2xl text-b58-charcoal font-medium">
-              {formatEUR(prezzo.prezzo_a_persona)}
+              {formatEUR(prezzoAPersona)}
             </span>
           </div>
         )}

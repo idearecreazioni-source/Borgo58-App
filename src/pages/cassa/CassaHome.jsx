@@ -13,7 +13,7 @@ import {
   costoDelProgetto,
   righeCostoDelProgetto,
 } from "../../lib/api/cash";
-import { esisteUnoScontrino } from "../../lib/api/orders";
+import { contiDaIncassare, esisteUnoScontrino } from "../../lib/api/orders";
 import { riepilogoProgetto, riquadroInQuartaPosizione } from "../../lib/calcoli/progettoFinora";
 import { CAUSALE_ALTRO, omaggiAListino, percentualeOmaggi } from "../../lib/calcoli/omaggi";
 import { entratiUscitiDelMese } from "../../lib/calcoli/totaliPrimaNota";
@@ -47,6 +47,12 @@ export default function CassaHome() {
   const [daCollocare, setDaCollocare] = useState(0);
   useEffect(() => {
     contaSpeseDaCollocare().then(setDaCollocare).catch(() => setDaCollocare(0));
+  }, []);
+  // I conti chiusi «in seguito» che aspettano (30/11/2026). SILENZIO MOTIVATO, come il numero qui sopra: se non si
+  // legge non si scrive, e dentro la pagina l'elenco dichiara da solo se non si è letto. Zero non si scrive.
+  const [daIncassare, setDaIncassare] = useState(0);
+  useEffect(() => {
+    contiDaIncassare().then((l) => setDaIncassare(l.length)).catch(() => setDaIncassare(NON_LETTO));
   }, []);
   const [quadratura, setQuadratura] = useState([]);
   const [monthMovements, setMonthMovements] = useState([]);
@@ -462,6 +468,9 @@ export default function CassaHome() {
                 MEMO o fotografate aspettano qui, e senza un collegamento
                 resterebbero un elenco che nessuno apre. Il numero dice quante
                 aspettano: zero non si scrive. */}
+            <Scorciatoia to="/cassa/da-incassare">
+              Da incassare{nonLetto(daIncassare) ? " (?)" : daIncassare > 0 && ` (${daIncassare})`}
+            </Scorciatoia>
             <Scorciatoia to="/cassa/da-collocare">
               Da collocare{daCollocare > 0 && ` (${daCollocare})`}
             </Scorciatoia>

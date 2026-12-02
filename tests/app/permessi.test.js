@@ -254,7 +254,7 @@ describe("permessi: la barriera è nel database, non nella schermata", () => {
   //    spento in silenzio. Qui è il contrario, ed è stato misurato su Prova
   //    chiedendolo al database: has_function_privilege('authenticated',
   //    'send_due_task_reminders()', 'execute') = false.
-  it("solo 28 funzioni scavalcano la RLS senza chiedere chi sei", async () => {
+  it("solo 29 funzioni scavalcano la RLS senza chiedere chi sei", async () => {
     const attese = [
       // La lista della spesa: la scrive chi va a fare la spesa.
       "add_below_threshold_items",
@@ -388,6 +388,11 @@ describe("permessi: la barriera è nel database, non nella schermata", () => {
       "imposta_ricorrenza",
       "ingredienti_che_mancano",
       "riepilogo_preparazioni",
+      // ⚠️ AGGIUNTA IL 30/11/2026 con «Chiudi, pagamento in seguito», e SENZA portiere per forza: la chiamano le policy
+      // di `order_items` e `order_payments` («questo conto è da incassare?») e deve rispondere FUORI dalla RLS — lo staff
+      // quel conto non lo vede, e una policy che lo leggesse come lo staff direbbe sempre «no». Dice solo vero o falso per
+      // un identificativo: nessun importo, nessun nome. Un `is_titolare()` qui romperebbe le policy dello staff.
+      "conto_e_da_incassare",
     ].sort();
 
     // ⚠️ `viste_che_scavalcano_rls` NON è in questo elenco, ed è una cosa
