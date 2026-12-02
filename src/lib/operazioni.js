@@ -16,6 +16,7 @@ const IN_ITALIANO = {
   close_order_as_discount_gift: "chiudere il conto",
   close_order_deferred: "chiudere il conto in seguito",
   incassa_conto_differito: "incassare il conto",
+  incassa_conto_differito_con_sconto_omaggio: "incassare il conto con lo sconto o l'omaggio",
   registra_produzione: "registrare la produzione",
   pay_supplier_invoice: "registrare il pagamento",
   registra_anticipazione: "registrare l'anticipo",

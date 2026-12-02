@@ -739,6 +739,30 @@ export async function incassaContoDifferito(orderId, { mezzo = null, pagamenti =
   });
 }
 
+// Incassa un conto «da incassare» con uno SCONTO o un OMAGGIO (1/12/2026): stessa regola della Sala (registro
+// `discounts_gifts`, causale obbligatoria, totale a schermo confrontato col database), ma senza riscaricare il magazzino.
+// ⚠️ `scalaCaparra`: sull'omaggio la caparra torna INTERA al cliente in contanti; sullo sconto si scala dal dovuto.
+// Lo sconto scrive le quote (`mezzo` contante/carta, o `pagamenti` divisi); l'omaggio no.
+export async function incassaContoDifferitoConSconto(
+  orderId,
+  { isGift, fullAmount, collectedAmount, causaleId, causaleNote, customerId, deviceId, note, mezzo = null, pagamenti = null, scalaCaparra = false }
+) {
+  return eseguiOperazione("incassa_conto_differito_con_sconto_omaggio", {
+    p_order_id: orderId,
+    p_is_gift: isGift,
+    p_collected_amount: isGift ? 0 : Number(collectedAmount) || 0,
+    p_expected_full_amount: fullAmount ?? null,
+    p_causale_id: causaleId || null,
+    p_causale_note: causaleNote || null,
+    p_customer_id: customerId || null,
+    p_device_id: deviceId || null,
+    p_note: note || null,
+    p_payment_method: isGift || pagamenti ? null : mezzo,
+    p_pagamenti: isGift ? null : pagamenti,
+    p_scala_caparra: scalaCaparra,
+  });
+}
+
 // Il nome di chi pagera' dopo: lo completa il titolare (la traccia e' protetta, lo staff non la cambia).
 export async function nomeContoDaIncassare(orderId, nome) {
   const { error } = await supabase
