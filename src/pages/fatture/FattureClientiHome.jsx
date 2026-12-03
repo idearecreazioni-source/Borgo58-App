@@ -790,7 +790,7 @@ export default function FattureClientiHome() {
     return () => {
       superata = true;
     };
-  }, [ordineId]);
+  }, [ordineId, setParams]);
 
   // Le fatture promesse ai clienti e non ancora preparate. null = sto leggendo, NON_LETTO = non lo so.
   const [daEmettere, setDaEmettere] = useState(null);
