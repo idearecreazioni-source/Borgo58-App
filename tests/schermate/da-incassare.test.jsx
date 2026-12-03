@@ -344,6 +344,48 @@ describe("Da incassare", () => {
     expect(document.querySelector("[data-adesso]").textContent).toMatch(/Da restituire in contanti: 3,00/);
   });
 
+  it("🔴 sconto diviso: la carta è il resto di quello che si prende adesso, e le due quote partono insieme", async () => {
+    api.caparraDelConto.mockResolvedValue({ si_puo_scalare: true, importo: 8, frase: "Caparra di 8 €." });
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    fireEvent.click(await screen.findByText("Scala la caparra"));
+    const sconto = screen.getByLabelText("Sconto, Tavolo 5, 42,50 €");
+    await waitFor(() => expect(sconto.disabled).toBe(false));
+    fireEvent.click(sconto);
+    await screen.findByText("Errore di cucina");
+    fireEvent.change(screen.getByLabelText("Perché? — obbligatorio"), { target: { value: "c2" } });
+    fireEvent.change(screen.getByLabelText("Prezzo finale dopo lo sconto"), { target: { value: "35" } });
+    fireEvent.click(screen.getByText("Dividi contanti e carta"));
+    const conferma = screen.getByLabelText("Conferma la divisione dello sconto, Tavolo 5, 42,50 €");
+    expect(conferma.disabled).toBe(true);
+    const quota = screen.getByLabelText("Quanto in contanti");
+    const prezzo = screen.getByLabelText("Prezzo finale dopo lo sconto");
+    fireEvent.change(prezzo, { target: { value: "5" } }); // la caparra copre tutto: niente da dividere
+    expect(document.body.textContent).toContain("niente da dividere");
+    expect(conferma.disabled).toBe(true);
+    fireEvent.change(prezzo, { target: { value: "35" } });
+    fireEvent.change(quota, { target: { value: "27" } }); // tutto in contanti: non è una divisione
+    expect(conferma.disabled).toBe(true);
+    fireEvent.change(quota, { target: { value: "10.10" } });
+    expect(document.querySelector("[data-con-la-carta]").textContent).toMatch(/Con la carta: 16,90/);
+    await waitFor(() => expect(conferma.disabled).toBe(false));
+    fireEvent.click(conferma);
+    await waitFor(() =>
+      expect(api.incassaContoDifferitoConSconto).toHaveBeenCalledWith("a", {
+        isGift: false,
+        fullAmount: 42.5,
+        collectedAmount: 35,
+        causaleId: "c2",
+        pagamenti: [
+          { mezzo: "contante", importo: 10.1 },
+          { mezzo: "carta", importo: 16.9 },
+        ],
+        scalaCaparra: true,
+      })
+    );
+  });
+
   it("🔴 se i motivi non si leggono non si conferma niente, e lo dice", async () => {
     cash.listCausali.mockRejectedValue(new Error("rete"));
     await apriIncassa();
