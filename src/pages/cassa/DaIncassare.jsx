@@ -11,6 +11,7 @@ import {
   nomeContoDaIncassare,
   riepilogoChiusureInSeguito,
 } from "../../lib/api/orders";
+import { scontoIncassoAcceso } from "../../lib/ambiente";
 import { listCausali } from "../../lib/api/cash";
 import { formatDate, formatEUR } from "../../lib/constants";
 import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
@@ -65,6 +66,7 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
   const [causaleId, setCausaleId] = useState("");
   const [incassato, setIncassato] = useState("");
   const conFattura = Boolean(conto.documento_fiscale);
+  const scontoAcceso = scontoIncassoAcceso();
   const totale = Number(conto.importo);
 
   const apriModo = (m) => {
@@ -327,7 +329,7 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
         >
           Incassato con la carta
         </button>
-        {!conFattura && (
+        {scontoAcceso && !conFattura && (
           <>
             <button
               type="button"
@@ -354,7 +356,7 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
         </button>
       </div>
       )}
-      {!modo && conFattura && (
+      {scontoAcceso && !modo && conFattura && (
         <p className="testo-sala text-b58-charcoal-soft">Questo conto ha la fattura: si incassa com'è, senza sconto né omaggio.</p>
       )}
     </div>

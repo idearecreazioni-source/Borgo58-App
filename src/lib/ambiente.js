@@ -60,6 +60,14 @@ export function ambienteCorrente() {
   return ambienteDa(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_AMBIENTE);
 }
 
+// INTERRUTTORE «sconto e omaggio all'incasso» (3/12/2026, decisione di Alessio): sul locale vero e a Casa resta SPENTO finché
+// lo scontrino scontato non è provato sul registratore (gennaio 2027); su Prova è acceso. La migrazione 20261201000001 su work
+// non c'è: senza questo interruttore un rilascio per altro porterebbe due pulsanti che danno errore.
+// Per accenderlo: togliere la condizione, insieme alla migrazione e allo scontrino scontato.
+export function scontoIncassoAcceso(ambiente = ambienteCorrente()) {
+  return ambiente.genere === "prova";
+}
+
 // =====================================================================
 // LE PAGINE CHE VEDONO I CLIENTI
 // =====================================================================
