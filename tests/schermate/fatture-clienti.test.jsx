@@ -15,6 +15,7 @@ const { finto, spie } = vi.hoisted(() => ({
     ],
     srls: { id: "e1", entity_type: "srls", legal_name: "Esempio S.r.l.s.", vat_number: null },
     ordine: null,
+    daEmettere: [],
   },
   spie: {
     salvaBozzaFattura: null,
@@ -44,6 +45,7 @@ vi.mock("../../src/lib/api/entities", () => ({
 }));
 vi.mock("../../src/lib/api/orders", () => ({
   getOrder: vi.fn(async () => finto.ordine),
+  contiConFatturaDaEmettere: vi.fn(async () => finto.daEmettere),
   getServiceSettings: vi.fn(async () => ({ coperto_price: 2 })),
 }));
 
@@ -297,5 +299,21 @@ it("il file di prova: prima dice cosa manca, poi si scarica col numero BOZZA (pe
       finto.srls = prima.srls;
       finto.clienti = prima.clienti;
     }
+  });
+});
+
+describe("fatture da preparare", () => {
+  it("elenca i conti per cui il cliente ha chiesto la fattura, con «Prepara fattura»", async () => {
+    finto.daEmettere = [
+      { id: "o9", table_label: "Tavolo 9", closed_at: "2026-11-27T21:00:00Z", status: "da_incassare", nome_da_incassare: "Rossi" },
+    ];
+    apri();
+    await waitFor(() => expect(document.querySelector("[data-fatture-da-emettere]")).toBeTruthy());
+    const testo = document.querySelector("[data-fatture-da-emettere]").textContent;
+    expect(testo).toContain("Tavolo 9");
+    expect(testo).toContain("Rossi");
+    expect(testo).toContain("ancora da incassare");
+    expect(screen.getByRole("link", { name: /^Prepara fattura, Tavolo 9/ }).getAttribute("href")).toBe("/fatture-clienti?ordine=o9");
+    finto.daEmettere = [];
   });
 });

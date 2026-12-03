@@ -14,7 +14,7 @@
 //    (totaliFattura con prezziIvati, uguale a totali_fattura() nel database).
 
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ALIQUOTE_IVA_FATTURA,
   MODALITA_PAGAMENTO_FATTURA,
@@ -38,8 +38,9 @@ import {
   spedisciFattura,
   provaLaPec,
 } from "../../lib/api/fattureEmesse";
+import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
 import { getEntities, salvaDatiSocieta } from "../../lib/api/entities";
-import { getOrder, getServiceSettings } from "../../lib/api/orders";
+import { contiConFatturaDaEmettere, getOrder, getServiceSettings } from "../../lib/api/orders";
 import {
   datiSocietaMancanti,
   nomeCliente,
@@ -696,6 +697,7 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
 
 // I soldi di una fattura uscita (pezzo 5a, 13/11/2026), detti in una riga.
 function incassoDi(f) {
+  if (f.order_id && f.conto?.status === "da_incassare") return "Il conto è ancora da incassare: si incassa da Cassa, Da incassare.";
   if (f.order_id) return "Pagata al tavolo: l'incasso è quello del conto.";
   const inc = (f.incasso ?? [])[0];
   if (inc) {
@@ -755,8 +757,12 @@ export default function FattureClientiHome() {
   const ordineId = params.get("ordine");
   useEffect(() => {
     if (!ordineId) return;
+    // Se nel frattempo si sceglie un altro conto, la risposta di prima si butta: la bozza nascerebbe coi piatti di un altro.
+    let superata = false;
+    setDaConto(null);
     Promise.all([getOrder(ordineId), getServiceSettings()])
       .then(([order, impostazioni]) => {
+        if (superata) return;
         const { righe, totale } = righeDalConto(order, impostazioni?.coperto_price);
         setDaConto({
           fattura: {
@@ -768,8 +774,22 @@ export default function FattureClientiHome() {
         });
         setAperta("nuova");
       })
-      .catch((e) => setError(`Non riesco a leggere il conto del tavolo: ${e.message}`));
+      .catch((e) => {
+        if (!superata) setError(`Non riesco a leggere il conto del tavolo: ${e.message}`);
+      });
+    return () => {
+      superata = true;
+    };
   }, [ordineId]);
+
+  // Le fatture promesse ai clienti e non ancora preparate. null = sto leggendo, NON_LETTO = non lo so.
+  const [daEmettere, setDaEmettere] = useState(null);
+  useEffect(() => {
+    // Se la lettura fallisce lo dice il riquadro qui sotto, e il resto della pagina funziona.
+    contiConFatturaDaEmettere()
+      .then(setDaEmettere)
+      .catch(() => setDaEmettere(NON_LETTO));
+  }, [fatture]);
 
   const fatturaAperta = aperta && aperta !== "nuova" ? fatture.find((f) => f.id === aperta) : null;
 
@@ -911,6 +931,37 @@ export default function FattureClientiHome() {
         <>
           {/* La chiave rinnova il modulo quando i dati salvati tornano dal database. */}
           {societa && <DatiSocieta key={JSON.stringify(societa)} societa={societa} onSalvata={leggiSocieta} />}
+
+          {!aperta && nonLetto(daEmettere) && (
+            <p role="alert" className="testo-sala text-b58-terracotta-dark-testo mb-4">
+              Non riesco a leggere le fatture ancora da preparare. Non vuol dire che non ce ne siano.
+            </p>
+          )}
+          {!aperta && !nonLetto(daEmettere) && daEmettere?.length > 0 && (
+            <section className="mb-6" data-fatture-da-emettere>
+              <h2 className="font-display text-xl text-b58-charcoal mb-2">Fatture da preparare</h2>
+              <p className="text-b58-charcoal-soft mb-2">
+                Se una di queste l&apos;hai già fatta in un altro modo, segnalala in Cassa, Incassato e scontrinato.
+              </p>
+              <ul className="space-y-2">
+                {daEmettere.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {c.table_label ?? "Conto senza tavolo"} · {formatDate(c.closed_at)}
+                      {c.nome_da_incassare ? ` · ${c.nome_da_incassare}` : ""}
+                      {c.status === "da_incassare" ? " · ancora da incassare" : ""}
+                    </span>
+                    <Link
+                      to={`/fatture-clienti?ordine=${c.id}`}
+                      aria-label={`Prepara fattura, ${c.table_label ?? "conto senza tavolo"}, ${formatDate(c.closed_at)}`}
+                      className={`${bottoneSecondario} inline-flex items-center`}>
+                      Prepara fattura
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {aperta ? (
             <Bozza
