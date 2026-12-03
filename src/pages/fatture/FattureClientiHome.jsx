@@ -760,6 +760,7 @@ export default function FattureClientiHome() {
     // Se nel frattempo si sceglie un altro conto, la risposta di prima si butta: la bozza nascerebbe coi piatti di un altro.
     let superata = false;
     setDaConto(null);
+    setError("");
     Promise.all([getOrder(ordineId), getServiceSettings()])
       .then(([order, impostazioni]) => {
         if (superata) return;
@@ -775,7 +776,16 @@ export default function FattureClientiHome() {
         setAperta("nuova");
       })
       .catch((e) => {
-        if (!superata) setError(`Non riesco a leggere il conto del tavolo: ${e.message}`);
+        if (superata) return;
+        setError(`Non riesco a leggere il conto del tavolo: ${e.message}`);
+        // Si toglie il conto dall'indirizzo: così ripremere «Prepara fattura» sulla stessa riga riprova davvero.
+        setParams(
+          (prima) => {
+            prima.delete("ordine");
+            return prima;
+          },
+          { replace: true },
+        );
       });
     return () => {
       superata = true;
@@ -941,7 +951,8 @@ export default function FattureClientiHome() {
             <section className="mb-6" data-fatture-da-emettere>
               <h2 className="font-display text-xl text-b58-charcoal mb-2">Fatture da preparare</h2>
               <p className="text-b58-charcoal-soft mb-2">
-                Se una di queste l&apos;hai già fatta in un altro modo, segnalala in Cassa, Incassato e scontrinato.
+                Se una di queste l&apos;hai già fatta in un altro modo, segnalala in Cassa, Incassato e scontrinato: lì il conto
+                compare solo dopo che è stato incassato, e per i mesi scorsi vanno cambiate le date.
               </p>
               <ul className="space-y-2">
                 {daEmettere.map((c) => (

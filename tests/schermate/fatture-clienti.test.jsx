@@ -43,6 +43,7 @@ vi.mock("../../src/lib/api/entities", () => ({
   getEntities: vi.fn(async () => ({ srls: finto.srls })),
   salvaDatiSocieta: (...a) => spie.salvaDatiSocieta(...a),
 }));
+import { getOrder } from "../../src/lib/api/orders";
 vi.mock("../../src/lib/api/orders", () => ({
   getOrder: vi.fn(async () => finto.ordine),
   contiConFatturaDaEmettere: vi.fn(async () => finto.daEmettere),
@@ -303,6 +304,20 @@ it("il file di prova: prima dice cosa manca, poi si scarica col numero BOZZA (pe
 });
 
 describe("fatture da preparare", () => {
+  it("se il conto non si legge, ripremere «Prepara fattura» sulla stessa riga riprova", async () => {
+    finto.daEmettere = [{ id: "o9", table_label: "Tavolo 9", closed_at: "2026-11-27T21:00:00Z", status: "chiuso" }];
+    getOrder.mockClear();
+    getOrder.mockRejectedValueOnce(new Error("rete")).mockRejectedValueOnce(new Error("rete"));
+    apri();
+    const link = () => screen.getByRole("link", { name: /^Prepara fattura, Tavolo 9/ });
+    await waitFor(() => link());
+    fireEvent.click(link());
+    await waitFor(() => expect(document.body.textContent).toContain("Non riesco a leggere il conto del tavolo"));
+    fireEvent.click(link());
+    await waitFor(() => expect(getOrder).toHaveBeenCalledTimes(2));
+    finto.daEmettere = [];
+  });
+
   it("elenca i conti per cui il cliente ha chiesto la fattura, con «Prepara fattura»", async () => {
     finto.daEmettere = [
       { id: "o9", table_label: "Tavolo 9", closed_at: "2026-11-27T21:00:00Z", status: "da_incassare", nome_da_incassare: "Rossi" },
