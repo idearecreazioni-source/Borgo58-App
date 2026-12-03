@@ -65,6 +65,9 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
   const [causali, setCausali] = useState(null); // null = non ancora letta, NON_LETTO = lettura fallita
   const [causaleId, setCausaleId] = useState("");
   const [incassato, setIncassato] = useState("");
+  // La divisione contanti + carta dello sconto: si scrive solo la parte in contanti, la carta è il resto.
+  const [diviso, setDiviso] = useState(false);
+  const [inContanti, setInContanti] = useState("");
   const conFattura = Boolean(conto.documento_fiscale);
   const scontoAcceso = scontoIncassoAcceso();
   const totale = Number(conto.importo);
@@ -89,14 +92,22 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
   const caparraScalata = siPuoScalare && scelta === true ? Number(caparra.importo) : 0;
   const adesso = Math.round((importoSconto - caparraScalata) * 100) / 100;
 
+  // ⚠️ Le quote si dividono su quello che si prende ADESSO (senza la caparra scalata), ed entrambe sopra zero.
+  const siPuoDividere = scontoValido && adesso > 0;
+  const quotaContanti = Math.round(Number(String(inContanti).replace(",", ".")) * 100) / 100;
+  const quotaCarta = Math.round((adesso - quotaContanti) * 100) / 100;
+  const divisioneValida = siPuoDividere && Number.isFinite(quotaContanti) && quotaContanti > 0 && quotaCarta > 0;
+
   const chiudiModo = () => {
     setModo(null);
     setCausaleId("");
     setIncassato("");
+    setDiviso(false);
+    setInContanti("");
     setErrore("");
   };
 
-  const confermaSconto = async (mezzo) => {
+  const confermaSconto = async (come) => {
     setBusy(true);
     setErrore("");
     try {
@@ -105,7 +116,7 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
         fullAmount: totale,
         collectedAmount: importoSconto,
         causaleId,
-        mezzo,
+        ...come,
         scalaCaparra: siPuoScalare && scelta === true,
       });
       onFatto();
@@ -269,13 +280,63 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
               ))}
             </select>
           )}
+          {modo === "sconto" && diviso && (
+            <div className="space-y-1">
+              <label className="block testo-sala text-b58-charcoal">
+                Quanto in contanti
+                <input
+                  type="number"
+                  autoFocus
+                  step="0.01"
+                  min="0"
+                  value={inContanti}
+                  onChange={(e) => setInContanti(e.target.value)}
+                  aria-label="Quanto in contanti"
+                  placeholder="€"
+                  className="mt-1 w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+                />
+              </label>
+              <div role="status">
+                {divisioneValida ? (
+                  <p className="testo-sala testo-sala-grande text-b58-charcoal" data-con-la-carta>
+                    Con la carta: {formatEUR(quotaCarta)}
+                  </p>
+                ) : (
+                  <p className="testo-sala text-b58-charcoal-soft">
+                    {siPuoDividere
+                      ? `Scrivi una parte in contanti più di zero e meno di ${formatEUR(adesso)}.`
+                      : scontoValido
+                        ? "Adesso non c'è niente da incassare, quindi niente da dividere: premi «Non dividere»."
+                        : "Prima scrivi il prezzo finale: si divide solo quello che si prende adesso."}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
-            {modo === "sconto" ? (
+            {modo === "sconto" && diviso ? (
+              <button
+                type="button"
+                disabled={busy || !pronto || !divisioneValida}
+                onClick={() =>
+                  confermaSconto({
+                    pagamenti: [
+                      { mezzo: "contante", importo: quotaContanti },
+                      { mezzo: "carta", importo: quotaCarta },
+                    ],
+                  })
+                }
+                aria-label={`Conferma la divisione dello sconto, ${etichetta}`}
+                className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+              >
+                Conferma: parte in contanti, parte con la carta
+              </button>
+            ) : modo === "sconto" ? (
               <>
                 <button
                   type="button"
                   disabled={busy || !pronto || !scontoValido}
-                  onClick={() => confermaSconto("contante")}
+                  onClick={() => confermaSconto({ mezzo: "contante" })}
                   aria-label={`Sconto, incassato in contanti, ${etichetta}`}
                   className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
                 >
@@ -284,7 +345,7 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
                 <button
                   type="button"
                   disabled={busy || !pronto || !scontoValido}
-                  onClick={() => confermaSconto("carta")}
+                  onClick={() => confermaSconto({ mezzo: "carta" })}
                   aria-label={`Sconto, incassato con la carta, ${etichetta}`}
                   className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
                 >
@@ -300,6 +361,19 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
                 className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
               >
                 Conferma l'omaggio
+              </button>
+            )}
+            {modo === "sconto" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setDiviso((d) => !d);
+                  setInContanti("");
+                }}
+                className="tocco-bottone rounded-lg border border-b58-charcoal/15 hover:bg-b58-cream-dark disabled:opacity-40 transition-colors text-b58-charcoal testo-sala font-medium px-4"
+              >
+                {diviso ? "Non dividere" : "Dividi contanti e carta"}
               </button>
             )}
             <button type="button" disabled={busy} onClick={chiudiModo} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
