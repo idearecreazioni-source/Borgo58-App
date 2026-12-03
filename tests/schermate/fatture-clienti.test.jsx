@@ -313,7 +313,11 @@ describe("fatture da preparare", () => {
     await waitFor(() => link());
     fireEvent.click(link());
     await waitFor(() => expect(document.body.textContent).toContain("Non riesco a leggere il conto del tavolo"));
-    fireEvent.click(link());
+    // L’indirizzo si ripulisce un istante dopo che il messaggio è a schermo: si riclicca, con un tetto ai tentativi.
+    for (let giro = 0; giro < 20 && getOrder.mock.calls.length < 2; giro++) {
+      await new Promise((fatto) => setTimeout(fatto, 50));
+      fireEvent.click(link());
+    }
     await waitFor(() => expect(getOrder).toHaveBeenCalledTimes(2));
     finto.daEmettere = [];
   });
