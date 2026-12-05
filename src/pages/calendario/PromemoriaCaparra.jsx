@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
+import ControllaTesto from "../../components/ControllaTesto";
 import { formatDate, formatEUR } from "../../lib/constants";
 import { testoCosaAccordato } from "./testoCosaAccordato";
 
@@ -79,6 +80,9 @@ export default function PromemoriaCaparra({ dati, onChiudi }) {
           rows="3"
           className="w-full rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande text-b58-charcoal focus:outline-none focus:ring-2 focus:ring-b58-terracotta"
         />
+        <div className="mt-3">
+          <ControllaTesto testi={[accordo]} />
+        </div>
         <div className="flex flex-wrap gap-3 mt-4">
           <button type="button" onClick={stampa} className="tocco-campo rounded-lg bg-b58-azione hover:bg-b58-azione-dark text-b58-sul-colore testo-sala-grande px-4 py-2">
             Stampa
