@@ -13,8 +13,14 @@ const api = vi.hoisted(() => ({
   nomeContoDaIncassare: vi.fn(),
   avvisoIncassoInMeseChiuso: vi.fn(),
   caparraDelConto: vi.fn(),
+  incassaContoDifferitoConSconto: vi.fn(),
 }));
 vi.mock("../../src/lib/api/orders", () => api);
+const cash = vi.hoisted(() => ({ listCausali: vi.fn() }));
+vi.mock("../../src/lib/api/cash", () => cash);
+
+const interruttore = vi.hoisted(() => ({ scontoIncassoAcceso: vi.fn(() => true) }));
+vi.mock("../../src/lib/ambiente", () => interruttore);
 
 import DaIncassare from "../../src/pages/cassa/DaIncassare.jsx";
 
@@ -43,6 +49,7 @@ const disegna = () =>
 
 describe("Da incassare", () => {
   beforeEach(() => {
+    interruttore.scontoIncassoAcceso.mockReturnValue(true);
     Object.values(api).forEach((f) => f.mockReset());
     api.contiDaIncassare.mockResolvedValue([conto("a", "Tavolo 5")]);
     api.riepilogoChiusureInSeguito.mockResolvedValue([]);
@@ -50,6 +57,9 @@ describe("Da incassare", () => {
     api.incassaContoDifferito.mockResolvedValue(null);
     api.nomeContoDaIncassare.mockResolvedValue(undefined);
     api.avvisoIncassoInMeseChiuso.mockResolvedValue(null);
+    api.incassaContoDifferitoConSconto.mockResolvedValue("dg1");
+    cash.listCausali.mockReset();
+    cash.listCausali.mockResolvedValue([{ id: "c1", label: "Cliente affezionato" }, { id: "c2", label: "Errore di cucina" }]);
   });
 
   it("mostra il conto: tavolo, importo, da quanti giorni aspetta, chi l'ha chiuso, i piatti", async () => {
@@ -218,5 +228,182 @@ describe("Da incassare", () => {
     fireEvent.click(screen.getByText("Incassa"));
     await screen.findByText("Incassato in contanti");
     expect(document.querySelector("[data-avviso-mese-chiuso]")).toBeNull();
+  });
+
+  // SCONTO E OMAGGIO ALL'INCASSO (1/12/2026)
+  const apriIncassa = async () => {
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    const contanti = await screen.findByText("Incassato in contanti");
+    await waitFor(() => expect(contanti.disabled).toBe(false));
+  };
+
+  it("🔴 con l'interruttore spento non ci sono né «Sconto» né «Omaggio», e l'incasso resta quello di sempre", async () => {
+    interruttore.scontoIncassoAcceso.mockReturnValue(false);
+    await apriIncassa();
+    expect(screen.queryByLabelText(/^Sconto,/)).toBeNull();
+    expect(screen.queryByLabelText(/^Omaggio,/)).toBeNull();
+    expect(screen.getByText("Incassato con la carta")).toBeTruthy();
+  });
+
+  it("il pannello Incassa ha anche «Sconto» e «Omaggio»", async () => {
+    await apriIncassa();
+    expect(screen.getByLabelText("Sconto, Tavolo 5, 42,50 €")).toBeTruthy();
+    expect(screen.getByLabelText("Omaggio, Tavolo 5, 42,50 €")).toBeTruthy();
+  });
+
+  it("🔴 su un conto con la fattura non ci sono ne' sconto ne' omaggio, e lo dice", async () => {
+    api.contiDaIncassare.mockResolvedValue([conto("a", "Tavolo 5", { documento_fiscale: "fattura_da_emettere" })]);
+    await apriIncassa();
+    expect(screen.queryByLabelText(/^Sconto,/)).toBeNull();
+    expect(screen.queryByLabelText(/^Omaggio,/)).toBeNull();
+    expect(document.body.textContent).toContain("si incassa com'è, senza sconto né omaggio");
+  });
+
+  it("🔴 l'omaggio senza «perché» non si conferma; col perché parte con importo zero e il totale che hai davanti", async () => {
+    await apriIncassa();
+    fireEvent.click(screen.getByLabelText("Omaggio, Tavolo 5, 42,50 €"));
+    const conferma = await screen.findByLabelText("Conferma l'omaggio, Tavolo 5, 42,50 €");
+    expect(conferma.disabled).toBe(true);
+    await screen.findByText("Cliente affezionato");
+    fireEvent.change(screen.getByLabelText("Perché? — obbligatorio"), { target: { value: "c1" } });
+    await waitFor(() => expect(conferma.disabled).toBe(false));
+    fireEvent.click(conferma);
+    await waitFor(() =>
+      expect(api.incassaContoDifferitoConSconto).toHaveBeenCalledWith("a", {
+        isGift: true,
+        fullAmount: 42.5,
+        causaleId: "c1",
+        scalaCaparra: false,
+      })
+    );
+    expect(api.incassaContoDifferito).not.toHaveBeenCalled();
+  });
+
+  it("lo sconto vuole importo (minore del totale) e perché; parte col mezzo scelto", async () => {
+    await apriIncassa();
+    fireEvent.click(screen.getByLabelText("Sconto, Tavolo 5, 42,50 €"));
+    const contanti = await screen.findByLabelText("Sconto, incassato in contanti, Tavolo 5, 42,50 €");
+    await screen.findByText("Errore di cucina");
+    fireEvent.change(screen.getByLabelText("Perché? — obbligatorio"), { target: { value: "c2" } });
+    expect(contanti.disabled).toBe(true); // manca l'importo
+    fireEvent.change(screen.getByLabelText("Prezzo finale dopo lo sconto"), { target: { value: "42.5" } });
+    expect(contanti.disabled).toBe(true); // lo sconto zero e' un omaggio mancato: non e' uno sconto
+    fireEvent.change(screen.getByLabelText("Prezzo finale dopo lo sconto"), { target: { value: "35" } });
+    await waitFor(() => expect(contanti.disabled).toBe(false));
+    fireEvent.click(screen.getByLabelText("Sconto, incassato con la carta, Tavolo 5, 42,50 €"));
+    await waitFor(() =>
+      expect(api.incassaContoDifferitoConSconto).toHaveBeenCalledWith("a", {
+        isGift: false,
+        fullAmount: 42.5,
+        collectedAmount: 35,
+        causaleId: "c2",
+        mezzo: "carta",
+        scalaCaparra: false,
+      })
+    );
+  });
+
+  it("🔴 con una caparra da proporre anche sconto e omaggio aspettano la scelta, e la manda", async () => {
+    api.caparraDelConto.mockResolvedValue({ si_puo_scalare: true, frase: "Caparra di 8 €." });
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    await screen.findByText("Scala la caparra");
+    expect(screen.getByLabelText("Omaggio, Tavolo 5, 42,50 €").disabled).toBe(true);
+    fireEvent.click(screen.getByText("Scala la caparra"));
+    await waitFor(() => expect(screen.getByLabelText("Omaggio, Tavolo 5, 42,50 €").disabled).toBe(false));
+    fireEvent.click(screen.getByLabelText("Omaggio, Tavolo 5, 42,50 €"));
+    expect(document.body.textContent).toContain("la caparra, se la scali, torna intera al cliente in contanti");
+    await screen.findByText("Cliente affezionato");
+    fireEvent.change(screen.getByLabelText("Perché? — obbligatorio"), { target: { value: "c1" } });
+    const conferma = screen.getByLabelText("Conferma l'omaggio, Tavolo 5, 42,50 €");
+    await waitFor(() => expect(conferma.disabled).toBe(false));
+    fireEvent.click(conferma);
+    await waitFor(() =>
+      expect(api.incassaContoDifferitoConSconto).toHaveBeenCalledWith("a", expect.objectContaining({ isGift: true, scalaCaparra: true }))
+    );
+  });
+
+  it("🔴 sconto con caparra: dice quanto si prende adesso, e che lo scontrino non esce da qui", async () => {
+    api.caparraDelConto.mockResolvedValue({ si_puo_scalare: true, importo: 8, frase: "da incassare adesso 34,50 €" });
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    fireEvent.click(await screen.findByText("Scala la caparra"));
+    const sconto = screen.getByLabelText("Sconto, Tavolo 5, 42,50 €");
+    await waitFor(() => expect(sconto.disabled).toBe(false));
+    fireEvent.click(sconto);
+    expect(document.body.textContent).toContain("si fa a mano sul registratore");
+    expect(document.body.textContent).not.toContain("da incassare adesso 34,50");
+    const campo = screen.getByLabelText("Prezzo finale dopo lo sconto");
+    fireEvent.change(campo, { target: { value: "35" } });
+    expect(document.querySelector("[data-adesso]").textContent).toMatch(/Da incassare adesso: 27,00/);
+    fireEvent.change(campo, { target: { value: "5" } });
+    expect(document.querySelector("[data-adesso]").textContent).toMatch(/Da restituire in contanti: 3,00/);
+  });
+
+  it("🔴 sconto diviso: la carta è il resto di quello che si prende adesso, e le due quote partono insieme", async () => {
+    api.caparraDelConto.mockResolvedValue({ si_puo_scalare: true, importo: 8, frase: "Caparra di 8 €." });
+    disegna();
+    await waitFor(() => screen.getByText(/Tavolo 5/));
+    fireEvent.click(screen.getByText("Incassa"));
+    fireEvent.click(await screen.findByText("Scala la caparra"));
+    const sconto = screen.getByLabelText("Sconto, Tavolo 5, 42,50 €");
+    await waitFor(() => expect(sconto.disabled).toBe(false));
+    fireEvent.click(sconto);
+    await screen.findByText("Errore di cucina");
+    fireEvent.change(screen.getByLabelText("Perché? — obbligatorio"), { target: { value: "c2" } });
+    fireEvent.change(screen.getByLabelText("Prezzo finale dopo lo sconto"), { target: { value: "35" } });
+    fireEvent.click(screen.getByText("Dividi contanti e carta"));
+    const conferma = screen.getByLabelText("Conferma la divisione dello sconto, Tavolo 5, 42,50 €");
+    expect(conferma.disabled).toBe(true);
+    const quota = screen.getByLabelText("Quanto in contanti");
+    const prezzo = screen.getByLabelText("Prezzo finale dopo lo sconto");
+    fireEvent.change(prezzo, { target: { value: "5" } }); // la caparra copre tutto: niente da dividere
+    expect(document.body.textContent).toContain("niente da dividere");
+    expect(conferma.disabled).toBe(true);
+    fireEvent.change(prezzo, { target: { value: "35" } });
+    fireEvent.change(quota, { target: { value: "27" } }); // tutto in contanti: non è una divisione
+    expect(conferma.disabled).toBe(true);
+    fireEvent.change(quota, { target: { value: "10.10" } });
+    expect(document.querySelector("[data-con-la-carta]").textContent).toMatch(/Con la carta: 16,90/);
+    await waitFor(() => expect(conferma.disabled).toBe(false));
+    fireEvent.click(conferma);
+    await waitFor(() =>
+      expect(api.incassaContoDifferitoConSconto).toHaveBeenCalledWith("a", {
+        isGift: false,
+        fullAmount: 42.5,
+        collectedAmount: 35,
+        causaleId: "c2",
+        pagamenti: [
+          { mezzo: "contante", importo: 10.1 },
+          { mezzo: "carta", importo: 16.9 },
+        ],
+        scalaCaparra: true,
+      })
+    );
+  });
+
+  it("🔴 se i motivi non si leggono non si conferma niente, e lo dice", async () => {
+    cash.listCausali.mockRejectedValue(new Error("rete"));
+    await apriIncassa();
+    fireEvent.click(screen.getByLabelText("Omaggio, Tavolo 5, 42,50 €"));
+    await screen.findByText(/Non riesco a leggere i motivi di sconto e omaggio/);
+    expect(screen.getByLabelText("Conferma l'omaggio, Tavolo 5, 42,50 €").disabled).toBe(true);
+  });
+
+  it("dopo un errore del database lo mostra e rilegge l'elenco prima di riproporre i pulsanti", async () => {
+    api.incassaContoDifferitoConSconto.mockRejectedValue(new Error("Il totale e' cambiato mentre incassavi il conto"));
+    await apriIncassa();
+    fireEvent.click(screen.getByLabelText("Omaggio, Tavolo 5, 42,50 €"));
+    await screen.findByText("Cliente affezionato");
+    fireEvent.change(screen.getByLabelText("Perché? — obbligatorio"), { target: { value: "c1" } });
+    const conferma = screen.getByLabelText("Conferma l'omaggio, Tavolo 5, 42,50 €");
+    await waitFor(() => expect(conferma.disabled).toBe(false));
+    fireEvent.click(conferma);
+    await waitFor(() => expect(document.body.textContent).toContain("Il totale e' cambiato"));
+    await waitFor(() => expect(api.contiDaIncassare).toHaveBeenCalledTimes(2));
   });
 });

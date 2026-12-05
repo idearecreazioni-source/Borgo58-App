@@ -7,9 +7,12 @@ import {
   caparraDelConto,
   contiDaIncassare,
   incassaContoDifferito,
+  incassaContoDifferitoConSconto,
   nomeContoDaIncassare,
   riepilogoChiusureInSeguito,
 } from "../../lib/api/orders";
+import { scontoIncassoAcceso } from "../../lib/ambiente";
+import { listCausali } from "../../lib/api/cash";
 import { formatDate, formatEUR } from "../../lib/constants";
 import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
 
@@ -55,6 +58,94 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
   const siPuoScalare = Boolean(caparra && caparra.si_puo_scalare);
   const aspetta = caparra === null || nonLetto(caparra) || (siPuoScalare && scelta === null);
 
+  // SCONTO E OMAGGIO ALL'INCASSO (1/12/2026): stessa regola della Sala (registro sconti e omaggi, causale OBBLIGATORIA, il
+  // database confronta il totale che hai davanti col suo). `modo` = null | "sconto" | "omaggio".
+  // ⚠️ Un conto che ha la fattura (da emettere o già emessa) non si sconta e non si omaggia: i pulsanti non ci sono.
+  const [modo, setModo] = useState(null);
+  const [causali, setCausali] = useState(null); // null = non ancora letta, NON_LETTO = lettura fallita
+  const [causaleId, setCausaleId] = useState("");
+  const [incassato, setIncassato] = useState("");
+  // La divisione contanti + carta dello sconto: si scrive solo la parte in contanti, la carta è il resto.
+  const [diviso, setDiviso] = useState(false);
+  const [inContanti, setInContanti] = useState("");
+  const conFattura = Boolean(conto.documento_fiscale);
+  const scontoAcceso = scontoIncassoAcceso();
+  const totale = Number(conto.importo);
+
+  const apriModo = (m) => {
+    setModo(m);
+    setErrore("");
+    if (causali === null || nonLetto(causali)) {
+      setCausali(null);
+      listCausali("sconto_omaggio")
+        .then((c) => setCausali(c ?? []))
+        .catch(() => setCausali(NON_LETTO));
+    }
+  };
+
+  // Ai centesimi, come fa il database: 42,499 è 42,50 anche per lui.
+  const importoSconto = Math.round(Number(String(incassato).replace(",", ".")) * 100) / 100;
+  const scontoValido = Number.isFinite(importoSconto) && importoSconto > 0 && importoSconto < totale;
+  const pronto = !aspetta && Boolean(causaleId) && Array.isArray(causali);
+
+  // ⚠️ Con la caparra scalata il prezzo finale la COMPRENDE: quello che si prende (o si rende) adesso è la differenza.
+  const caparraScalata = siPuoScalare && scelta === true ? Number(caparra.importo) : 0;
+  const adesso = Math.round((importoSconto - caparraScalata) * 100) / 100;
+
+  // ⚠️ Le quote si dividono su quello che si prende ADESSO (senza la caparra scalata), ed entrambe sopra zero.
+  const siPuoDividere = scontoValido && adesso > 0;
+  const quotaContanti = Math.round(Number(String(inContanti).replace(",", ".")) * 100) / 100;
+  const quotaCarta = Math.round((adesso - quotaContanti) * 100) / 100;
+  const divisioneValida = siPuoDividere && Number.isFinite(quotaContanti) && quotaContanti > 0 && quotaCarta > 0;
+
+  const chiudiModo = () => {
+    setModo(null);
+    setCausaleId("");
+    setIncassato("");
+    setDiviso(false);
+    setInContanti("");
+    setErrore("");
+  };
+
+  const confermaSconto = async (come) => {
+    setBusy(true);
+    setErrore("");
+    try {
+      await incassaContoDifferitoConSconto(conto.order_id, {
+        isGift: false,
+        fullAmount: totale,
+        collectedAmount: importoSconto,
+        causaleId,
+        ...come,
+        scalaCaparra: siPuoScalare && scelta === true,
+      });
+      onFatto();
+    } catch (e) {
+      setErrore(e.message);
+      setBusy(false);
+      onErrore();
+    }
+  };
+
+  const confermaOmaggio = async () => {
+    setBusy(true);
+    setErrore("");
+    try {
+      await incassaContoDifferitoConSconto(conto.order_id, {
+        isGift: true,
+        fullAmount: totale,
+        causaleId,
+        // ⚠️ Sull'omaggio la caparra torna INTERA al cliente in contanti (decisione di Alessio, 27/08).
+        scalaCaparra: siPuoScalare && scelta === true,
+      });
+      onFatto();
+    } catch (e) {
+      setErrore(e.message);
+      setBusy(false);
+      onErrore();
+    }
+  };
+
   const paga = async (mezzo) => {
     setBusy(true);
     setErrore("");
@@ -92,7 +183,9 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
       )}
       {caparra && (caparra.frase || siPuoScalare) && (
         <div className="testo-sala space-y-2">
-          <p className="text-b58-charcoal testo-sala-grande">{caparra.frase || "Questo cliente ha versato una caparra."}</p>
+          <p className="text-b58-charcoal testo-sala-grande">
+            {modo || !caparra.frase ? "Questo cliente ha versato una caparra." : caparra.frase}
+          </p>
           {siPuoScalare && (
             <div className="flex flex-wrap gap-2">
               <button
@@ -121,6 +214,175 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
         </p>
       )}
       {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
+      {modo === "omaggio" && siPuoScalare && (
+        <p className="testo-sala text-b58-charcoal-soft">Con l'omaggio la caparra, se la scali, torna intera al cliente in contanti.</p>
+      )}
+      {modo && (
+        <div className="space-y-2" data-sconto-omaggio={modo}>
+          <h3 className="testo-sala font-medium text-b58-charcoal">
+            {modo === "sconto" ? "Sconto" : "Omaggio"} — {formatEUR(totale)} a listino
+          </h3>
+          {modo === "sconto" && (
+            <>
+            <p className="testo-sala text-b58-charcoal" role="note">
+              Lo scontrino di un conto scontato non esce da qui: per ora si fa a mano sul registratore.
+            </p>
+            <label className="block testo-sala text-b58-charcoal">
+              Prezzo finale dopo lo sconto{caparraScalata > 0 ? " (caparra compresa)" : ""}
+            <input
+              type="number"
+              autoFocus
+              step="0.01"
+              min="0"
+              max={totale}
+              value={incassato}
+              onChange={(e) => setIncassato(e.target.value)}
+              aria-label="Prezzo finale dopo lo sconto"
+              placeholder="€"
+              className="mt-1 w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+            />
+            </label>
+            {incassato !== "" && !scontoValido && (
+              <p className="testo-sala text-b58-terracotta-dark-testo">
+                Scrivi un prezzo più di zero e meno di {formatEUR(totale)}.
+              </p>
+            )}
+            {scontoValido && caparraScalata > 0 && (
+              <p className="testo-sala testo-sala-grande text-b58-charcoal" data-adesso>
+                {adesso >= 0 ? `Da incassare adesso: ${formatEUR(adesso)}` : `Da restituire in contanti: ${formatEUR(-adesso)}`}
+              </p>
+            )}
+            </>
+          )}
+          {modo === "omaggio" && (
+            <p className="testo-sala text-b58-charcoal" role="note">
+              Per l'omaggio non esce nessuno scontrino.
+              {caparraScalata > 0 ? ` Restituisci ${formatEUR(caparraScalata)} di caparra in contanti.` : ""}
+            </p>
+          )}
+          {nonLetto(causali) ? (
+            <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+              Non riesco a leggere i motivi di sconto e omaggio. Chiudi e riprova: senza il motivo non si può confermare.
+            </p>
+          ) : (
+            <select
+              autoFocus={modo === "omaggio"}
+              value={causaleId}
+              onChange={(e) => setCausaleId(e.target.value)}
+              aria-label="Perché? — obbligatorio"
+              className="w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+            >
+              <option value="">Perché? — obbligatorio</option>
+              {(causali ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          )}
+          {modo === "sconto" && diviso && (
+            <div className="space-y-1">
+              <label className="block testo-sala text-b58-charcoal">
+                Quanto in contanti
+                <input
+                  type="number"
+                  autoFocus
+                  step="0.01"
+                  min="0"
+                  value={inContanti}
+                  onChange={(e) => setInContanti(e.target.value)}
+                  aria-label="Quanto in contanti"
+                  placeholder="€"
+                  className="mt-1 w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+                />
+              </label>
+              <div role="status">
+                {divisioneValida ? (
+                  <p className="testo-sala testo-sala-grande text-b58-charcoal" data-con-la-carta>
+                    Con la carta: {formatEUR(quotaCarta)}
+                  </p>
+                ) : (
+                  <p className="testo-sala text-b58-charcoal-soft">
+                    {siPuoDividere
+                      ? `Scrivi una parte in contanti più di zero e meno di ${formatEUR(adesso)}.`
+                      : scontoValido
+                        ? "Adesso non c'è niente da incassare, quindi niente da dividere: premi «Non dividere»."
+                        : "Prima scrivi il prezzo finale: si divide solo quello che si prende adesso."}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {modo === "sconto" && diviso ? (
+              <button
+                type="button"
+                disabled={busy || !pronto || !divisioneValida}
+                onClick={() =>
+                  confermaSconto({
+                    pagamenti: [
+                      { mezzo: "contante", importo: quotaContanti },
+                      { mezzo: "carta", importo: quotaCarta },
+                    ],
+                  })
+                }
+                aria-label={`Conferma la divisione dello sconto, ${etichetta}`}
+                className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+              >
+                Conferma: parte in contanti, parte con la carta
+              </button>
+            ) : modo === "sconto" ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy || !pronto || !scontoValido}
+                  onClick={() => confermaSconto({ mezzo: "contante" })}
+                  aria-label={`Sconto, incassato in contanti, ${etichetta}`}
+                  className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+                >
+                  Conferma: incassato in contanti
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !pronto || !scontoValido}
+                  onClick={() => confermaSconto({ mezzo: "carta" })}
+                  aria-label={`Sconto, incassato con la carta, ${etichetta}`}
+                  className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+                >
+                  Conferma: incassato con la carta
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={busy || !pronto}
+                onClick={confermaOmaggio}
+                aria-label={`Conferma l'omaggio, ${etichetta}`}
+                className="tocco-bottone rounded-lg bg-b58-azione hover:bg-b58-azione-dark disabled:opacity-40 transition-colors text-b58-sul-colore testo-sala font-medium px-4"
+              >
+                Conferma l'omaggio
+              </button>
+            )}
+            {modo === "sconto" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setDiviso((d) => !d);
+                  setInContanti("");
+                }}
+                className="tocco-bottone rounded-lg border border-b58-charcoal/15 hover:bg-b58-cream-dark disabled:opacity-40 transition-colors text-b58-charcoal testo-sala font-medium px-4"
+              >
+                {diviso ? "Non dividere" : "Dividi contanti e carta"}
+              </button>
+            )}
+            <button type="button" disabled={busy} onClick={chiudiModo} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
+              Indietro
+            </button>
+          </div>
+        </div>
+      )}
+      {!modo && (
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -141,10 +403,36 @@ function Incassa({ conto, onFatto, onErrore, onChiudi }) {
         >
           Incassato con la carta
         </button>
+        {scontoAcceso && !conFattura && (
+          <>
+            <button
+              type="button"
+              disabled={busy || aspetta}
+              onClick={() => apriModo("sconto")}
+              aria-label={`Sconto, ${etichetta}`}
+              className="tocco-bottone rounded-lg border border-b58-charcoal/15 hover:bg-b58-cream-dark disabled:opacity-40 transition-colors text-b58-charcoal testo-sala font-medium px-4"
+            >
+              Sconto
+            </button>
+            <button
+              type="button"
+              disabled={busy || aspetta}
+              onClick={() => apriModo("omaggio")}
+              aria-label={`Omaggio, ${etichetta}`}
+              className="tocco-bottone rounded-lg border border-b58-charcoal/15 hover:bg-b58-cream-dark disabled:opacity-40 transition-colors text-b58-charcoal testo-sala font-medium px-4"
+            >
+              Omaggio
+            </button>
+          </>
+        )}
         <button type="button" onClick={onChiudi} aria-label={`Indietro, ${etichetta}`} className="tocco-bottone testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo px-2">
           Indietro
         </button>
       </div>
+      )}
+      {scontoAcceso && !modo && conFattura && (
+        <p className="testo-sala text-b58-charcoal-soft">Questo conto ha la fattura: si incassa com'è, senza sconto né omaggio.</p>
+      )}
     </div>
   );
 }
