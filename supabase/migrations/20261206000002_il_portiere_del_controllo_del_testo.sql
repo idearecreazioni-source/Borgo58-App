@@ -47,7 +47,7 @@ begin
   if not public.gesto_del_portiere(pg_get_functiondef('public.registra_controllo_testo(text, text, integer, integer)'::regprocedure)) then
     raise exception 'registra_controllo_testo non ha il portiere riconosciuto.';
   end if;
-  if has_function_privilege('anon', 'public.registra_controllo_testo(text, text, integer, integer)', 'execute') then
+  if has_function_privilege('anon', 'public.registra_controllo_testo(text, text, integer, integer)'::regprocedure, 'execute') then
     raise exception 'registra_controllo_testo e'' aperta a chi non ha fatto l''accesso.';
   end if;
 end

@@ -126,7 +126,7 @@ begin
      or has_function_privilege('anon', 'public.consumi_ai()', 'execute') then
     raise exception 'consumi_ai e'' tornata leggibile da fuori.';
   end if;
-  if has_function_privilege('anon', 'public.registra_controllo_testo(text, text, integer, integer)', 'execute') then
+  if has_function_privilege('anon', 'public.registra_controllo_testo(text, text, integer, integer)'::regprocedure, 'execute') then
     raise exception 'registra_controllo_testo e'' aperta a chi non ha fatto l''accesso.';
   end if;
   if not (select relrowsecurity from pg_class where oid = 'public.controlli_testo'::regclass) then
