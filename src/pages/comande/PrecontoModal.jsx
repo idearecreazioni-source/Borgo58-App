@@ -1,3 +1,5 @@
+import ControllaTesto from "../../components/ControllaTesto";
+import { useAuth } from "../../context/AuthContext";
 import { orderTotals } from "../../lib/api/orders";
 import { useChiudiConEsc } from "../../lib/chiudiConEsc";
 import { ALLERGENS, formatEUR, labelFor } from "../../lib/constants";
@@ -30,6 +32,7 @@ const nomeSulConto = (item) => {
 //    Finche' quella stampante non c'e', si stampa dal browser.
 export default function PrecontoModal({ order, copertoPrice, onClose }) {
   useChiudiConEsc(true, onClose);
+  const isTitolare = useAuth()?.isTitolare;
   const { items, itemsTotal, nonInviate, coperti, copertoUnitPrice, copertoTotal, total } =
     orderTotals(order, copertoPrice);
 
@@ -157,6 +160,12 @@ export default function PrecontoModal({ order, copertoPrice, onClose }) {
             scontrino emesso, il tavolo resta aperto. Piatti {formatEUR(itemsTotal)}
             {coperti > 0 && <> + coperti {formatEUR(copertoTotal)}</>}.
           </p>
+
+          {/* Solo le voci scritte a mano: piatti e bevande della carta non si mandano
+              (le voci del bar hanno il nome copiato in free_text_name). */}
+          {isTitolare && (
+            <ControllaTesto testi={items.filter((i) => !i.recipe_id && !i.recipe && !i.bar_item_id).map((i) => i.free_text_name)} />
+          )}
         </div>
 
         <div className="p-4 pt-0 flex gap-2 shrink-0 print:hidden">

@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { segnalazioniValide, testiValidi } from "../../supabase/functions/controlla-testo/regole";
+
+const TESTI = ["La torta e pronta alle 20", "Fiori sul tavolo"];
+const risposta = (...voci) => `Ecco:\n${JSON.stringify(voci)}`;
+
+describe("controlla il testo — le regole", () => {
+  it("tiene solo ciò che si ritrova nel testo, cambia qualcosa e lascia i numeri", () => {
+    const buone = segnalazioniValide(
+      risposta(
+        { testo: 1, sbagliato: "torta e pronta", proposta: "torta è pronta", motivo: "accento" },
+        { testo: 1, sbagliato: "alle 20", proposta: "alle 21", motivo: "numero cambiato" },
+        { testo: 2, sbagliato: "non c'è", proposta: "altro", motivo: "inventata" },
+        { testo: 2, sbagliato: "Fiori", proposta: "Fiori", motivo: "uguale" },
+        { testo: 9, sbagliato: "Fiori", proposta: "Fiore", motivo: "testo inesistente" },
+      ),
+      TESTI,
+    );
+    expect(buone).toEqual([{ dove: TESTI[0], sbagliato: "torta e pronta", proposta: "torta è pronta", motivo: "accento" }]);
+  });
+
+  it("una risposta illeggibile non passa per «nessun errore»", () => {
+    expect(segnalazioniValide("non saprei", TESTI)).toBeNull();
+    expect(segnalazioniValide("[rotto", TESTI)).toBeNull();
+    expect(segnalazioniValide("[]", TESTI)).toEqual([]);
+  });
+
+  it("rifiuta richieste vuote, sbagliate o troppo lunghe", () => {
+    expect(testiValidi(["  "]).ok).toBe(false);
+    expect(testiValidi("ciao").ok).toBe(false);
+    expect(testiValidi([1]).ok).toBe(false);
+    expect(testiValidi(["a".repeat(4001)]).ok).toBe(false);
+    expect(testiValidi([" ciao "])).toEqual({ ok: true, testi: ["ciao"] });
+  });
+});
