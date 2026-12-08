@@ -172,6 +172,11 @@ export const ORFANE_PIANIFICATE = {
     versione: "20261122000001",
     perche: "chiamata da memo-chat: lo strumento «leggi_elenco_drive» (i file del Drive che non sono nel gestionale)",
   },
+  // «Controlla il testo» di MEMO (06/12/2026): la chiama la funzione online `controlla-testo`.
+  registra_controllo_testo: {
+    versione: "20261206000001",
+    perche: "chiamata da controlla-testo: registra la spesa del controllo del testo",
+  },
   memo_limite_messaggi: {
     versione: "20261114000011",
     perche: "chat di MEMO, PR 4-5: il motore chiede il freno prima di inviare il messaggio al modello",

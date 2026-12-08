@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ControllaTesto from "../../components/ControllaTesto";
 import Didascalia from "../../components/Didascalia";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -421,6 +422,9 @@ export default function PreventivoDetail() {
           {/* 🔴 TRE GESTI, TRE PULSANTI, e non si somigliano apposta: il
               foglio è una cosa che si produce, la mail è una cosa che parte,
               WhatsApp è una cosa che apri. Mai un tocco che manda tutto. */}
+          <div className="print:hidden mt-6">
+            <ControllaTesto testi={righeExtra.map((r) => r.descrizione)} />
+          </div>
           <div className="print:hidden flex flex-wrap gap-3 mt-6">
             <button
               type="button"
