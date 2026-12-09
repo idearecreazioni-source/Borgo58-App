@@ -45,23 +45,31 @@ export function segnalazioniValide(risposta: string, testi: string[]): Segnalazi
   }
   if (!Array.isArray(lista)) return null;
   const buone: Segnalazione[] = [];
-  // Pezzi già segnalati per ogni testo: due segnalazioni sulla stessa parola si leggono male.
-  const occupati = new Map<string, Array<[number, number]>>();
-  for (const voce of lista) {
-    const v = voce as { testo?: unknown; sbagliato?: unknown; proposta?: unknown; motivo?: unknown };
-    if (typeof v?.sbagliato !== "string" || typeof v?.proposta !== "string") continue;
-    const dove = testi[Number(v.testo) - 1];
-    if (!dove || !v.sbagliato || !dove.includes(v.sbagliato)) continue;
-    if (v.sbagliato === v.proposta || cifre(v.sbagliato) !== cifre(v.proposta)) continue;
-    const da = dove.indexOf(v.sbagliato);
-    const a = da + v.sbagliato.length;
-    const presi = occupati.get(dove) ?? [];
-    if (presi.some(([x, y]) => da < y && x < a)) continue;
-    occupati.set(dove, [...presi, [da, a]]);
+  // Prima i pezzi più lunghi (inglobano quelli corti); per ogni testo, per numero, si tengono
+  // le zone già segnalate: due segnalazioni sulla stessa parola si leggono male.
+  const candidate = (lista as Array<{ testo?: unknown; sbagliato?: unknown; proposta?: unknown; motivo?: unknown }>)
+    .filter((v) => typeof v?.sbagliato === "string" && typeof v?.proposta === "string")
+    .sort((x, y) => (y.sbagliato as string).length - (x.sbagliato as string).length);
+  const occupati = new Map<number, Array<[number, number]>>();
+  for (const v of candidate) {
+    const sbagliato = v.sbagliato as string;
+    const proposta = v.proposta as string;
+    const numero = Number(v.testo);
+    const dove = testi[numero - 1];
+    if (!dove || !sbagliato || !dove.includes(sbagliato)) continue;
+    if (sbagliato === proposta || cifre(sbagliato) !== cifre(proposta)) continue;
+    const presi = occupati.get(numero) ?? [];
+    // La prima occorrenza libera: lo stesso errore in due punti vale due volte.
+    let da = dove.indexOf(sbagliato);
+    while (da >= 0 && presi.some(([x, y]) => da < y && x < da + sbagliato.length)) {
+      da = dove.indexOf(sbagliato, da + 1);
+    }
+    if (da < 0) continue;
+    occupati.set(numero, [...presi, [da, da + sbagliato.length]]);
     buone.push({
       dove,
-      sbagliato: v.sbagliato,
-      proposta: v.proposta.slice(0, 200),
+      sbagliato,
+      proposta: proposta.slice(0, 200),
       motivo: typeof v.motivo === "string" ? v.motivo.slice(0, 120) : "",
     });
   }

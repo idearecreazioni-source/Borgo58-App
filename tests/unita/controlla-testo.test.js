@@ -29,7 +29,26 @@ describe("controlla il testo — le regole", () => {
       ),
       testo,
     );
-    expect(buone.map((b) => b.sbagliato)).toEqual(["che e stato", "deto"]);
+    expect(buone.map((b) => b.sbagliato).sort()).toEqual(["che e stato", "deto"]);
+  });
+
+  it("lo stesso errore in due punti e due testi uguali valgono ciascuno la loro volta", () => {
+    const due = segnalazioniValide(
+      risposta(
+        { testo: 1, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+        { testo: 1, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+      ),
+      ["deto e deto"],
+    );
+    expect(due).toHaveLength(2);
+    const uguali = segnalazioniValide(
+      risposta(
+        { testo: 1, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+        { testo: 2, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+      ),
+      ["deto", "deto"],
+    );
+    expect(uguali).toHaveLength(2);
   });
 
   it("una risposta illeggibile non passa per «nessun errore»", () => {
