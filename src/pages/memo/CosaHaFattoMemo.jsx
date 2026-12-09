@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import { azioniDellaDettatura, dettatureRecenti } from "../../lib/api/voce";
@@ -23,21 +23,34 @@ const STATI = {
 const bottone =
   "tocco-bottone rounded-lg border border-b58-charcoal/15 px-3 testo-sala text-b58-charcoal hover:bg-b58-cream-dark disabled:opacity-50";
 
-const quando = (v) =>
-  v ? new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "";
+const quando = (v) => {
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short" }).format(d)
+    : "";
+};
 const euro = (n) => `${Number(n ?? 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 5 })} €`;
 
 function Dettaglio({ id }) {
   const [azioni, setAzioni] = useState(null);
   const [errore, setErrore] = useState(false);
-  const carica = useCallback(() => {
+  const [tentativo, setTentativo] = useState(0);
+  // Una risposta che arriva dopo la chiusura, o dopo un nuovo tentativo, si butta.
+  useEffect(() => {
+    let attuale = true;
     setErrore(false);
-    azioniDellaDettatura(id).then(setAzioni, () => setErrore(true));
-  }, [id]);
-  useEffect(carica, [carica]);
+    azioniDellaDettatura(id).then(
+      (v) => attuale && setAzioni(v),
+      () => attuale && setErrore(true),
+    );
+    return () => {
+      attuale = false;
+    };
+  }, [id, tentativo]);
+  const carica = () => setTentativo((n) => n + 1);
 
   if (errore) return <DatoNonLetto cosa="le azioni di questa dettatura" onRiprova={carica} />;
-  if (!azioni) return <p className="testo-sala text-b58-charcoal-soft">Leggo…</p>;
+  if (!azioni) return <p role="status" className="testo-sala text-b58-charcoal-soft">Leggo…</p>;
   if (azioni.length === 0) {
     return <p className="testo-sala text-b58-charcoal-soft">Da questa dettatura MEMO non ha ricavato nessuna azione.</p>;
   }
@@ -59,11 +72,19 @@ export default function CosaHaFattoMemo() {
   const [errore, setErrore] = useState(false);
   const [aperta, setAperta] = useState(null);
 
-  const carica = useCallback(() => {
+  const [tentativo, setTentativo] = useState(0);
+  useEffect(() => {
+    let attuale = true;
     setErrore(false);
-    dettatureRecenti(GIORNI).then(setRighe, () => setErrore(true));
-  }, []);
-  useEffect(carica, [carica]);
+    dettatureRecenti(GIORNI).then(
+      (v) => attuale && setRighe(v),
+      () => attuale && setErrore(true),
+    );
+    return () => {
+      attuale = false;
+    };
+  }, [tentativo]);
+  const carica = () => setTentativo((n) => n + 1);
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
@@ -77,7 +98,11 @@ export default function CosaHaFattoMemo() {
       </p>
 
       {errore && <DatoNonLetto cosa="le dettature" onRiprova={carica} />}
-      {!errore && !righe && <p className="testo-sala text-b58-charcoal-soft">Leggo…</p>}
+      {!errore && !righe && (
+        <p role="status" className="testo-sala text-b58-charcoal-soft">
+          Leggo…
+        </p>
+      )}
       {righe && righe.length === 0 && (
         <p className="testo-sala text-b58-charcoal">Negli ultimi {GIORNI} giorni non hai dettato niente.</p>
       )}
@@ -100,11 +125,15 @@ export default function CosaHaFattoMemo() {
                 type="button"
                 className={bottone}
                 aria-expanded={aperta === r.id}
+                aria-controls={`dettaglio-${r.id}`}
+                aria-label={`${aperta === r.id ? "Chiudi" : "Vedi come è andata"}: dettatura del ${quando(r.quando)}`}
                 onClick={() => setAperta(aperta === r.id ? null : r.id)}
               >
                 {aperta === r.id ? "Chiudi" : "Vedi come è andata"}
               </button>
-              {aperta === r.id && <Dettaglio id={r.id} />}
+              <div id={`dettaglio-${r.id}`} aria-live="polite">
+                {aperta === r.id && <Dettaglio id={r.id} />}
+              </div>
             </li>
           ))}
         </ul>

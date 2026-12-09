@@ -41,7 +41,7 @@ describe("Cosa ha fatto MEMO", () => {
     vista();
     expect(await screen.findByText(/segna il pesce spada/)).toBeTruthy();
     expect(azioni).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Vedi come è andata" }));
+    fireEvent.click(screen.getByRole("button", { name: /Vedi come è andata/ }));
     expect(await screen.findByText(/Spesa spicciola → pesce spada/)).toBeTruthy();
     expect(azioni).toHaveBeenCalledWith("d1");
   });
@@ -55,5 +55,16 @@ describe("Cosa ha fatto MEMO", () => {
     vista();
     expect(await screen.findByText(/Non riesco a leggere le dettature/)).toBeTruthy();
     expect(screen.queryByText(/non hai dettato niente/)).toBeNull();
+  });
+
+  it("se il dettaglio non si legge lo dice, e Riprova lo rilegge", async () => {
+    recenti.mockResolvedValue([RIGA]);
+    azioni.mockRejectedValueOnce(new Error("rete"));
+    vista();
+    fireEvent.click(await screen.findByRole("button", { name: /Vedi come è andata/ }));
+    expect(await screen.findByText(/Non riesco a leggere le azioni/)).toBeTruthy();
+    azioni.mockResolvedValue([{ id: "a1", stato: "eseguita", frase: "Fatto davvero", motivo: null, errore: null }]);
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(await screen.findByText(/Fatto davvero/)).toBeTruthy();
   });
 });
