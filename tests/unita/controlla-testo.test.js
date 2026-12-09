@@ -19,6 +19,38 @@ describe("controlla il testo — le regole", () => {
     expect(buone).toEqual([{ dove: TESTI[0], sbagliato: "torta e pronta", proposta: "torta è pronta", motivo: "accento" }]);
   });
 
+  it("due segnalazioni sulla stessa parola non si sovrappongono: resta la prima", () => {
+    const testo = ["ciò che e stato deto"];
+    const buone = segnalazioniValide(
+      risposta(
+        { testo: 1, sbagliato: "che e stato", proposta: "che è stato", motivo: "accento" },
+        { testo: 1, sbagliato: "stato deto", proposta: "stato detto", motivo: "doppia" },
+        { testo: 1, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+      ),
+      testo,
+    );
+    expect(buone.map((b) => b.sbagliato).sort()).toEqual(["che e stato", "deto"]);
+  });
+
+  it("lo stesso errore in due punti e due testi uguali valgono ciascuno la loro volta", () => {
+    const due = segnalazioniValide(
+      risposta(
+        { testo: 1, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+        { testo: 1, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+      ),
+      ["deto e deto"],
+    );
+    expect(due).toHaveLength(2);
+    const uguali = segnalazioniValide(
+      risposta(
+        { testo: 1, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+        { testo: 2, sbagliato: "deto", proposta: "detto", motivo: "doppia" },
+      ),
+      ["deto", "deto"],
+    );
+    expect(uguali).toHaveLength(2);
+  });
+
   it("una risposta illeggibile non passa per «nessun errore»", () => {
     expect(segnalazioniValide("non saprei", TESTI)).toBeNull();
     expect(segnalazioniValide("[rotto", TESTI)).toBeNull();
