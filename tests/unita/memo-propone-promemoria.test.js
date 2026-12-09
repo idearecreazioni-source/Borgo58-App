@@ -24,6 +24,13 @@ describe("MEMO propone un promemoria (C1)", () => {
     expect(no({ titolo: "Ok", data: "2026-12-11", ora: "25:00" }).ok).toBe(false);
     expect(no({ titolo: "Ok", data: "2026-12-11", ora: 930 }).ok).toBe(false);
     expect(no(null).ok).toBe(false);
+    expect(no({ titolo: "Ok", data: "9999-12-31" }).ok).toBe(false);
+    expect(no({ titolo: "Ok", data: "2028-12-09" }).ok).toBe(true);
+  });
+
+  it("toglie dal titolo i caratteri invisibili e di direzione del testo", () => {
+    const esito = validaPromemoria({ titolo: "‮Chiama​ Tiziana", data: "2026-12-11" }, OGGI);
+    expect(esito).toMatchObject({ ok: true, proposta: { titolo: "Chiama Tiziana" } });
   });
 
   it("lo strumento non scrive: la funzione online non tocca la tabella tasks", () => {

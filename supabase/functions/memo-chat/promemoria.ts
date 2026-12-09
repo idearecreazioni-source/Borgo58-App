@@ -5,6 +5,10 @@
 export type PropostaPromemoria = { tipo: "promemoria"; titolo: string; data: string; ora: string | null };
 
 export const TITOLO_MASSIMO = 120;
+// Oltre due anni da oggi non è un promemoria ma un errore di data.
+const GIORNI_MASSIMI = 731;
+// Niente caratteri di controllo né di formato (direzione del testo, spazi a larghezza zero): nascondono cosa c'è scritto davvero.
+const INVISIBILI = /[\p{Cc}\p{Cf}]/gu;
 
 const dataVera = (iso: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
@@ -20,12 +24,17 @@ export function validaPromemoria(
   input: { titolo?: unknown; data?: unknown; ora?: unknown } | null | undefined,
   oggiIso: string,
 ): { ok: true; proposta: PropostaPromemoria } | { ok: false; motivo: string } {
-  const titolo = typeof input?.titolo === "string" ? input.titolo.replace(/\s+/g, " ").trim() : "";
+  const titolo = typeof input?.titolo === "string" ? input.titolo.replace(INVISIBILI, " ").replace(/\s+/g, " ").trim() : "";
   if (!titolo) return { ok: false, motivo: "Manca il titolo del promemoria: chiedilo ad Alessio." };
   if (titolo.length > TITOLO_MASSIMO) return { ok: false, motivo: "Il titolo è troppo lungo: accorcialo." };
   const data = typeof input?.data === "string" ? input.data : "";
   if (!dataVera(data)) return { ok: false, motivo: "Manca una data valida (AAAA-MM-GG): chiedila ad Alessio." };
   if (data < oggiIso) return { ok: false, motivo: "Quella data è già passata: chiedi ad Alessio quale giorno intende." };
+  const limite = new Date(`${oggiIso}T12:00:00Z`);
+  limite.setUTCDate(limite.getUTCDate() + GIORNI_MASSIMI);
+  if (data > limite.toISOString().slice(0, 10)) {
+    return { ok: false, motivo: "Quella data è troppo lontana (oltre due anni): chiedi ad Alessio quale giorno intende." };
+  }
   let ora: string | null = null;
   if (input?.ora !== undefined && input?.ora !== null && input?.ora !== "") {
     if (typeof input.ora !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.ora)) {

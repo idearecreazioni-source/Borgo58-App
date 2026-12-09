@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createTask } from "../lib/api/tasks";
 
 // =====================================================================
@@ -28,6 +28,12 @@ export default function SchedaPromemoria({ proposta }) {
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState("");
   const bloccoSincrono = useRef(false);
+  const esitoRef = useRef(null);
+
+  // Dopo «Sì» o «No» i pulsanti spariscono: il fuoco va sull'esito, non si perde sulla pagina.
+  useEffect(() => {
+    if (stato !== "scelta") esitoRef.current?.focus();
+  }, [stato]);
 
   const conferma = async () => {
     if (bloccoSincrono.current) return;
@@ -62,6 +68,7 @@ export default function SchedaPromemoria({ proposta }) {
   return (
     <section aria-label="Promemoria proposto da MEMO" className="mt-3 rounded-xl border border-b58-charcoal/15 bg-b58-parchment p-3 space-y-2">
       <p className="testo-sala font-medium text-b58-charcoal">Promemoria da scrivere in Agenda</p>
+      <p className="testo-sala text-b58-charcoal-soft">Proposto da MEMO: se non l'hai chiesto tu, premi No.</p>
       <p className="testo-sala text-b58-charcoal">{proposta.titolo}</p>
       <p className="testo-sala text-b58-charcoal-soft">
         {dataPerEsteso(proposta.data)}
@@ -77,8 +84,10 @@ export default function SchedaPromemoria({ proposta }) {
           </button>
         </div>
       )}
-      {stato === "scritto" && <p role="status" className="testo-sala text-b58-charcoal">Scritto in Agenda.</p>}
-      {stato === "scartato" && <p role="status" className="testo-sala text-b58-charcoal-soft">Non scritto: scheda scartata.</p>}
+      {/* Il riquadro dell'esito c'è sempre: un annuncio aggiunto insieme al suo contenuto non sempre viene letto. */}
+      <p ref={esitoRef} tabIndex={-1} role="status" className="testo-sala text-b58-charcoal outline-none">
+        {stato === "scritto" ? "Scritto in Agenda." : stato === "scartato" ? "Non scritto: scheda scartata." : ""}
+      </p>
       {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
     </section>
   );
