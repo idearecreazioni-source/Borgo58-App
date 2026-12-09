@@ -101,6 +101,18 @@ function IlLocale() {
         </span>
         <span aria-hidden="true">→</span>
       </Link>
+      <Link
+        to="/memo/azioni"
+        className="tocco-bottone flex items-center justify-between gap-3 rounded-lg px-3 testo-sala text-b58-charcoal ring-1 ring-b58-charcoal/15 hover:bg-b58-cream-dark transition-colors"
+      >
+        <span>
+          Cosa ha fatto MEMO
+          <span className="block text-b58-charcoal-soft">
+            Le cose dette a voce e come sono andate
+          </span>
+        </span>
+        <span aria-hidden="true">→</span>
+      </Link>
     </section>
   );
 }
