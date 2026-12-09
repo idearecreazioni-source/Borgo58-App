@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { mandaMessaggioAMemo } from "../lib/api/chatMemo";
+import SchedaPromemoria from "./SchedaPromemoria";
 import { dataDellaConversazione, partiDellaRisposta, titoloDellaConversazione } from "../lib/calcoli/chatMemo";
 import { leggiConversazioniMemo, leggiMessaggiDellaConversazione } from "../lib/api/conversazioniMemo";
 import { componiDettato, creaRiconoscitore, fraseDelMicrofono, riconoscitoreDisponibile } from "../lib/calcoli/voce";
@@ -38,6 +39,9 @@ function Risposta({ messaggio }) {
       <p className="mt-3 testo-sala text-b58-charcoal-soft">
         <strong>Dove l'ho letto:</strong> {dove || "nessuna riga del gestionale."}
       </p>
+      {Array.isArray(messaggio.proposte) && messaggio.proposte.filter((x) => x?.tipo === "promemoria").map((proposta, i) => (
+        <SchedaPromemoria key={i} proposta={proposta} />
+      ))}
       {controllalo && (
         <p role="note" className="mt-2 rounded-lg bg-b58-gold/15 px-2 py-2 testo-sala text-b58-charcoal">
           <strong>Controllalo:</strong> {controllalo}
@@ -253,7 +257,7 @@ export default function PannelloChatMemo({ contesto, testoIniziale = "", alChiud
         return;
       }
       setConversazioneId(esito.conversazione_id);
-      setMessaggi((prima) => [...prima, { tipo: esito.esito, risposta: esito.risposta, riferimenti: esito.riferimenti }]);
+      setMessaggi((prima) => [...prima, { tipo: esito.esito, risposta: esito.risposta, riferimenti: esito.riferimenti, proposte: esito.proposte ?? [] }]);
       if (!conversazioneId) {
         setConversazioni((prima) => [{
           id: esito.conversazione_id,
