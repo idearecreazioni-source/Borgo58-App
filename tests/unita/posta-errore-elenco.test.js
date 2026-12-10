@@ -22,7 +22,7 @@ describe("posta-leggi: l'elenco delle mail non leggibile è un errore detto, non
   });
 
   it("l'errore finisce in un avviso su Telegram (il gestore di chi chiama)", () => {
-    expect(codice).toMatch(/leggiLaPosta\(\)\.catch\(async \(e\) => \{[\s\S]*?await avvisa\(`Non sono riuscito a leggere la posta: \$\{\(e as Error\)\.message\}`\);/);
+    expect(codice).toMatch(/leggiLaPosta\(\)\.then\([\s\S]*?\}\)\.catch\(async \(e\) => \{[\s\S]*?await avvisa\(`Non sono riuscito a leggere la posta: \$\{\(e as Error\)\.message\}`\);/);
   });
 
   it("nell avviso su Telegram va solo il codice: il corpo della risposta (nomi di tabelle e colonne) resta nel registro", () => {

@@ -1422,6 +1422,8 @@ async function leggiLaPosta() {
     );
   }
 
+  // Nessuna mail letta e almeno una fallita (chiave dell'AI scaduta, per esempio).
+  return !(falliti > 0 && letti === 0);
 }
 
 // ---------------------------------------------------------------------
@@ -1446,7 +1448,13 @@ Deno.serve((req) => {
     return risposta({ errore: "Funzione non configurata" }, 500);
   }
 
-  const lavoro = leggiLaPosta().catch(async (e) => {
+  const lavoro = leggiLaPosta().then(async (riuscita) => {
+    // Il battito si scrive solo a lettura finita davvero (revisione del 9/12):
+    // se non scrive, la sorveglianza se ne accorge.
+    if (riuscita === false) return;
+    const battito = await db("rpc/segna_lettura_posta_finita", { method: "POST", body: "{}" });
+    if (!battito.ok) console.error("battito della lettura posta non scritto", battito.status);
+  }).catch(async (e) => {
     // Un guasto qui non ha più nessuno a cui rispondere: va detto sul
     // telefono, altrimenti torna a essere un silenzio.
     await avvisa(`Non sono riuscito a leggere la posta: ${(e as Error).message}`);

@@ -523,12 +523,13 @@ Deno.serve(async (req) => {
       // sintomo. Un avviso che fallisce non deve però far fallire anche
       // la risposta: chi è in sala deve comunque vedere cos'è successo.
       try {
-        await supabase.rpc("segnala_allarme", {
+        const { error: avvisoNonScritto } = await supabase.rpc("segnala_allarme", {
           p_tipo: `corridoio_${operazione}`,
           p_messaggio:
             `L'operazione "${operazione}" si è fermata per un errore non previsto: ${error.message}`,
           p_dettagli: { operazione, codice: error.code ?? null },
         });
+        if (avvisoNonScritto) console.error("allarme non registrato", avvisoNonScritto.message);
       } catch {
         // silenzio: l'allarme è un di più, l'operazione viene prima
       }
