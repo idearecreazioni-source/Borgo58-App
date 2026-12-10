@@ -65,7 +65,9 @@ export default function FatturaDelConto({ order, onFatto, segnoMancato = false }
                 </button>
               </div>
               <p className="testo-sala text-b58-charcoal-soft">
-                Più tardi la trovi in Cassa → Incassato e scontrinato, con «Prepara la fattura».
+                {segnoMancato
+                  ? "Più tardi il conto è in Cassa → Incassato e scontrinato, senza il segno della fattura: preparala adesso, se puoi."
+                  : "Più tardi la trovi in Cassa → Incassato e scontrinato, con «Prepara la fattura»."}
               </p>
             </>
           ) : (

@@ -98,7 +98,7 @@ describe("preventivo modificabile davanti al cliente", () => {
     ]));
   });
 
-  it("salva mezza porzione, mentre zero torna a una porzione", async () => {
+  it("salva mezza porzione, mentre zero rimette il valore di prima", async () => {
     apri();
     await attesa();
     const porzioni = screen.getByDisplayValue("1");
@@ -110,9 +110,10 @@ describe("preventivo modificabile davanti al cliente", () => {
     ]));
     fireEvent.change(porzioni, { target: { value: "0" } });
     fireEvent.blur(porzioni);
-    // zero vale una porzione, che è già il valore salvato: non c'è niente da scrivere
+    // zero non si salva: il campo torna com'era
     await new Promise((r) => setTimeout(r, 30));
     expect(finte.salva).toHaveBeenCalledTimes(1);
+    expect(porzioni.value).toBe("1");
   });
 
   it("toglie un piatto e aggiunge una voce in più senza ricetta", async () => {

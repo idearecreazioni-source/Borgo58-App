@@ -93,6 +93,7 @@ export default function PreventivoDetail() {
       setPrezzo(pr);
       setFabbisogno(fb);
     } catch (e) {
+      if (mia !== richiesta.current) return;
       // ⚠️ Non si disegna un preventivo vuoto quando la lettura è fallita.
       setPrev(null);
       setErrore(senzaInglese(e, "completare l'operazione"));
@@ -804,7 +805,14 @@ function VistaCosto({
               step="0.05"
               min="0.05"
               defaultValue={Number(r.porzioni_per_persona)}
-              onBlur={(e) => cambiaRiga(r.id, { porzioni_per_persona: Number(e.target.value) || 1 })}
+              onBlur={(e) => {
+                const scritto = Number(e.target.value);
+                if (!(scritto > 0)) {
+                  e.target.value = String(Number(r.porzioni_per_persona));
+                  return;
+                }
+                if (scritto !== Number(r.porzioni_per_persona)) cambiaRiga(r.id, { porzioni_per_persona: scritto });
+              }}
               className="w-20 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala-grande"
             />
             <span className="testo-sala text-b58-charcoal-soft w-28">porzioni a testa</span>
