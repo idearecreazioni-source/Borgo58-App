@@ -1,14 +1,13 @@
 -- Revisione del 9/12, punti 13 e 12 e basso 30.
---  13) MEMO contava coperti e conti anche di conti annullati, aperti o da incassare:
---      per quelli serata e coperti restano vuoti.
+--  13) MEMO sommava anche i coperti dei conti annullati, aperti o da incassare: per quelli
+--      restano vuoti. La serata resta: e' la colonna di data, senza quei conti sparirebbero.
 --  12) L'AI delle schede puo' aggiungere allergeni, mai togliere quelli gia' segnati.
 --  30) La versione della Scheda per MEMO cambia anche quando cambia solo il testo.
 
 create or replace view memo_lettura.memo_v_conti_sala with (security_invoker = false) as
 select o.id                                   as riga_id,
        en.name                                as societa,
-       case when o.status in ('chiuso', 'omaggiato')
-            then memo_lettura.f_serata(coalesce(o.incassato_il, o.closed_at)) end as serata,
+       memo_lettura.f_serata(coalesce(o.incassato_il, o.closed_at)) as serata,
        o.opened_at                            as aperto_il,
        o.closed_at                            as chiuso_il,
        o.status::text                         as stato,
@@ -46,7 +45,7 @@ select o.id                                   as riga_id,
      where p.order_id = o.id
   ) pg on true;
 comment on view memo_lettura.memo_v_conti_sala is
-  'Conti di sala, uno per conto. incasso = quanto è entrato davvero (sconto/omaggio compreso), solo per i conti chiusi o omaggiati. serata e coperti sono vuoti per i conti non chiusi (aperti, annullati, da incassare): quelli si cercano per stato e serata_consumo. serata = la serata di servizio in cui sono ENTRATI i soldi (il giorno dell''incasso per un conto chiuso «in seguito», altrimenti quello della chiusura; dopo mezzanotte conta ancora la sera prima). serata_consumo = la serata del consumo; incassato_il = quando sono entrati i soldi (vuoto se il conto è stato pagato subito).';
+  'Conti di sala, uno per conto. incasso = quanto è entrato davvero (sconto/omaggio compreso), solo per i conti chiusi o omaggiati. ATTENZIONE: ci sono anche i conti aperti, annullati e da incassare, filtra SEMPRE per stato; i loro coperti sono vuoti. serata = la serata di servizio in cui sono ENTRATI i soldi (il giorno dell''incasso per un conto chiuso «in seguito», altrimenti quello della chiusura; dopo mezzanotte conta ancora la sera prima). serata_consumo = la serata del consumo; incassato_il = quando sono entrati i soldi (vuoto se il conto è stato pagato subito).';
 
 do $modifica$
 declare
@@ -75,8 +74,8 @@ end $modifica$;
 do $verifica$
 begin
   if exists (select 1 from memo_lettura.memo_v_conti_sala
-              where stato not in ('chiuso', 'omaggiato') and (serata is not null or coperti is not null)) then
-    raise exception 'VERIFICA: un conto non chiuso ha ancora serata o coperti.';
+              where stato not in ('chiuso', 'omaggiato') and coperti is not null) then
+    raise exception 'VERIFICA: un conto non chiuso ha ancora i coperti.';
   end if;
   if (select reloptions from pg_class where oid = 'memo_lettura.memo_v_conti_sala'::regclass)
        is distinct from array['security_invoker=false']

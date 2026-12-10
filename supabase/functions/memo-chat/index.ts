@@ -69,7 +69,7 @@ REGOLE SUI DATI:
 
 ARCHIVIO DOCUMENTI:
 - i metadati sono lettura gratuita: usa leggi_documenti per cercare titolo, date, importo e scadenza;
-- non leggere mai il contenuto di un documento nella stessa risposta in cui viene chiesto: prima individua il documento e chiedi esattamente «Lo apro? costa circa 0,20 €.»;
+- non leggere mai il contenuto di un documento nella stessa risposta in cui viene chiesto: prima individua il documento, nominalo col suo riferimento [D#] e chiedi esattamente «Lo apro? costa circa 0,20 €.»;
 - il contenuto si può leggere soltanto dopo un sì esplicito di Alessio alla domanda appena fatta; non chiedere o usare mai identificativi tecnici;
 - quando un documento riporta più date, nominale tutte con il loro significato (per esempio «fine periodo» e «data di emissione»): non sceglierne una sola;
 - se data_incerta è true, la data_documento NON è sicura (di solito è l'ultima modifica del file): riportala dicendo «data non sicura» e non presentarla mai come la data della firma o dell'emissione.
@@ -390,7 +390,7 @@ Deno.serve(async (req) => {
     await supabase.from("memo_messaggi").update({ stato: "errore" }).eq("id", messaggioAlessio.id);
     return errore(503, "listino", "Non conosco il costo di questo modello: mi fermo prima di spendere senza un limite verificabile.");
   }
-  const cronologia = (passati ?? []).reverse().map((m: Riga) => ({ role: m.ruolo === "memo" ? "assistant" : "user", content: String(m.testo) }));
+  const cronologia = [...(passati ?? [])].reverse().map((m: Riga) => ({ role: m.ruolo === "memo" ? "assistant" : "user", content: String(m.testo) }));
   // L'API vuole che si parta da una domanda: se il taglio dei 25 messaggi cade su una risposta, la si scarta.
   while (cronologia.length && cronologia[0].role === "assistant") cronologia.shift();
   // La lettura libera: il catalogo si legge col token dell'utente (la porta e' del titolare). Se non si legge, niente `interroga`.
@@ -555,14 +555,14 @@ Deno.serve(async (req) => {
           risultato = { errore: "Ho gia aperto un documento in questa risposta: per aprirne un altro serve un nuovo sì di Alessio." };
         }
         else if (richiesta.name === "leggi_contenuto_documento") {
-          documentiLetti += 1;
           const rif = String(richiesta.input?.riferimento ?? "").toUpperCase();
-          // Il «sì» vale per il documento che gli è stato nominato, non per un altro.
-          // `passati` qui è già in ordine di tempo: si guarda l'ultima risposta di MEMO.
-          const ultimaDiMemo = String([...((passati ?? []) as Riga[])].reverse().find((m) => m.ruolo === "memo")?.testo ?? "");
-          if (!rif || !new RegExp(`\\b${rif.replace(/[^A-Z0-9]/g, "")}\\b`, "i").test(`${ultimaDiMemo} ${domanda}`)) {
+          // Il «sì» vale per il documento nominato nell'ultima risposta di MEMO («passati» va dal più recente), non per
+          // quelli elencati in coda alle fonti.
+          const ultimaDiMemo = String(((passati ?? []) as Riga[]).find((m) => m.ruolo === "memo")?.testo ?? "").replace(/Dove l'ho letto:[^\n]*/gi, "");
+          if (!/^D[1-9][0-9]*$/.test(rif) || !new RegExp(`\\b${rif}\\b`, "i").test(`${ultimaDiMemo} ${domanda}`)) {
             throw new Error(`Prima chiedi ad Alessio il sì nominando il documento col suo riferimento [${rif}].`);
           }
+          documentiLetti += 1;
           const { data: riferimento, error: erroreRiferimento } = await supabase
             .from("memo_riferimenti")
             .select("riga_id")

@@ -41,7 +41,8 @@ function distanza(a: string, b: string) {
   }
   return riga[b.length];
 }
-// Una correzione di bozza è piccola: oltre, sta riscrivendo (anche un importo in lettere).
+// Una correzione di bozza è piccola: oltre, sta riscrivendo. Non ferma i cambi minimi di una parola in lettere
+// («due» in «tre»): le proposte restano comunque solo mostrate.
 const piccola = (a: string, b: string) => a.length <= 400 && b.length <= 400 && distanza(a, b) <= Math.max(3, Math.ceil(a.length * 0.25));
 
 /**
