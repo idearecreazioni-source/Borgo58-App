@@ -84,7 +84,7 @@ describe("prestiti di privati: soldi che stanno in cassa e non sono nostri", () 
         parametri: {
           p_entity_id: ente,
           p_da_chi: `${MARCA} Giulia`,
-          p_importo: 4990,
+          p_importo: 4500,
           p_mezzo: "cassa",
           p_ricevuto_il: `${ANNO}-03-01`,
         },
@@ -94,11 +94,11 @@ describe("prestiti di privati: soldi che stanno in cassa e non sono nostri", () 
 
     const dopo = await saldo();
     // I soldi ci sono davvero: il saldo li conta.
-    expect(dopo.saldo).toBe(prima.saldo + 4990);
+    expect(dopo.saldo).toBe(prima.saldo + 4500);
     // 🔴 Ma non sono incassi, ed e' l'unica riga che protegge la Proiezione.
     expect(dopo.incassi).toBe(prima.incassi);
     // E si sa quanti di quei soldi vanno restituiti.
-    expect(dopo.prestiti).toBe(prima.prestiti + 4990);
+    expect(dopo.prestiti).toBe(prima.prestiti + 4500);
   });
 
   it("i prestiti sono del titolare, e la riga c'e' davvero", async () => {

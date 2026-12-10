@@ -1625,7 +1625,7 @@ resta lì a chiedere.
 
 ## Quesiti per i consulenti
 
-* 24/08 — Ogni domanda per Laura, Gianna, Tiziana, l'ASP o le banche va in
+* 24/08 — Ogni domanda per Laura, la consulente del lavoro, la biologa, l'ASP o le banche va in
 `docs/quesiti/QUESITI_CONSULENTI.md` NELLO STESSO MANDATO in cui nasce. Nessun
 importo: il repo è pubblico. Alessio le domande le fa DI PERSONA, quindi serve
 anche una versione stampabile per persona con lo spazio per le risposte.

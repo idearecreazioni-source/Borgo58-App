@@ -480,14 +480,14 @@ export async function costruisciAgenda(ctx) {
 // [titolo, tipo, controparte, importo, scadenza fra giorni, testo]
 // ---------------------------------------------------------------------
 export const DOCUMENTI = [
-  ["Contratto di locazione del locale", "Contratto", "Immobiliare San Martino S.r.l.", 24000, 520,
-    "CONTRATTO DI LOCAZIONE AD USO COMMERCIALE. Locatore: Immobiliare San Martino S.r.l. Conduttore: BORGO 58 S.r.l.s. " +
+  ["Contratto di locazione del locale", "Contratto", "Immobiliare Esempio S.r.l.", 18000, 520,
+    "CONTRATTO DI LOCAZIONE AD USO COMMERCIALE. Locatore: Immobiliare Esempio S.r.l. Conduttore: BORGO 58 S.r.l.s. " +
     "Art. 1 Immobile: locale commerciale in Piazza Armerina, superficie 140 mq, con cortile pertinenziale. " +
     "Art. 2 Durata: sei anni dal 01/03/2027, rinnovabili di altri sei. " +
-    "Art. 3 Canone: 2.000,00 euro al mese, da corrispondere entro il giorno 5 di ogni mese. " +
+    "Art. 3 Canone: 1.500,00 euro al mese, da corrispondere entro il giorno 5 di ogni mese. " +
     "Art. 4 Aggiornamento: dal secondo anno il canone e' aggiornato del 75 per cento della variazione ISTAT. " +
     "Art. 5 Manutenzione ordinaria: a carico del conduttore. Manutenzione straordinaria e strutture: a carico del locatore. " +
-    "Art. 6 Deposito cauzionale: tre mensilita', pari a 6.000,00 euro. " +
+    "Art. 6 Deposito cauzionale: tre mensilita', pari a 4.500,00 euro. " +
     "Art. 7 Disdetta: dodici mesi prima della scadenza, a mezzo PEC."],
   ["Contratto manutenzione frigoriferi", "Contratto fornitura", "FrigoService Sicilia S.r.l.", 1776, 320,
     "CONTRATTO DI MANUTENZIONE fra FrigoService Sicilia S.r.l. e BORGO 58 S.r.l.s. " +

@@ -40,7 +40,7 @@ carta è al lordo delle commissioni.
 | **Proiezione e imposte** | ✅ **già al sicuro, senza toccare niente**: dal 15/08 i ricavi si leggono **solo dai conti chiusi**, e un prestito non sta su nessun conto |
 | **Saldo di cassa** | 🔴 **li contava come incassi** — la schermata Cassa scompone il saldo in «fondo + **incassi** meno uscite», e `declared_takings` prendeva tutte le entrate |
 
-**Il saldo deve contarli** (i 4.990 sono contanti veri nel cassetto: fuori dal
+**Il saldo deve contarli** (i 4.500 sono contanti veri nel cassetto: fuori dal
 saldo, il primo conteggio darebbe un'eccedenza e una rettifica per un errore
 che non esiste — lezione delle mance del 16/08). **Cambia solo come si
 chiamano**: `declared_takings` esclude ciò che porta un `prestito_id`, e
@@ -68,7 +68,7 @@ adesso**, col debito in piccolo accanto — l'ordine chiesto da Alessio:
 messa»: metterla vorrebbe dire che prima o poi qualcosa la leggerà e
 chiederà. Nessun promemoria, nessun piano, nessun avviso.
 
-⚠️ **E il perché dei 4.990 non è scritto da nessuna parte**, per decisione di
+⚠️ **E il perché dei 4.500 non è scritto da nessuna parte**, per decisione di
 Alessio. L'importo è quello.
 
 ---
@@ -115,7 +115,7 @@ delle sue forme si aggira senza volerlo.*
 
 ### 🔴 d) Un difetto che non è mio, ed è in tutte le schermate
 
-Guardando i prestiti: **«4990,00 €» a schermo e «4.990,00 €» nei messaggi del
+Guardando i prestiti: **«4500,00 €» a schermo e «4.500,00 €» nei messaggi del
 database**, lo stesso importo.
 
 ⚠️ Misurato: `Intl` in italiano **non raggruppa sotto le cinque cifre**. Quindi

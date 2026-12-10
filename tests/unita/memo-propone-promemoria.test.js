@@ -7,9 +7,9 @@ const codice = readFileSync("supabase/functions/memo-chat/index.ts", "utf8");
 
 describe("MEMO propone un promemoria (C1)", () => {
   it("accetta titolo, data vera e ora facoltativa", () => {
-    expect(validaPromemoria({ titolo: "  Chiamare   Tiziana ", data: "2026-12-11", ora: "09:30" }, OGGI)).toEqual({
+    expect(validaPromemoria({ titolo: "  Chiamare   il   fornitore ", data: "2026-12-11", ora: "09:30" }, OGGI)).toEqual({
       ok: true,
-      proposta: { tipo: "promemoria", titolo: "Chiamare Tiziana", data: "2026-12-11", ora: "09:30" },
+      proposta: { tipo: "promemoria", titolo: "Chiamare il fornitore", data: "2026-12-11", ora: "09:30" },
     });
     expect(validaPromemoria({ titolo: "Ordine", data: OGGI }, OGGI)).toMatchObject({ ok: true, proposta: { ora: null } });
   });
@@ -29,8 +29,8 @@ describe("MEMO propone un promemoria (C1)", () => {
   });
 
   it("toglie dal titolo i caratteri invisibili e di direzione del testo", () => {
-    const esito = validaPromemoria({ titolo: "‮Chiama​ Tiziana", data: "2026-12-11" }, OGGI);
-    expect(esito).toMatchObject({ ok: true, proposta: { titolo: "Chiama Tiziana" } });
+    const esito = validaPromemoria({ titolo: "‮Chiama​ il fornitore", data: "2026-12-11" }, OGGI);
+    expect(esito).toMatchObject({ ok: true, proposta: { titolo: "Chiama il fornitore" } });
   });
 
   it("lo strumento non scrive: la funzione online non tocca la tabella tasks", () => {

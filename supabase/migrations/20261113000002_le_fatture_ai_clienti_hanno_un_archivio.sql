@@ -6,7 +6,7 @@
 -- Ricerche attrezzatura/PIANO_fatture_emesse_13-11.md. work emetterà le
 -- fatture ai clienti e le spedirà dalla PEC borgo58@pec.it allo SDI
 -- (abbonamento Aruba FE Base: niente invio da programmi). Solo la S.r.l.s.
--- emette. Nel 2026 nessuna fattura: la prima sarà la 1/2027.
+-- emette. Nel 2026 nessuna fattura: la prima sarà la 1/2026.
 --
 -- QUESTO PEZZO È SOLO L'ARCHIVIO — nessuna schermata, nessuna spedizione:
 --   1. i dati che mancano alla società per stare in fattura (sede, REA,

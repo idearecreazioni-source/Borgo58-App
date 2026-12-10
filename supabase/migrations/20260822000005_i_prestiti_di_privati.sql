@@ -18,14 +18,14 @@
 -- — *i conti chiusi sono l'unica fonte dei ricavi* — che protegge un caso
 -- che nessuno aveva in mente quando fu scritta.
 --
--- **2. Ma il SALDO li conta, e deve.** I 4.990 di Giulia sono contanti nel
+-- **2. Ma il SALDO li conta, e deve.** I 4.500 di un prestatore sono contanti nel
 -- cassetto: se non entrassero nel saldo, il primo conteggio darebbe
--- un'eccedenza di 4.990 e una rettifica per un errore che non esiste. È la
+-- un'eccedenza di 4.500 e una rettifica per un errore che non esiste. È la
 -- lezione delle mance in contanti del 16/08.
 --
 -- ⚠️ **Il punto delicato è un altro**: la schermata Cassa scompone il saldo
 -- in «fondo + **incassi** − uscite», e `declared_takings` prende *tutte* le
--- entrate che non siano del titolare. Senza fare niente, i 4.990
+-- entrate che non siano del titolare. Senza fare niente, i 4.500
 -- comparirebbero fra gli **incassi** — che è esattamente la confusione che
 -- questo lavoro deve togliere.
 --

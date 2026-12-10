@@ -68,9 +68,9 @@ Sul progetto di prova: tutte e quattro applicate (427), corridoio alla versione 
 ## Cosa NON è verificato
 
 1. **In produzione nessun gesto è stato fatto**: zero movimenti di banca, zero fatture. Le schermate le ha aperte Alessio solo sul progetto di prova.
-2. Sulla prova restano non abbinati la commissione (−1,00, ora registrabile col documento «Estratto conto») e il +5.000,00 del prestito, che va prima registrato da Cassa → Prestiti.
+2. Sulla prova restano non abbinati la commissione (−1,00, ora registrabile col documento «Estratto conto») e il +3.000,00 del prestito, che va prima registrato da Cassa → Prestiti.
 3. **La schermata col caricamento di uno zip non è stata aperta** (vedi in fondo): provata solo col lettore fuori dall'app.
-4. L'abbinamento fattura ↔ bonifico è provato solo dentro la verifica della migrazione, con dati costruiti. Il bonifico vero del 20/10 (−4.941,00) **c'è** nel flusso di quel giorno, insieme alla commissione (−1,00) e a un bonifico in entrata (+5.000,00): il saldo passa da 3.987,44 a 4.045,44. ⚠️ Una prima versione di questo punto diceva il contrario: era una frase scritta senza aver elencato i movimenti, smentita elencandoli.
+4. L'abbinamento fattura ↔ bonifico è provato solo dentro la verifica della migrazione, con dati costruiti. Il bonifico vero del 20/10 (−2.350,00) **c'è** nel flusso di quel giorno, insieme alla commissione (−1,00) e a un bonifico in entrata (+3.000,00): il saldo passa da 1.200,00 a 1.849,00. ⚠️ Una prima versione di questo punto diceva il contrario: era una frase scritta senza aver elencato i movimenti, smentita elencandoli.
 5. Limite noto e non coperto: con **più conti attivi e nessuno predefinito**, `pay_supplier_invoice` rifiuta prima che il conto venga corretto. Oggi il conto è uno.
 
 ## Cosa abbiamo rovesciato
