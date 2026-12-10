@@ -657,6 +657,9 @@ export default function DaIncassare() {
                 {r.email ?? "Persona non indicata"}: {r.chiusi === 1 ? "1 conto chiuso" : `${r.chiusi} conti chiusi`},{" "}
                 {r.incassati} incassati, {r.ancora_da_incassare} ancora da incassare ({formatEUR(r.importo_ancora_da_incassare)}
                 {r.ancora_da_incassare > 0 ? `, il più vecchio ${giorniFrase(r.attesa_massima_giorni)}` : ""})
+                {r.chiusi - r.incassati - r.ancora_da_incassare > 0
+                  ? `, ${r.chiusi - r.incassati - r.ancora_da_incassare} chiusi senza incasso o annullati`
+                  : ""}
               </li>
             ))}
           </ul>

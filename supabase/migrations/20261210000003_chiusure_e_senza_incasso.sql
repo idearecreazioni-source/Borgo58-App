@@ -82,8 +82,17 @@ begin
     raise exception 'Su questo conto c''e'' gia'' un pagamento scritto.';
   end if;
 
+  -- Una caparra ancora ferma resterebbe senza padrone: prima si sistema quella.
+  if exists (select 1 from cash_movements m
+              where m.reservation_id = v_o.reservation_id
+                and m.causale_id = (select id from cash_causali where label = 'Caparra ricevuta')
+                and m.caparra_usata_su_conto is null and m.caparra_trattenuta_il is null) then
+    raise exception 'Per la prenotazione di questo conto c''e'' una caparra non ancora usata: incassa il conto scalandola, oppure sistemala prima.';
+  end if;
+
   perform set_config('borgo58.senza_incasso', left(v_motivo, 500), true);
-  update orders set status = 'annullato' where id = p_order_id;
+  -- Il motivo resta nel registro (del titolare): sul conto, che lo staff rivede, una frase neutra.
+  update orders set status = 'annullato', cancel_reason = 'Chiuso senza incasso' where id = p_order_id;
   perform set_config('borgo58.senza_incasso', '', true);
 end;
 $fn$;
