@@ -17,7 +17,7 @@ import { useChiudiConEsc } from "../../lib/chiudiConEsc";
 // ⚠️ «Più tardi» non perde niente: il conto resta «fattura promessa» in
 //    Cassa → Incassato e scontrinato, con «Prepara la fattura».
 
-export default function FatturaDelConto({ order, onFatto }) {
+export default function FatturaDelConto({ order, onFatto, segnoMancato = false }) {
   const auth = useAuth();
   const titolare = Boolean(auth?.isTitolare);
   useChiudiConEsc(true, onFatto);
@@ -36,6 +36,11 @@ export default function FatturaDelConto({ order, onFatto }) {
           </h2>
         </div>
         <div className="p-4 space-y-3">
+          {segnoMancato && (
+            <p role="alert" className="testo-sala text-b58-terracotta-dark-testo bg-b58-terracotta/10 rounded-lg px-3 py-2">
+              Il segno «fattura da emettere» non si è salvato: segnala il tavolo al titolare, o ritrovi il conto in Cassa.
+            </p>
+          )}
           {titolare ? (
             <>
               <p className="testo-sala text-b58-charcoal">
@@ -60,7 +65,9 @@ export default function FatturaDelConto({ order, onFatto }) {
                 </button>
               </div>
               <p className="testo-sala text-b58-charcoal-soft">
-                Più tardi la trovi in Cassa → Incassato e scontrinato, con «Prepara la fattura».
+                {segnoMancato
+                  ? "Più tardi il conto è in Cassa → Incassato e scontrinato, senza il segno della fattura: preparala adesso, se puoi."
+                  : "Più tardi la trovi in Cassa → Incassato e scontrinato, con «Prepara la fattura»."}
               </p>
             </>
           ) : (

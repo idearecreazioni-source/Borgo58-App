@@ -668,7 +668,7 @@ export const formatEUR = (value) => {
     style: "currency",
     currency: "EUR",
     useGrouping: "always",
-  }).format(n);
+  }).format(n === 0 ? 0 : n); // mai «−0,00 €»
   if (n !== 0 && Math.abs(n) < SOTTO_UN_CENTESIMO) {
     return n > 0 ? "meno di 0,01 €" : "meno di −0,01 €";
   }
