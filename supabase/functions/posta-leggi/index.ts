@@ -300,7 +300,7 @@ REGOLE, in ordine di importanza:
    conto corrente.
 
 3. LA DESCRIZIONE È QUELLO CHE LEGGE LUI. Una frase, con dentro i numeri e le
-   date che contano. Non "archivio il documento": "archivio la fattura Mililli
+   date che contano. Non "archivio il documento": "archivio la fattura Molino Rossi
    di 1.240 € con scadenza 30/09".
 
 4. NON INVENTARE. Se un dato non c'è, metti null. Meglio un campo vuoto che un

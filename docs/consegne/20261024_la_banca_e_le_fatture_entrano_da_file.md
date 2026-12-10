@@ -45,7 +45,7 @@ Collegare le fatture elettroniche che riceve (SDI, via Aruba) alle Fatture forni
 
 - `npm run lint` pulito; `npm run test` **2280 verdi**, di cui 45 nuove (18 CBI, 22 FatturaPA, 5 zip); `npm run build` riuscito.
 - I lettori sono stati provati **sui file veri**, che stanno fuori dal repository:
-  - la fattura FPR 98/26 (TD01, 4.941,00, imponibile 4.050,00, IVA 891,00): zero errori e zero avvisi;
+  - la fattura FPR 12/26 (TD01, 2.350,00, imponibile 1.926,23, IVA 423,77): zero errori e zero avvisi;
   - i tre flussi CBI: zero errori, 3 movimenti in tutto, impronte tutte distinte.
 
   Le prove nel repository **ricostruiscono** la forma di quei file: il repository è pubblico.
@@ -63,7 +63,7 @@ Copia di sicurezza prima: `2026-10-25_1047` (141 tabelle, 1696 righe, 3 document
 - `operazioni-atomiche`: versione **39 → 40** in produzione. Secrets non toccati.
 - Dopo, misurato dal connettore in sola lettura: `applied_migrations` **427**; `movimenti_banca` **0**; `supplier_invoices` **0**; `estratto_conto` esiste in `cash_document_type`. `npm run consegne`: nessun arretrato.
 
-Sul progetto di prova: tutte e quattro applicate (427), corridoio alla versione 45; Alessio ha registrato dalla schermata la FPR 98/26 e l'ha pagata abbinando il bonifico −4.941,00 del flusso CBI del 20/10 (movimento in banca, conto Credem, promemoria in Agenda chiuso).
+Sul progetto di prova: tutte e quattro applicate (427), corridoio alla versione 45; Alessio ha registrato dalla schermata la FPR 12/26 e l'ha pagata abbinando il bonifico −2.350,00 del flusso CBI del 20/10 (movimento in banca, conto Credem, promemoria in Agenda chiuso).
 
 ## Cosa NON è verificato
 

@@ -15,8 +15,8 @@ dopo un anno?»*. Risposta:
 > Non ce l'ho. Il canone e le sue eventuali variazioni sarebbero nel
 > **Contratto di locazione Borgo58 - Rossi**, di cui non ho il testo.
 >
-> Dalla sola scheda risulta: data 2026-09-01, scadenza 2032-08-31,
-> importo 12000, controparte Giulia Rossi / Borgo58 s.r.l.s. La scheda
+> Dalla sola scheda risulta: data 2027-03-01, scadenza 2033-02-28,
+> importo 18000, controparte Giulia Rossi / Borgo58 s.r.l.s. La scheda
 > non dice se l'importo sia mensile o annuo, né se siano previsti
 > aggiornamenti dopo il primo anno: non posso ricavarlo.
 

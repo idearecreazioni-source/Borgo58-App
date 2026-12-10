@@ -131,7 +131,7 @@ password, aggiornarne una e dimenticare le altre.
 - **Niente password uguali fra le quattro porte.** Sono conti diversi
   proprio per questo: chi entra in uno non entra negli altri.
 - **Niente credenziali in questo file.** Sta su GitHub: qui c'è solo dove
-  stanno le cose, come in la nota privata degli accessi (fuori dal repository).
+  stanno le cose, come nella nota privata degli accessi (fuori dal repository).
 
 ---
 

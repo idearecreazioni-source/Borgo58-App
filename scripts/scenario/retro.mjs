@@ -430,7 +430,7 @@ export const IMPEGNI = [
   ["Acconto IRES", "fisco_scadenze", 62, "da_fare", "alta", "annuale"],
   // --- quando capita: senza scadenza, e devono esserci ---
   ["Rifare le foto dei piatti per il sito", "altro", null, "da_fare", "bassa", null],
-  ["Chiedere a Tiziana la scheda delle alghe", "haccp_locale", null, "da_fare", "bassa", null],
+  ["Chiedere alla biologa la scheda delle alghe", "haccp_locale", null, "da_fare", "bassa", null],
   ["Valutare il secondo forno", "altro", null, "da_fare", "bassa", null],
   ["Sistemare l'insegna esterna", "altro", null, "da_fare", "bassa", null],
   // --- e roba FATTA nei due mesi: senza, «Fatti di recente» e' vuoto ---
@@ -509,7 +509,7 @@ export const DOCUMENTI = [
     "Potenza impegnata 15 kW. Prezzo componente energia 0,148 euro/kWh, fisso per 12 mesi. " +
     "Quota fissa 8,50 euro al mese. Fatturazione bimestrale. " +
     "Recesso: 30 giorni di preavviso, senza penali."],
-  ["Manuale HACCP di autocontrollo", "HACCP", "Dott.ssa Tiziana R., biologa", null, 300,
+  ["Manuale HACCP di autocontrollo", "HACCP", "Dott.ssa Elena R., biologa", null, 300,
     "MANUALE DI AUTOCONTROLLO secondo il metodo HACCP. Redatto per BORGO 58 S.r.l.s. " +
     "Contiene: diagramma di flusso delle lavorazioni, analisi dei pericoli, punti critici di controllo, " +
     "limiti critici e azioni correttive, piano di sanificazione, piano di lotta agli infestanti, " +
@@ -552,7 +552,7 @@ export const POSTA = [
   ["info@pubblisegna.it", "Preventivo insegna come da accordi", 33, "archiviata", "archivia_documento"],
   ["newsletter@ristorazioneoggi.it", "Le 10 tendenze food dell'autunno", 30, "scartata", null],
   ["commerciale@fornituregrandi.it", "Offerta speciale attrezzature cucina -30%", 28, "scartata", null],
-  ["tiziana.biologa@pec.it", "Revisione manuale HACCP - bozza", 24, "archiviata", "archivia_documento"],
+  ["biologa@pec.example", "Revisione manuale HACCP - bozza", 24, "archiviata", "archivia_documento"],
   ["amministrazione@caseificiovaldinoto.it", "Fattura 2026/455 e nota di credito", 21, "archiviata", "carico_magazzino"],
   ["studio@laurac.it", "Scadenze fiscali del trimestre", 17, "archiviata", "promemoria_multipli"],
   ["noreply@energiasicilia.it", "La tua bolletta di luglio e' disponibile", 14, "proposta", "archivia_documento"],

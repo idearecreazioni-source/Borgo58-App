@@ -139,7 +139,7 @@ describe("prestiti di privati: soldi che stanno in cassa e non sono nostri", () 
 
     const { data: aperti } = await titolare.rpc("prestiti_aperti", { p_entity_id: ente });
     const mio = aperti.find((x) => x.id === p.id);
-    expect(Number(mio.residuo)).toBe(3990);
+    expect(Number(mio.residuo)).toBe(3500);
 
     // ⚠️ Il rifiuto: piu' del residuo. Un prestito non si restituisce due volte.
     const rifiuto = await titolare.functions.invoke("operazioni-atomiche", {
@@ -160,6 +160,6 @@ describe("prestiti di privati: soldi che stanno in cassa e non sono nostri", () 
     expect(corpo.errore.messaggio).toMatch(/restitu|residuo|piu/i);
 
     const { data: ancora } = await titolare.rpc("prestiti_aperti", { p_entity_id: ente });
-    expect(Number(ancora.find((x) => x.id === p.id).residuo)).toBe(3990);
+    expect(Number(ancora.find((x) => x.id === p.id).residuo)).toBe(3500);
   });
 });

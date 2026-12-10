@@ -264,7 +264,7 @@ function testo(el, percorso) {
 }
 
 /**
- * «4941.00» → 494100. Due decimali al massimo (è ciò che lo schema
+ * «2350.00» → 235000. Due decimali al massimo (è ciò che lo schema
  * ammette per i totali); null se non è un importo.
  */
 export function centesimiDecimale(s) {
