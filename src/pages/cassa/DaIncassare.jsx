@@ -5,6 +5,7 @@ import Didascalia from "../../components/Didascalia";
 import {
   avvisoIncassoInMeseChiuso,
   caparraDelConto,
+  chiudiSenzaIncasso,
   contiDaIncassare,
   incassaContoDifferito,
   incassaContoDifferitoConSconto,
@@ -442,6 +443,20 @@ function ContoDaIncassare({ conto, onIncassato, onErrore }) {
   const [salvato, setSalvato] = useState(false);
   const [errore, setErrore] = useState("");
   const [incassando, setIncassando] = useState(false);
+  const [motivo, setMotivo] = useState(null); // null = non si sta chiudendo senza incasso
+  const [chiudendo, setChiudendo] = useState(false);
+
+  const senzaIncasso = async () => {
+    setErrore("");
+    setChiudendo(true);
+    try {
+      await chiudiSenzaIncasso(conto.order_id, motivo.trim());
+      onIncassato(conto.order_id);
+    } catch (e) {
+      setErrore(e.message);
+      setChiudendo(false);
+    }
+  };
 
   const salvaNome = async () => {
     if ((nome ?? "").trim() === (conto.nome ?? "")) return;
@@ -505,6 +520,45 @@ function ContoDaIncassare({ conto, onIncassato, onErrore }) {
         <p role="alert" className="testo-sala text-b58-terracotta-dark-testo mt-1">
           {errore}
         </p>
+      )}
+      {!incassando && motivo === null && (
+        <button
+          type="button"
+          aria-label={`Chiudi senza incasso il conto ${conto.tavolo}`}
+          onClick={() => setMotivo("")}
+          className="tocco-bottone mt-1 testo-sala text-b58-charcoal-soft underline"
+        >
+          Non lo incasserò
+        </button>
+      )}
+      {motivo !== null && (
+        <div className="mt-2 rounded-lg bg-b58-campo px-3 py-2">
+          <p className="testo-sala text-b58-charcoal">
+            Il conto si chiude senza incasso e non si riapre: niente ricavo, e coperti e food cost non lo contano. Il
+            magazzino resta sceso.
+          </p>
+          <input
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            maxLength={500}
+            aria-label={`Perché non si incassa il conto ${conto.tavolo}`}
+            placeholder="Motivo (obbligatorio)"
+            className="my-2 w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={chiudendo || motivo.trim().length < 3}
+              onClick={senzaIncasso}
+              className="tocco-bottone rounded-lg bg-b58-azione text-b58-sul-colore testo-sala px-4 disabled:opacity-60"
+            >
+              Chiudi senza incasso
+            </button>
+            <button type="button" onClick={() => setMotivo(null)} className="tocco-bottone testo-sala text-b58-charcoal-soft px-3">
+              Lascia da incassare
+            </button>
+          </div>
+        </div>
       )}
       {incassando && (
         <Incassa conto={conto} onFatto={() => onIncassato(conto.order_id)} onErrore={onErrore} onChiudi={() => setIncassando(false)} />
@@ -603,6 +657,9 @@ export default function DaIncassare() {
                 {r.email ?? "Persona non indicata"}: {r.chiusi === 1 ? "1 conto chiuso" : `${r.chiusi} conti chiusi`},{" "}
                 {r.incassati} incassati, {r.ancora_da_incassare} ancora da incassare ({formatEUR(r.importo_ancora_da_incassare)}
                 {r.ancora_da_incassare > 0 ? `, il più vecchio ${giorniFrase(r.attesa_massima_giorni)}` : ""})
+                {r.chiusi - r.incassati - r.ancora_da_incassare > 0
+                  ? `, ${r.chiusi - r.incassati - r.ancora_da_incassare} chiusi senza incasso o annullati`
+                  : ""}
               </li>
             ))}
           </ul>
