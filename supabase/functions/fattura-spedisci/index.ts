@@ -201,11 +201,12 @@ Deno.serve(async (req) => {
 
   const avvisa = async (tipo: string, frase: string, dettagli: Record<string, unknown>) => {
     try {
-      await supabase.rpc("segnala_allarme", {
+      const { error: avvisoNonScritto } = await supabase.rpc("segnala_allarme", {
         p_tipo: tipo,
         p_messaggio: frase,
         p_dettagli: { fattura_id: fatturaId, numero, nome_file: invio.nome_file, ...dettagli },
       });
+      if (avvisoNonScritto) console.error("allarme non registrato", avvisoNonScritto.message);
     } catch {
       // l'avviso è un di più: la risposta dice comunque cos'è successo
     }
