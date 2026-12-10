@@ -1,6 +1,6 @@
 -- =====================================================================
 -- UN PRESTITO SI DETTA
--- 25/10/2026 — richiesta di Alessio: «segna che Roberto mi ha prestato
+-- 25/10/2026 — richiesta di Alessio: «segna che Luigi mi ha prestato
 -- 100 € in contanti» deve finire in Cassa → Prestiti, dopo il suo sì.
 -- =====================================================================
 -- Fino a oggi MEMO non aveva un tipo per i prestiti. Una frase cosi'

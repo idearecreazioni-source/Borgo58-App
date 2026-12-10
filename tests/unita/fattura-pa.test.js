@@ -189,7 +189,7 @@ describe("la busta firmata si apre", () => {
 
 describe("gli importi", () => {
   it("in centesimi, senza virgola mobile", () => {
-    expect(centesimiDecimale("4941.00")).toBe(494100);
+    expect(centesimiDecimale("2350.00")).toBe(235000);
     expect(centesimiDecimale("0.1")).toBe(10);
     expect(centesimiDecimale("-2.5")).toBe(-250);
     expect(centesimiDecimale("1,00")).toBeNull();

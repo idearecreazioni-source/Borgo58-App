@@ -55,7 +55,7 @@ export function dataCbi(s) {
 }
 
 /**
- * Segno + importo in centesimi: («D», «000000004941,00») → -494100.
+ * Segno + importo in centesimi: («D», «000000002350,00») → -235000.
  * I centesimi interi evitano che 0,1 + 0,2 faccia 0,30000000000000004
  * proprio dentro il controllo della quadratura.
  */
