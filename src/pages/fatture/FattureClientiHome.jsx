@@ -42,7 +42,7 @@ import {
 } from "../../lib/api/fattureEmesse";
 import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
 import { getEntities, salvaDatiSocieta } from "../../lib/api/entities";
-import { contiConFatturaDaEmettere, getOrder, getServiceSettings } from "../../lib/api/orders";
+import { contiConFatturaDaEmettere, getOrder, getServiceSettings, incassoConto } from "../../lib/api/orders";
 import {
   datiSocietaMancanti,
   nomeCliente,
@@ -841,10 +841,10 @@ export default function FattureClientiHome() {
     let superata = false;
     setDaConto(null);
     setError("");
-    Promise.all([getOrder(ordineId), getServiceSettings()])
-      .then(([order, impostazioni]) => {
+    Promise.all([getOrder(ordineId), getServiceSettings(), incassoConto(ordineId)])
+      .then(([order, impostazioni, incassato]) => {
         if (superata) return;
-        const { righe, totale } = righeDalConto(order, impostazioni?.coperto_price);
+        const { righe, totale } = righeDalConto(order, impostazioni?.coperto_price, incassato);
         setDaConto({
           fattura: {
             order_id: order.id,

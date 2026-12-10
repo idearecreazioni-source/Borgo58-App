@@ -437,7 +437,10 @@ export function xmlFattura({ societa, cliente, fattura, righe, progressivo, nume
     const millesimi = scalato(r.quantita ?? 1, 3);
     const cent = scalato(r.prezzo_unitario ?? 0, 2);
     if (millesimi <= 0) errori.push(`Riga ${i + 1}: la quantità deve essere più di zero.`);
-    if (cent < 0) errori.push(`Riga ${i + 1}: il prezzo non può essere negativo.`);
+    // Col segno meno passa solo la riga dello sconto (lo schema lo ammette).
+    if (cent < 0 && String(r.descrizione ?? "").trim() !== "Sconto") {
+      errori.push(`Riga ${i + 1}: il prezzo non può essere negativo.`);
+    }
     if (aliquota === 0 && !natura) errori.push(`Riga ${i + 1}: con IVA a 0 serve il motivo (la natura).`);
     const descr = testo(r.descrizione, `Riga ${i + 1}`, 1000);
     if (!descr) errori.push(`Riga ${i + 1}: manca la descrizione.`);

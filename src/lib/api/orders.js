@@ -79,6 +79,13 @@ export async function listContiPerPrenotazioni(reservationIds = []) {
   return data ?? [];
 }
 
+/** Quanto è entrato davvero da un conto (l'incassato, non il valore: uno sconto lo abbassa). */
+export async function incassoConto(id) {
+  const { data, error } = await supabase.rpc("incasso_conto", { p_order_id: id });
+  if (error) throw error;
+  return data == null ? null : Number(data);
+}
+
 export async function getOrder(id) {
   const { data, error } = await supabase.from("orders").select(ORDER_SELECT).eq("id", id).single();
   if (error) throw error;
