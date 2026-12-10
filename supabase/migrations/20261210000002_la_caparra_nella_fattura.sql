@@ -8,7 +8,7 @@
 -- Il totale della fattura, il file XML e i ricavi NON cambiano (se la
 -- caparra sia acconto o confirmatoria lo dira' la commercialista).
 --
--- Idempotente, con verifica finale.
+-- Idempotente.
 -- rete-guardie: incassa_fattura_da_movimento_banca — il confronto e' sul residuo
 -- rete-guardie: scrivi_incasso_fattura — stesse guardie, l'importo toglie la caparra
 -- =====================================================================
@@ -106,6 +106,8 @@ begin
     return case when tg_op = 'DELETE' then old else new end;
   end if;
   if tg_op = 'DELETE'
+     -- Correggere l'importo dopo falserebbe il saldo gia' calcolato.
+     or new.amount is distinct from old.amount
      or (new.caparra_usata_su_conto is not null and old.caparra_usata_su_conto is null)
      or (new.caparra_trattenuta_il is not null and old.caparra_trattenuta_il is null) then
     raise exception 'Questa caparra è già scalata sulla fattura %: toglila prima dalla fattura.', v_quale
@@ -118,7 +120,7 @@ revoke all on function caparra_gia_in_fattura() from public, anon, authenticated
 
 drop trigger if exists caparra_gia_in_fattura on cash_movements;
 create trigger caparra_gia_in_fattura
-  before delete or update of caparra_usata_su_conto, caparra_trattenuta_il on cash_movements
+  before delete or update of amount, caparra_usata_su_conto, caparra_trattenuta_il on cash_movements
   for each row execute function caparra_gia_in_fattura();
 
 -- Le caparre che una fattura puo' scalare.
