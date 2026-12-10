@@ -24,6 +24,8 @@ const { finto, spie } = vi.hoisted(() => ({
     spedisciFattura: null,
     sbloccaInvioFattura: null,
     incassaFatturaAMano: null,
+    listCaparrePerFattura: null,
+    scegliCaparraFattura: null,
   },
 }));
 
@@ -37,6 +39,8 @@ vi.mock("../../src/lib/api/fattureEmesse", () => ({
   sbloccaInvioFattura: (...a) => spie.sbloccaInvioFattura(...a),
   incassaFatturaAMano: (...a) => spie.incassaFatturaAMano(...a),
   annullaIncassoFattura: vi.fn(),
+  listCaparrePerFattura: (...a) => spie.listCaparrePerFattura(...a),
+  scegliCaparraFattura: (...a) => spie.scegliCaparraFattura(...a),
   provaLaPec: vi.fn(async () => ({ simulato: true, messaggio: "Qui siamo su Prova o a casa: la PEC non si usa." })),
 }));
 vi.mock("../../src/lib/api/entities", () => ({
@@ -65,6 +69,8 @@ beforeEach(() => {
   finto.ordine = null;
   spie.salvaBozzaFattura = vi.fn(async () => "f-nuova");
   spie.salvaDatiSocieta = vi.fn(async () => ({}));
+  spie.listCaparrePerFattura = vi.fn(async () => []);
+  spie.scegliCaparraFattura = vi.fn(async () => {});
   spie.salvaClienteFattura = vi.fn(async (c) => ({ id: "c2", ...c }));
   spie.spedisciFattura = vi.fn(async () => ({ numero: "1/2027", nome_file: "IT01234567897_00001.xml", destinatario: "sdi01@pec.fatturapa.it", simulato: true }));
 });
@@ -199,6 +205,20 @@ describe("Fatture ai clienti", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sì, incassata" }));
     await waitFor(() => expect(spie.incassaFatturaAMano).toHaveBeenCalledWith("t3", null));
     expect(await screen.findByText(/segnata incassata oggi, in cassa/)).toBeTruthy();
+  });
+
+  it("la caparra già versata si sceglie, si vede quanto resta, e si dichiara prima di mandare (10/12)", async () => {
+    spie.listCaparrePerFattura = vi.fn(async () => [{ movimento_id: "m1", importo: 30, evento_il: "2027-01-12", cliente: "Rossi" }]);
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "+ Nuova fattura" }));
+    fireEvent.change(screen.getByLabelText("Cosa"), { target: { value: "Cena" } });
+    fireEvent.change(screen.getByLabelText(/^Prezzo/), { target: { value: "100" } });
+    fireEvent.change(await screen.findByLabelText("Caparra già versata per questo evento"), { target: { value: "m1" } });
+    const totali = document.querySelector('[data-prova="totali-fattura"]').textContent;
+    expect(totali).toMatch(/Da incassare\s*70,00/);
+    fireEvent.change(screen.getByLabelText("Cliente"), { target: { value: "c1" } });
+    fireEvent.click(document.querySelector('[data-prova="salva-bozza"]'));
+    await waitFor(() => expect(spie.scegliCaparraFattura).toHaveBeenCalledWith("f-nuova", "m1"));
   });
 
   it("«Prova la PEC» dice com'è andata", async () => {

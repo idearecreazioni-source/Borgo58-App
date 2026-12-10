@@ -37,6 +37,8 @@ import {
   sbloccaInvioFattura,
   spedisciFattura,
   provaLaPec,
+  listCaparrePerFattura,
+  scegliCaparraFattura,
 } from "../../lib/api/fattureEmesse";
 import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
 import { getEntities, salvaDatiSocieta } from "../../lib/api/entities";
@@ -289,7 +291,25 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
     prezzi_ivati: fattura?.prezzi_ivati ?? true,
     order_id: fattura?.order_id ?? null,
     preventivo_id: fattura?.preventivo_id ?? null,
+    caparra_movimento_id: fattura?.caparra_movimento_id ?? null,
   }));
+  // Le caparre ancora libere: una fattura senza tavolo può scalarne una, e
+  // l'incasso sarà il totale meno quella (10/12/2026).
+  const [caparre, setCaparre] = useState([]);
+  const [erroreCaparre, setErroreCaparre] = useState("");
+  const senzaTavolo = !(fattura?.order_id);
+  const giaIncassata = (fattura?.incasso ?? []).length > 0;
+  useEffect(() => {
+    if (!senzaTavolo) return undefined;
+    let vivo = true;
+    listCaparrePerFattura(fattura?.id)
+      .then((c) => vivo && setCaparre(c))
+      .catch((e) => vivo && setErroreCaparre(e.message));
+    return () => {
+      vivo = false;
+    };
+  }, [fattura?.id, senzaTavolo]);
+  const caparraScelta = caparre.find((c) => c.movimento_id === testata.caparra_movimento_id);
   const [righe, setRighe] = useState(() =>
     fattura?.righe?.length
       ? [...fattura.righe]
@@ -355,6 +375,14 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
         throw new Error("Una riga ha il prezzo o la quantità che non sono cifre.");
       }
       const id = await salvaBozzaFattura(fattura?.id ?? null, testata, pulite);
+      try {
+        if (senzaTavolo) await scegliCaparraFattura(id, testata.caparra_movimento_id);
+      } catch (e) {
+        // La bozza è salvata ma la caparra no: il modulo si chiude e la
+        // frase resta in cima (si rimonterebbe e l'errore sparirebbe).
+        await onNonPartita(`La bozza è salvata, ma la caparra no: ${e.message}`);
+        return;
+      }
       await onSalvata(id);
     } catch (e) {
       setErrore(e.message);
@@ -403,6 +431,10 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
   // spedisce. Un errore resta accanto al pulsante.
   async function emettiEManda() {
     setErrore("");
+    if (senzaTavolo && erroreCaparre) {
+      setErrore("Non ho letto le caparre: chiudi e riapri la pagina prima di mandare la fattura.");
+      return;
+    }
     try {
       const pulite = righe.map((r) => ({
         descrizione: r.descrizione,
@@ -417,6 +449,8 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
       const id = await salvaBozzaFattura(fattura?.id ?? null, testata, pulite);
       let esito;
       try {
+        // Prima la caparra: se il database la rifiuta, la fattura non parte.
+        if (senzaTavolo) await scegliCaparraFattura(id, testata.caparra_movimento_id);
         esito = await spedisciFattura(id);
       } catch (e) {
         // ⚠️ Salvata (e forse già numerata): la bozza sullo schermo non è più
@@ -635,7 +669,45 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
         ))}
         <dt className="font-medium">Totale</dt>
         <dd className="text-right font-medium">{formatEUR(totali.totale)}</dd>
+        {caparraScelta && (
+          <>
+            <dt className="text-b58-charcoal-soft">Caparra già versata</dt>
+            <dd className="text-right">−{formatEUR(caparraScelta.importo)}</dd>
+            <dt className="font-medium">Da incassare</dt>
+            <dd className="text-right font-medium">{formatEUR(Math.max(0, totali.totale - caparraScelta.importo))}</dd>
+          </>
+        )}
       </dl>
+      {senzaTavolo && caparre.length > 0 && (
+        <div className="mt-3">
+          <label className={labelClass} htmlFor="fattura-caparra">Caparra già versata per questo evento</label>
+          <select
+            id="fattura-caparra"
+            disabled={giaIncassata}
+            value={testata.caparra_movimento_id ?? ""}
+            onChange={(e) => setTestata((t) => ({ ...t, caparra_movimento_id: e.target.value || null }))}
+            className={inputClass}
+          >
+            <option value="">Nessuna caparra</option>
+            {caparre.map((c) => (
+              <option key={c.movimento_id} value={c.movimento_id}>
+                {formatEUR(c.importo)} · {c.cliente ?? "prenotazione cancellata"}
+                {c.evento_il ? ` · evento del ${formatDate(c.evento_il)}` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {caparraScelta && Number(caparraScelta.importo) > totali.totale && (
+        <p className="testo-sala text-b58-charcoal bg-b58-gold/15 rounded-lg px-3 py-2 mt-3" role="status">
+          La caparra è più grande della fattura: la differenza va restituita al cliente prima di mandarla.
+        </p>
+      )}
+      {erroreCaparre && (
+        <p className="testo-sala text-b58-charcoal bg-b58-gold/15 rounded-lg px-3 py-2 mt-3" role="alert">
+          Non ho letto le caparre: se l&apos;evento ne ha una, non mandare la fattura adesso. ({erroreCaparre})
+        </p>
+      )}
       {totaleAtteso != null && Math.abs(totaleAtteso - totali.totale) >= 0.005 && (
         <p className="testo-sala text-b58-charcoal bg-b58-gold/15 rounded-lg px-3 py-2 mt-3" role="status">
           Il conto del tavolo era {formatEUR(totaleAtteso)}: la fattura fa {formatEUR(totali.totale)}. Controlla le righe
@@ -695,14 +767,21 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
   );
 }
 
+// La caparra copre tutto il totale: non c'è un saldo da incassare.
+function copertaDallaCaparra(f) {
+  return f.caparra != null && f.totale != null && Number(f.caparra.amount) >= Number(f.totale);
+}
+
 // I soldi di una fattura uscita (pezzo 5a, 13/11/2026), detti in una riga.
 function incassoDi(f) {
   if (f.order_id && f.conto?.status === "da_incassare") return "Il conto è ancora da incassare: si incassa da Cassa, Da incassare.";
   if (f.order_id) return "Pagata al tavolo: l'incasso è quello del conto.";
   const inc = (f.incasso ?? [])[0];
+  const caparra = f.caparra ? ` · ${formatEUR(f.caparra.amount)} erano la caparra` : "";
   if (inc) {
-    return `Incassata il ${formatDate(inc.movement_date)} · ${inc.mezzo === "cassa" ? "in cassa" : "in banca"}`;
+    return `Incassata il ${formatDate(inc.movement_date)} · ${inc.mezzo === "cassa" ? "in cassa" : "in banca"}${caparra}`;
   }
+  if (copertaDallaCaparra(f)) return "Pagata con la caparra già versata: non entra altro.";
   if (f.modalita_pagamento === "MP05" || f.modalita_pagamento === "MP02") {
     return "Da incassare: quando carichi l'estratto conto il bonifico si abbina da solo (se porta il numero della fattura) o te lo propone.";
   }
@@ -717,6 +796,7 @@ function daIncassareAMano(f) {
   return (
     f.numero != null &&
     !f.order_id &&
+    !copertaDallaCaparra(f) &&
     (f.incasso ?? []).length === 0 &&
     ["inviata", "consegnata", "messa_a_disposizione"].includes(f.stato)
   );
