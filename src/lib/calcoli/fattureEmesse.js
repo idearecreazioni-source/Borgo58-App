@@ -54,7 +54,7 @@ export function nomeCliente(c) {
 }
 
 /** Le righe della fattura dal conto di un tavolo: piatti (col supplemento) e coperto, IVA inclusa. */
-export function righeDalConto(order, copertoPrice) {
+export function righeDalConto(order, copertoPrice, incassato = null) {
   const t = orderTotals(order, copertoPrice);
   const righe = t.items.map((i) => ({
     descrizione: nomeRiga(i) || "Piatto",
@@ -72,6 +72,12 @@ export function righeDalConto(order, copertoPrice) {
       natura: "",
     });
   }
-  return { righe, totale: t.total };
+  // Un conto scontato si fattura per quanto è stato pagato: lo sconto è una
+  // riga sua, col segno meno (revisione del 9/12).
+  const sconto = incassato == null ? 0 : alCentesimo(t.total - incassato);
+  if (sconto > 0) {
+    righe.push({ descrizione: "Sconto", quantita: 1, prezzo_unitario: -sconto, aliquota_iva: 10, natura: "" });
+  }
+  return { righe, totale: sconto > 0 ? incassato : t.total };
 }
 

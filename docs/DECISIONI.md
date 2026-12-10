@@ -1651,3 +1651,5 @@ la finestra intera.
 ⚠️ **E nemmeno «intanto preparo il terreno».** Un terreno preparato per un
 lavoro che non si fa è codice che nessuno chiama, e in questo progetto è
 già stato tolto una volta.
+
+* 10/12 — Food cost e coperti seguono il **giorno dell'incasso** anche per i conti pagati in seguito (confermato da Alessio il 9/12).

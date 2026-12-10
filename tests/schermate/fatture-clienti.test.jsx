@@ -52,6 +52,7 @@ vi.mock("../../src/lib/api/orders", () => ({
   getOrder: vi.fn(async () => finto.ordine),
   contiConFatturaDaEmettere: vi.fn(async () => finto.daEmettere),
   getServiceSettings: vi.fn(async () => ({ coperto_price: 2 })),
+  incassoConto: vi.fn(async () => finto.incassato ?? null),
 }));
 
 const { default: FattureClientiHome } = await import("../../src/pages/fatture/FattureClientiHome");

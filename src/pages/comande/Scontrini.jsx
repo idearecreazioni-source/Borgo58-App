@@ -49,6 +49,8 @@ export default function Scontrini() {
         .in("status", ["chiuso", "omaggiato"])
         // ⚠️ Un conto chiuso «in seguito» e incassato oggi e' di OGGI anche se consumato giorni fa: lo scontrino si fa ora.
         .or(`closed_at.gte.${s}T00:00:00,incassato_il.gte.${s}T00:00:00`)
+        // Prima quelli incassati dopo: col limite non devono cadere fuori i conti consumati giorni fa.
+        .order("incassato_il", { ascending: false, nullsFirst: false })
         .order("closed_at", { ascending: false })
         .limit(100);
       if (error) throw error;
