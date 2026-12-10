@@ -215,12 +215,16 @@ Deno.serve(async (req) => {
   // Non è partita, ed è SICURO: l'invio si chiude, la fattura si rimanda.
   const fallito = async (motivo: string, xml: string | null = null) => {
     let { error: ec } = await chiudi("fallito", xml, motivo);
-    if (ec) ({ error: ec } = await chiudi("fallito", xml, motivo));
+    if (ec) {
+      ({ error: ec } = await chiudi("fallito", xml, motivo));
+      // Il primo tentativo era riuscito e si era persa solo la risposta.
+      if (ec?.message?.includes("già concluso")) ec = null;
+    }
     // Se l'invio non si chiude, «Manda» resta bloccato: la frase non deve prometterlo.
     const frase =
       `La fattura ${numero} ha il suo numero ma NON è partita: ${motivo} ` +
       (ec
-        ? `Il gestionale non è riuscito a chiudere l'invio, quindi «Manda» resta bloccato: chiama l'assistenza.`
+        ? `Il gestionale non è riuscito a chiudere l'invio, quindi «Manda» resta bloccato: fra 10 minuti, da «Le fatture», segnala che NON è partita.`
         : `Quando è sistemato, premi «Manda»: ripartirà con lo stesso numero.`);
     await avvisa(ec ? "fattura_invio_bloccato" : "fattura_non_partita", frase, { chiusura: ec?.message ?? null });
     return errore(502, "spedizione", frase);

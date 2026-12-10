@@ -295,6 +295,9 @@ Deno.serve(async (req) => {
     }
     righeNonScritte++;
   };
+  // Un solo limite per tutta la mail: oltre, chi ci ha chiamati riconsegna
+  // mentre stiamo ancora lavorando e gli allegati si scriverebbero due volte.
+  const smettiDiRitentare = Date.now() + 8000;
   for (let i = 0; i < allegati.length; i++) {
     const a = allegati[i];
     const nome = nomiAllegati[i];
@@ -367,7 +370,7 @@ Deno.serve(async (req) => {
         errore: (e as Error).message?.slice(0, 300) ?? "errore sconosciuto",
       };
     }
-    if (riga.storage_path || tentativo === 3) break;
+    if (riga.storage_path || tentativo === 3 || Date.now() > smettiDiRitentare) break;
     await new Promise((ok) => setTimeout(ok, 1000 * tentativo));
     }
     await scriviAllegato(riga);
