@@ -34,7 +34,8 @@ export async function listFattureEmesse({ anno } = {}) {
     .select(
       "*, cliente:clienti_fattura(id, denominazione, nome, cognome), righe:fatture_emesse_righe(*), " +
         "invii:fatture_emesse_invii(id, stato, nome_file, creato_il), " +
-        "incasso:cash_movements(id, movement_date, mezzo), " +
+        "incasso:cash_movements!cash_movements_fattura_emessa_id_fkey(id, movement_date, mezzo), " +
+        "caparra:cash_movements!fatture_emesse_caparra_movimento_id_fkey(id, amount), " +
         "conto:orders(status)"
     )
     .order("data", { ascending: false })
@@ -101,5 +102,18 @@ export async function salvaBozzaFattura(id, testata, righe) {
 /** Butta una bozza (le righe vanno con lei). Una fattura numerata il database la rifiuta. */
 export async function eliminaBozzaFattura(id) {
   const { error } = await supabase.from("fatture_emesse").delete().eq("id", id).eq("stato", "bozza");
+  if (error) throw error;
+}
+
+/** Le caparre versate e non ancora usate, che una fattura senza tavolo può scalare. */
+export async function listCaparrePerFattura(fatturaId) {
+  const { data, error } = await supabase.rpc("caparre_per_fattura", { p_fattura: fatturaId ?? null });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Dichiara (o toglie, con null) la caparra di una fattura non ancora uscita. */
+export async function scegliCaparraFattura(fatturaId, movimentoId) {
+  const { error } = await supabase.rpc("scegli_caparra_fattura", { p_fattura: fatturaId, p_movimento: movimentoId ?? null });
   if (error) throw error;
 }
