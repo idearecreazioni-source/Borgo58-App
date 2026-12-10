@@ -83,6 +83,8 @@ begin
       'Authorization', 'Bearer ' || v_anon,
       'x-borgo58-firma', v_firma
     ),
+    -- Il tempo predefinito e' breve: una risposta lenta farebbe un doppione.
+    timeout_milliseconds := 15000,
     body := jsonb_build_object(
       'type', 'allarme',
       'allarme', jsonb_build_object(
@@ -160,6 +162,10 @@ begin
     elsif v_esito = 'riprova' then
       perform spedisci_allarme(a.id);
       v_rimandati := v_rimandati + 1;
+    elsif v_esito = 'abbandona' then
+      -- Esce dalla coda: resta non avvisato, e non occupa il posto degli altri.
+      update allarmi set richiesta_id = null where id = a.id;
+      raise warning 'Avviso % abbandonato dopo % tentativi', a.id, a.tentativi;
     end if;
   end loop;
   return v_rimandati;
