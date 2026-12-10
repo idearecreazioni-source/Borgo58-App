@@ -24,6 +24,7 @@ import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { indirizzoAmmesso, PESO_MASSIMO, ricettaDallaPagina, type RicettaLetta } from "./lettura.ts";
 import { domandaPerAssistente, ISTRUZIONI, jsonDallaRisposta, proposteValide, type Proposte } from "./proposte.ts";
+import { registraSpesa } from "./registra.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -90,7 +91,7 @@ async function chiediAssistente(
     const messaggio = erroreSpesa
       ? "Non riesco a leggere la spesa dell'assistente: categoria e fasi vanno scelte a mano."
       : `${stato?.frase ?? "La spesa del mese ha raggiunto il tetto."} Categoria e fasi vanno scelte a mano.`;
-    await supabase.rpc("registra_lettura_ricetta", { p_esito: "tetto", p_messaggio: messaggio });
+    await registraSpesa(supabase, "registra_lettura_ricetta", { p_esito: "tetto", p_messaggio: messaggio });
     return { esito: "saltato", messaggio, proposte: null };
   }
 
@@ -112,7 +113,7 @@ async function chiediAssistente(
       .map((b) => (b as { text: string }).text)
       .join("\n");
     const proposte = proposteValide(jsonDallaRisposta(testo), ricetta.ingredienti.length, ricetta.passaggi.length);
-    await supabase.rpc("registra_lettura_ricetta", {
+    await registraSpesa(supabase, "registra_lettura_ricetta", {
       p_esito: "proposte",
       p_modello: MODELLO,
       p_token_domanda: tokenDomanda,
@@ -121,7 +122,7 @@ async function chiediAssistente(
     return { esito: "proposte", messaggio: null, proposte };
   } catch (e) {
     // ⚠️ Una chiamata fallita a meta' si paga lo stesso: i token si registrano.
-    await supabase.rpc("registra_lettura_ricetta", {
+    await registraSpesa(supabase, "registra_lettura_ricetta", {
       p_esito: "errore",
       p_modello: tokenDomanda || tokenRisposta ? MODELLO : null,
       p_token_domanda: tokenDomanda,

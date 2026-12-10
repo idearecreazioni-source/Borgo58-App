@@ -9,6 +9,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ISTRUZIONI, segnalazioniValide, testiValidi } from "./regole.ts";
+import { registraSpesa } from "./registra.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -57,13 +58,12 @@ Deno.serve(async (req) => {
   if (!chiave) return errore(503, "assistente", "MEMO non è configurato: il testo non è stato controllato.");
 
   const registra = async (esito: string, modello: string | null, dentro = 0, fuori = 0) => {
-    const { error } = await supabase.rpc("registra_controllo_testo", {
+    await registraSpesa(supabase, "registra_controllo_testo", {
       p_esito: esito,
       p_modello: modello,
       p_token_domanda: dentro,
       p_token_risposta: fuori,
     });
-    if (error) console.error("controlla-testo: spesa non registrata", error.message);
   };
 
   // Il tetto, PRIMA di spendere.

@@ -299,6 +299,10 @@ Deno.serve(async (req) => {
     const a = allegati[i];
     const nome = nomiAllegati[i];
     if (presenti.has(nome)) continue; // già scritto da una consegna precedente
+    // Un intoppo passeggero non deve lasciare l'allegato perso: tre tentativi.
+    // La riga si scrive una volta sola, con l'esito dell'ultimo.
+    let riga: Record<string, unknown> = {};
+    for (let tentativo = 1; tentativo <= 3; tentativo++) {
     let errore: string | null = null;
     try {
       const dettagli = await resend(`emails/receiving/${emailId}/attachments/${a.id}`);
@@ -344,26 +348,30 @@ Deno.serve(async (req) => {
         }`;
       }
 
-      await scriviAllegato({
+      riga = {
         posta_id: postaId,
         file_name: nome,
         mime: a.content_type ?? null,
         dimensione: contenuto.byteLength,
         storage_path: su.ok ? percorso : null,
         errore,
-      });
-      if (su.ok) salvati.push(nome);
+      };
     } catch (e) {
       // Un allegato che non si salva non deve far perdere la mail: resta
       // registrata, con scritto accanto perché il file non c'è.
-      await scriviAllegato({
+      riga = {
         posta_id: postaId,
         file_name: nome,
         mime: a.content_type ?? null,
         storage_path: null,
         errore: (e as Error).message?.slice(0, 300) ?? "errore sconosciuto",
-      });
+      };
     }
+    if (riga.storage_path || tentativo === 3) break;
+    await new Promise((ok) => setTimeout(ok, 1000 * tentativo));
+    }
+    await scriviAllegato(riga);
+    if (riga.storage_path) salvati.push(nome);
   }
 
   if (righeNonScritte > 0) {
