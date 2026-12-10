@@ -413,7 +413,7 @@ Deno.serve(async (req) => {
   const strumenti = consensoPerDocumento(domanda, (passati ?? []) as Riga[])
     ? [...strumentiLettura, {
       name: "leggi_contenuto_documento",
-      description: "Legge il contenuto del documento gia individuato dopo il consenso esplicito di Alessio. Riceve solo il riferimento breve dell'Archivio.",
+      description: "Legge il contenuto del documento gia individuato dopo il consenso esplicito di Alessio: quando glielo chiedi, nomina il riferimento [D#]. Riceve solo il riferimento breve dell'Archivio.",
       input_schema: {
         type: "object",
         properties: { riferimento: { type: "string", pattern: "^D[1-9][0-9]*$" } },
@@ -557,6 +557,12 @@ Deno.serve(async (req) => {
         else if (richiesta.name === "leggi_contenuto_documento") {
           documentiLetti += 1;
           const rif = String(richiesta.input?.riferimento ?? "").toUpperCase();
+          // Il «sì» vale per il documento che gli è stato nominato, non per un altro.
+          // `passati` qui è già in ordine di tempo: si guarda l'ultima risposta di MEMO.
+          const ultimaDiMemo = String([...((passati ?? []) as Riga[])].reverse().find((m) => m.ruolo === "memo")?.testo ?? "");
+          if (!rif || !new RegExp(`\\b${rif.replace(/[^A-Z0-9]/g, "")}\\b`, "i").test(`${ultimaDiMemo} ${domanda}`)) {
+            throw new Error(`Prima chiedi ad Alessio il sì nominando il documento col suo riferimento [${rif}].`);
+          }
           const { data: riferimento, error: erroreRiferimento } = await supabase
             .from("memo_riferimenti")
             .select("riga_id")
