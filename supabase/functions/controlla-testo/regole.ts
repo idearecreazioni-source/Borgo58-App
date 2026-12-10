@@ -29,6 +29,22 @@ export function testiValidi(testi: unknown): { ok: true; testi: string[] } | { o
 
 const cifre = (s: string) => (s.match(/\d+/g) ?? []).join(",");
 
+/** Quante lettere vanno cambiate, tolte o aggiunte per passare da un testo all'altro. */
+function distanza(a: string, b: string) {
+  let riga = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const nuova = [i];
+    for (let j = 1; j <= b.length; j++) {
+      nuova.push(Math.min(nuova[j - 1] + 1, riga[j] + 1, riga[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    }
+    riga = nuova;
+  }
+  return riga[b.length];
+}
+// Una correzione di bozza è piccola: oltre, sta riscrivendo. Non ferma i cambi minimi di una parola in lettere
+// («due» in «tre»): le proposte restano comunque solo mostrate.
+const piccola = (a: string, b: string) => a.length <= 400 && b.length <= 400 && distanza(a, b) <= Math.max(3, Math.ceil(a.length * 0.25));
+
 /**
  * Del modello non ci si fida: resta solo ciò che si ritrova davvero nel testo,
  * cambia qualcosa e non tocca i numeri. `null` = risposta illeggibile.
@@ -57,7 +73,7 @@ export function segnalazioniValide(risposta: string, testi: string[]): Segnalazi
     const numero = Number(v.testo);
     const dove = testi[numero - 1];
     if (!dove || !sbagliato || !dove.includes(sbagliato)) continue;
-    if (sbagliato === proposta || cifre(sbagliato) !== cifre(proposta)) continue;
+    if (sbagliato === proposta || cifre(sbagliato) !== cifre(proposta) || !piccola(sbagliato, proposta)) continue;
     const presi = occupati.get(numero) ?? [];
     // La prima occorrenza libera: lo stesso errore in due punti vale due volte.
     let da = dove.indexOf(sbagliato);
