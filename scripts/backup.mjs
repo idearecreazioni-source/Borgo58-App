@@ -293,7 +293,19 @@ const fattoZip = esegui(
   ],
   { silenzioso: true }
 );
-const zipRiuscito = fattoZip.ok && existsSync(zip);
+// Lo zip è il file che si porta via: si rilegge tutto, voce per voce (revisione del 9/12).
+const zipRiuscito =
+  fattoZip.ok &&
+  existsSync(zip) &&
+  esegui(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${zip.replace(/'/g, "''")}'); try { foreach($e in $z.Entries){ $s=$e.Open(); $s.CopyTo([IO.Stream]::Null); $s.Dispose() }; if($z.Entries.Count -lt @(Get-ChildItem -LiteralPath '${cartella.replace(/'/g, "''")}' -Recurse -File).Count){ exit 1 } } finally { $z.Dispose() }`,
+    ],
+    { silenzioso: true },
+  ).ok;
 if (zipRiuscito) {
   console.log(`   ${zip}`);
   console.log(`   ${Math.round(statSync(zip).size / 1024)} KB — e' questo il file da copiare fuori`);

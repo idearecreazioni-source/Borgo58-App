@@ -27,7 +27,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { copiaPiuRecente, esegui, leggiConfigurazione } from "./comune.mjs";
-import { avvisoCopiaFallita, avvisoCopiaVecchia, daRipetere, mandaTelegram, oreAvviso } from "./avviso-copia.mjs";
+import { avvisoCopiaFallita, avvisoCopiaVecchia, avvisoSeraSaltata, daRipetere, mandaTelegram, oreAvviso } from "./avviso-copia.mjs";
 
 // 🔴 SI PARTE SEMPRE DALLA CARTELLA DEL PROGETTO, qualunque sia quella da cui
 //    l'ha lanciato Windows: `.env` e i comandi della copia si cercano lì.
@@ -63,7 +63,7 @@ async function avvisa(testo) {
 if (soloControllo) {
   const ultima = copiaPiuRecente(config.BACKUP_CARTELLA);
   const adesso = new Date();
-  const testo = avvisoCopiaVecchia(ultima, adesso, oreAvviso(config.BACKUP_AVVISO_ORE));
+  const testo = avvisoCopiaVecchia(ultima, adesso, oreAvviso(config.BACKUP_AVVISO_ORE)) ?? avvisoSeraSaltata(ultima, adesso);
   if (!testo) {
     console.log(`La copia piu' recente (${ultima.nome}) e' abbastanza fresca: nessun avviso.`);
     process.exit(0);
