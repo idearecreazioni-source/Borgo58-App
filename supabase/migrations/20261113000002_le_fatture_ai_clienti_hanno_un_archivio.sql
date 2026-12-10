@@ -4,9 +4,9 @@
 --
 -- Piano approvato da Alessio il 13/11/2026 («Sì, approvo»):
 -- Ricerche attrezzatura/PIANO_fatture_emesse_13-11.md. work emetterà le
--- fatture ai clienti e le spedirà dalla PEC borgo58@pec.it allo SDI
+-- fatture ai clienti e le spedirà dalla PEC locale@pec.example allo SDI
 -- (abbonamento Aruba FE Base: niente invio da programmi). Solo la S.r.l.s.
--- emette. Nel 2026 nessuna fattura: la prima sarà la 1/2027.
+-- emette. Una fattura emessa nel 2026 prende il numero 1/2026.
 --
 -- QUESTO PEZZO È SOLO L'ARCHIVIO — nessuna schermata, nessuna spedizione:
 --   1. i dati che mancano alla società per stare in fattura (sede, REA,
@@ -102,7 +102,7 @@ comment on constraint entities_capitale_non_negativo on entities is
 comment on constraint entities_socio_unico_check on entities is
   'Socio unico si indica con SU (un solo socio) o SM (più soci).';
 comment on constraint entities_pec_forma on entities is
-  'La PEC della società non sembra un indirizzo email: controlla che ci sia una sola @ e il dominio (per esempio borgo58@pec.it).';
+  'La PEC della società non sembra un indirizzo email: controlla che ci sia una sola @ e il dominio (per esempio locale@pec.example).';
 comment on constraint entities_iban_forma on entities is
   'L''IBAN va scritto tutto attaccato e in maiuscolo (per esempio IT60X0542811101000000123456).';
 

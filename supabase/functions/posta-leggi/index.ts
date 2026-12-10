@@ -255,11 +255,11 @@ RISPONDI SOLO CON QUESTO JSON, senza testo attorno:
              "contenuto": "riassunto FEDELE e DETTAGLIATO del documento: cosa dice, chi sono le parti, tutti gli importi, tutte le date, tutte le condizioni che contano. Verrà conservato per rispondere a domande future su questo documento, quindi non essere sintetico qui."}},
    {"tipo": "promemoria_multipli",
     "titolo": "Scadenze del contratto",
-    "descrizione": "Metto in Agenda 5 scadenze: 01/09/26 inizio · 31/12/26 fine canone agevolato · 01/01/27 canone a 1.500 · 01/07/27 canone a 1.800 · 31/08/31 disdetta",
+    "descrizione": "Metto in Agenda 5 scadenze: 01/03/27 inizio · 30/06/27 fine canone agevolato · 01/07/27 canone a 1.100 · 01/01/28 canone a 1.250 · 28/02/33 disdetta",
     "scadenze": [{"titolo": "cosa ricordare", "data": "AAAA-MM-GG",
                   "note": "il dato utile di quel giorno, es. il nuovo importo"}]},
    {"tipo": "carico_magazzino",
-    "titolo": "Carico dalla fattura Mililli",
+    "titolo": "Carico dalla fattura Molino Rossi",
     "descrizione": "Carico 4 righe in magazzino: 6 kg pomodori, 2 kg basilico, 10 kg patate, 3 kg cipolle",
     "carico": {"documento": "FT 128 del 10/08", "fornitore_id": "id dall'elenco fornitori o null",
                "temperatura": numero o null,
@@ -300,7 +300,7 @@ REGOLE, in ordine di importanza:
    conto corrente.
 
 3. LA DESCRIZIONE È QUELLO CHE LEGGE LUI. Una frase, con dentro i numeri e le
-   date che contano. Non "archivio il documento": "archivio la fattura Mililli
+   date che contano. Non "archivio il documento": "archivio la fattura Molino Rossi
    di 1.240 € con scadenza 30/09".
 
 4. NON INVENTARE. Se un dato non c'è, metti null. Meglio un campo vuoto che un

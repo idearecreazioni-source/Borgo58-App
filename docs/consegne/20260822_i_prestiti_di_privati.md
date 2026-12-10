@@ -14,7 +14,7 @@ Il mandato chiedeva di misurare tre cose e riferire **prima** di scegliere.
 
 | trovato | e perché non bastava |
 |---|---|
-| `cash_movements.is_owner_injection` | esiste già, ma vuol dire **soldi di Alessio**: usarlo direbbe che i 15.000 di Marta sono suoi, cioè l'opposto |
+| `cash_movements.is_owner_injection` | esiste già, ma vuol dire **soldi di Alessio**: usarlo direbbe che i 12.000 del prestatore A sono suoi, cioè l'opposto |
 | `anticipazioni_socio` | è il **verso contrario** — Alessio che paga di tasca propria per la società |
 | le 17 causali | 12 sue e 5 di sistema; nessuna riguarda un debito |
 
@@ -40,7 +40,7 @@ carta è al lordo delle commissioni.
 | **Proiezione e imposte** | ✅ **già al sicuro, senza toccare niente**: dal 15/08 i ricavi si leggono **solo dai conti chiusi**, e un prestito non sta su nessun conto |
 | **Saldo di cassa** | 🔴 **li contava come incassi** — la schermata Cassa scompone il saldo in «fondo + **incassi** meno uscite», e `declared_takings` prendeva tutte le entrate |
 
-**Il saldo deve contarli** (i 4.990 sono contanti veri nel cassetto: fuori dal
+**Il saldo deve contarli** (i 4.500 sono contanti veri nel cassetto: fuori dal
 saldo, il primo conteggio darebbe un'eccedenza e una rettifica per un errore
 che non esiste — lezione delle mance del 16/08). **Cambia solo come si
 chiamano**: `declared_takings` esclude ciò che porta un `prestito_id`, e
@@ -68,7 +68,7 @@ adesso**, col debito in piccolo accanto — l'ordine chiesto da Alessio:
 messa»: metterla vorrebbe dire che prima o poi qualcosa la leggerà e
 chiederà. Nessun promemoria, nessun piano, nessun avviso.
 
-⚠️ **E il perché dei 4.990 non è scritto da nessuna parte**, per decisione di
+⚠️ **E il perché dei 4.500 non è scritto da nessuna parte**, per decisione di
 Alessio. L'importo è quello.
 
 ---
@@ -115,7 +115,7 @@ delle sue forme si aggira senza volerlo.*
 
 ### 🔴 d) Un difetto che non è mio, ed è in tutte le schermate
 
-Guardando i prestiti: **«4990,00 €» a schermo e «4.990,00 €» nei messaggi del
+Guardando i prestiti: **«4500,00 €» a schermo e «4.500,00 €» nei messaggi del
 database**, lo stesso importo.
 
 ⚠️ Misurato: `Intl` in italiano **non raggruppa sotto le cinque cifre**. Quindi
@@ -153,7 +153,7 @@ staff riceve il rifiuto **e il conto resta intatto**.
 
 | rottura | esito |
 |---|---|
-| tolta l'esclusione dei prestiti da `declared_takings` | 🔴 rossa: **300 → 5.290**, il prestito contato come incasso. È l'asserzione che protegge la Proiezione |
+| tolta l'esclusione dei prestiti da `declared_takings` | 🔴 rossa: **300 → 4.800**, il prestito contato come incasso. È l'asserzione che protegge la Proiezione |
 | tolto il portiere da `segnala_scontrino_non_uscito` | 🔴 rossa la controprova nuova |
 
 ⚠️ **E due volte la rottura non era avvenuta** — `psql` non trovato, testo non

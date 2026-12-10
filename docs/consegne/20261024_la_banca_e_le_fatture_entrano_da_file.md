@@ -45,7 +45,7 @@ Collegare le fatture elettroniche che riceve (SDI, via Aruba) alle Fatture forni
 
 - `npm run lint` pulito; `npm run test` **2280 verdi**, di cui 45 nuove (18 CBI, 22 FatturaPA, 5 zip); `npm run build` riuscito.
 - I lettori sono stati provati **sui file veri**, che stanno fuori dal repository:
-  - la fattura FPR 98/26 (TD01, 4.941,00, imponibile 4.050,00, IVA 891,00): zero errori e zero avvisi;
+  - la fattura FPR 12/26 (TD01, 2.350,00, imponibile 1.926,23, IVA 423,77): zero errori e zero avvisi;
   - i tre flussi CBI: zero errori, 3 movimenti in tutto, impronte tutte distinte.
 
   Le prove nel repository **ricostruiscono** la forma di quei file: il repository è pubblico.
@@ -63,14 +63,14 @@ Copia di sicurezza prima: `2026-10-25_1047` (141 tabelle, 1696 righe, 3 document
 - `operazioni-atomiche`: versione **39 → 40** in produzione. Secrets non toccati.
 - Dopo, misurato dal connettore in sola lettura: `applied_migrations` **427**; `movimenti_banca` **0**; `supplier_invoices` **0**; `estratto_conto` esiste in `cash_document_type`. `npm run consegne`: nessun arretrato.
 
-Sul progetto di prova: tutte e quattro applicate (427), corridoio alla versione 45; Alessio ha registrato dalla schermata la FPR 98/26 e l'ha pagata abbinando il bonifico −4.941,00 del flusso CBI del 20/10 (movimento in banca, conto Credem, promemoria in Agenda chiuso).
+Sul progetto di prova: tutte e quattro applicate (427), corridoio alla versione 45; Alessio ha registrato dalla schermata la FPR 12/26 e l'ha pagata abbinando il bonifico −2.350,00 del flusso CBI del 20/10 (movimento in banca, conto Credem, promemoria in Agenda chiuso).
 
 ## Cosa NON è verificato
 
 1. **In produzione nessun gesto è stato fatto**: zero movimenti di banca, zero fatture. Le schermate le ha aperte Alessio solo sul progetto di prova.
-2. Sulla prova restano non abbinati la commissione (−1,00, ora registrabile col documento «Estratto conto») e il +5.000,00 del prestito, che va prima registrato da Cassa → Prestiti.
+2. Sulla prova restano non abbinati la commissione (−1,00, ora registrabile col documento «Estratto conto») e il +3.000,00 del prestito, che va prima registrato da Cassa → Prestiti.
 3. **La schermata col caricamento di uno zip non è stata aperta** (vedi in fondo): provata solo col lettore fuori dall'app.
-4. L'abbinamento fattura ↔ bonifico è provato solo dentro la verifica della migrazione, con dati costruiti. Il bonifico vero del 20/10 (−4.941,00) **c'è** nel flusso di quel giorno, insieme alla commissione (−1,00) e a un bonifico in entrata (+5.000,00): il saldo passa da 3.987,44 a 4.045,44. ⚠️ Una prima versione di questo punto diceva il contrario: era una frase scritta senza aver elencato i movimenti, smentita elencandoli.
+4. L'abbinamento fattura ↔ bonifico è provato solo dentro la verifica della migrazione, con dati costruiti. Il bonifico vero del 20/10 (−2.350,00) **c'è** nel flusso di quel giorno, insieme alla commissione (−1,00) e a un bonifico in entrata (+3.000,00): il saldo passa da 1.200,00 a 1.849,00. ⚠️ Una prima versione di questo punto diceva il contrario: era una frase scritta senza aver elencato i movimenti, smentita elencandoli.
 5. Limite noto e non coperto: con **più conti attivi e nessuno predefinito**, `pay_supplier_invoice` rifiuta prima che il conto venga corretto. Oggi il conto è uno.
 
 ## Cosa abbiamo rovesciato

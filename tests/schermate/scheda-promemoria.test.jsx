@@ -5,14 +5,14 @@ const crea = vi.hoisted(() => vi.fn());
 vi.mock("../../src/lib/api/tasks", () => ({ createTask: (...a) => crea(...a) }));
 
 const { default: SchedaPromemoria } = await import("../../src/components/SchedaPromemoria");
-const PROPOSTA = { tipo: "promemoria", titolo: "Chiamare Tiziana", data: "2026-12-11", ora: "09:30" };
+const PROPOSTA = { tipo: "promemoria", titolo: "Chiamare il fornitore", data: "2026-12-11", ora: "09:30" };
 
 describe("scheda del promemoria proposto da MEMO", () => {
   beforeEach(() => crea.mockReset());
 
   it("mostra cosa verrebbe scritto e NON scrive finché non si preme Sì", () => {
     render(<SchedaPromemoria proposta={PROPOSTA} />);
-    expect(screen.getByText("Chiamare Tiziana")).toBeTruthy();
+    expect(screen.getByText("Chiamare il fornitore")).toBeTruthy();
     expect(screen.getByText(/venerdì 11 dicembre 2026, ore 09:30/)).toBeTruthy();
     expect(crea).not.toHaveBeenCalled();
   });
@@ -26,7 +26,7 @@ describe("scheda del promemoria proposto da MEMO", () => {
     expect(await screen.findByText("Scritto in Agenda.")).toBeTruthy();
     expect(crea).toHaveBeenCalledTimes(1);
     expect(crea).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Chiamare Tiziana", due_date: "2026-12-11", due_time: "09:30", origine_modulo: "chat_memo" }),
+      expect.objectContaining({ title: "Chiamare il fornitore", due_date: "2026-12-11", due_time: "09:30", origine_modulo: "chat_memo" }),
     );
   });
 
