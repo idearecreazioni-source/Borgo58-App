@@ -54,10 +54,10 @@ declare
 begin
   for v_passo in
     select * from (values
-      ('public.applica_scheda_prodotto(uuid, jsonb)', 'unnest(coalesce(allergens',
+      ('public.applica_scheda_prodotto(uuid, jsonb)'::regprocedure, 'unnest(coalesce(allergens',
         'set allergens = v_allergeni,',
         'set allergens = (select coalesce(array_agg(distinct a), ''{}'') from unnest(coalesce(allergens, ''{}'') || v_allergeni) a),'),
-      ('public.scheda_per_memo()', 'md5(v_testo)',
+      ('public.scheda_per_memo()'::regprocedure, 'md5(v_testo)',
         '|| '':'' || v_voci || '':'' || v_escluse,',
         '|| '':'' || v_voci || '':'' || v_escluse || '':'' || md5(v_testo),')
     ) as p(funzione, segno, ancora, nuovo)
