@@ -74,7 +74,9 @@ begin
   if v_m.caparra_trattenuta_il is not null then
     raise exception 'Questa caparra è stata tenuta perché il cliente non si è presentato.' using errcode = 'P0001';
   end if;
-  if new.totale is not null and v_m.amount > new.totale then
+  -- In bozza o dopo uno scarto il totale salvato puo' essere vecchio: si
+  -- controlla quando la fattura esce.
+  if new.stato not in ('bozza', 'scartata') and new.totale is not null and v_m.amount > new.totale then
     raise exception 'La caparra (%) è più grande della fattura (%): la differenza va restituita al cliente prima, a mano.',
       euro(v_m.amount), euro(new.totale) using errcode = 'P0001';
   end if;
@@ -85,7 +87,7 @@ revoke all on function fattura_caparra_guardia() from public, anon, authenticate
 
 drop trigger if exists fattura_caparra_guardia on fatture_emesse;
 create trigger fattura_caparra_guardia
-  before insert or update of caparra_movimento_id, order_id, numero, totale on fatture_emesse
+  before insert or update of caparra_movimento_id, order_id, numero, totale, stato on fatture_emesse
   for each row execute function fattura_caparra_guardia();
 
 -- La guardia sulla caparra: dichiarata su una fattura, non si usa altrove.
@@ -171,6 +173,10 @@ begin
   end if;
   if v_stato not in ('bozza', 'scartata') then
     raise exception 'La fattura è già uscita: la caparra si sceglie prima di mandarla.' using errcode = 'P0001';
+  end if;
+  -- Una scartata puo' avere gia' l'incasso intero: la caparra si conterebbe due volte.
+  if exists (select 1 from cash_movements where fattura_emessa_id = p_fattura) then
+    raise exception 'Questa fattura ha già il suo incasso: annullalo prima di cambiare la caparra.' using errcode = 'P0001';
   end if;
   update fatture_emesse set caparra_movimento_id = p_movimento where id = p_fattura;
 end

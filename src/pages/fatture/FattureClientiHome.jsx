@@ -298,6 +298,7 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
   const [caparre, setCaparre] = useState([]);
   const [erroreCaparre, setErroreCaparre] = useState("");
   const senzaTavolo = !(fattura?.order_id);
+  const giaIncassata = (fattura?.incasso ?? []).length > 0;
   useEffect(() => {
     if (!senzaTavolo) return undefined;
     let vivo = true;
@@ -377,9 +378,10 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
       try {
         if (senzaTavolo) await scegliCaparraFattura(id, testata.caparra_movimento_id);
       } catch (e) {
-        // La bozza è salvata: si dice cosa non è andato.
-        await onSalvata(id);
-        throw e;
+        // La bozza è salvata ma la caparra no: il modulo si chiude e la
+        // frase resta in cima (si rimonterebbe e l'errore sparirebbe).
+        await onNonPartita(`La bozza è salvata, ma la caparra no: ${e.message}`);
+        return;
       }
       await onSalvata(id);
     } catch (e) {
@@ -429,6 +431,10 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
   // spedisce. Un errore resta accanto al pulsante.
   async function emettiEManda() {
     setErrore("");
+    if (senzaTavolo && erroreCaparre) {
+      setErrore("Non ho letto le caparre: chiudi e riapri la pagina prima di mandare la fattura.");
+      return;
+    }
     try {
       const pulite = righe.map((r) => ({
         descrizione: r.descrizione,
@@ -677,6 +683,7 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
           <label className={labelClass} htmlFor="fattura-caparra">Caparra già versata per questo evento</label>
           <select
             id="fattura-caparra"
+            disabled={giaIncassata}
             value={testata.caparra_movimento_id ?? ""}
             onChange={(e) => setTestata((t) => ({ ...t, caparra_movimento_id: e.target.value || null }))}
             className={inputClass}
@@ -690,6 +697,11 @@ function Bozza({ fattura, clienti, societa, onClienteNuovo, onSalvata, onChiudi,
             ))}
           </select>
         </div>
+      )}
+      {caparraScelta && Number(caparraScelta.importo) > totali.totale && (
+        <p className="testo-sala text-b58-charcoal bg-b58-gold/15 rounded-lg px-3 py-2 mt-3" role="status">
+          La caparra è più grande della fattura: la differenza va restituita al cliente prima di mandarla.
+        </p>
       )}
       {erroreCaparre && (
         <p className="testo-sala text-b58-charcoal bg-b58-gold/15 rounded-lg px-3 py-2 mt-3" role="alert">
