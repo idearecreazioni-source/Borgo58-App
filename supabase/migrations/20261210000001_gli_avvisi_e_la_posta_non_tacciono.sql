@@ -7,12 +7,14 @@
 -- 1. Un allarme veniva segnato «avvisato» appena accodato: se Telegram o la
 --    funzione non rispondevano, era perso. Ora si ricorda il numero della
 --    richiesta, e il giro di sorveglianza (ogni 15 minuti) guarda com'e'
---    finita: consegnato, da rimandare, o abbandonato dopo 4 tentativi.
+--    finita: consegnato, da rimandare, o abbandonato dopo 12 tentativi (3 ore).
 -- 2. La lettura della posta scriveva il battito senza sapere se `posta-leggi`
 --    avesse letto. Ora il battito con posta in coda lo scrive la funzione
 --    online quando ha finito, e una mail ferma da piu' di un'ora fa avviso.
 --
 -- Idempotente, con verifica finale.
+-- rete-guardie: segnala_allarme — l'invio si sposta in spedisci_allarme
+-- rete-guardie: chiedi_lettura_posta — il battito passa da segna_lettura_posta_finita
 -- =====================================================================
 
 alter table allarmi
@@ -41,7 +43,7 @@ as $funzione$
     when p_risposta and p_codice between 200 and 299 then 'consegnato'
     -- Nessuna risposta ancora: si aspetta un quarto d'ora.
     when not p_risposta and p_inviato_il > now() - interval '14 minutes' then 'aspetta'
-    when p_tentativi >= 4 then 'abbandona'
+    when p_tentativi >= 12 then 'abbandona'
     else 'riprova'
   end
 $funzione$;
@@ -236,6 +238,36 @@ $funzione$;
 revoke all on function segna_lettura_posta_finita() from public, anon, authenticated;
 grant execute on function segna_lettura_posta_finita() to service_role;
 
+-- Da quando la mail aspetta: un «Riprova» su una mail di ieri non deve
+-- far dire subito «ferma».
+alter table posta_ricevuta add column if not exists in_coda_dal timestamptz;
+
+create or replace function segna_posta_rimessa_in_coda()
+returns trigger
+language plpgsql
+set search_path = public
+as $funzione$
+begin
+  if new.stato = 'da_leggere'
+     and (old.stato is distinct from 'da_leggere' or new.tentativi_lettura < old.tentativi_lettura) then
+    new.in_coda_dal := now();
+  end if;
+  return new;
+end
+$funzione$;
+
+revoke all on function segna_posta_rimessa_in_coda() from public, anon, authenticated;
+
+drop trigger if exists posta_rimessa_in_coda on posta_ricevuta;
+create trigger posta_rimessa_in_coda
+  before update on posta_ricevuta
+  for each row execute function segna_posta_rimessa_in_coda();
+
+-- Una mail rotta puo' tenere fermo il battito per tre giri: 45 minuti erano
+-- troppo pochi.
+update lavori_sorvegliati set tolleranza_minuti = 90
+ where nome_lavoro = 'lettura_posta' and tolleranza_minuti < 90;
+
 -- Una mail «da leggere» da piu' di un'ora vuol dire che la lettura non va.
 -- Quelle su cui MEMO si e' arreso hanno gia' il loro avviso
 -- (`avvisa_posta_illeggibile`). Una volta al giorno, non una all'ora.
@@ -256,7 +288,7 @@ begin
   select count(*) into v_n
     from posta_ricevuta p
    where p.stato = 'da_leggere'
-     and p.ricevuta_il < now() - interval '1 hour'
+     and coalesce(p.in_coda_dal, p.ricevuta_il) < now() - interval '1 hour'
      and p.tentativi_lettura < (select coalesce(max_tentativi_lettura_posta, 3)
                                   from service_settings limit 1);
   if coalesce(v_n, 0) = 0 then
@@ -345,7 +377,7 @@ begin
      or esito_avviso(true, null, now(), 1) <> 'riprova'
      or esito_avviso(false, null, now(), 1) <> 'aspetta'
      or esito_avviso(false, null, now() - interval '20 minutes', 1) <> 'riprova'
-     or esito_avviso(true, 502, now(), 4) <> 'abbandona'
+     or esito_avviso(true, 502, now(), 12) <> 'abbandona'
   then
     raise exception 'VERIFICA: la decisione sugli avvisi non torna';
   end if;
