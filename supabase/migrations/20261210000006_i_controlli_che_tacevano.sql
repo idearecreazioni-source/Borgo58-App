@@ -1,8 +1,10 @@
 -- Revisione del 9/12, punto 7: due controlli potevano tacere anche da rotti.
 --  1) Revisione di MEMO del lunedì: se più di metà delle letture non si rifà, parte
---     l'avviso e il giro non risulta riuscito.
---  2) Promemoria dell'Agenda: se un promemoria va in errore, parte l'avviso e il giro
---     non risulta riuscito.
+--     l'avviso.
+--  2) Promemoria dell'Agenda: se un promemoria va in errore, parte l'avviso, al
+--     massimo uno al giorno.
+-- ⚠️ Il battito del lavoro si lascia comunque: senza, la sentinella manderebbe un
+--    secondo avviso ogni ora, e falso (gli altri promemoria partono).
 -- Si aggiunge al corpo VIVO delle due funzioni: ogni aggancio deve esserci una volta sola.
 
 do $modifica$
@@ -18,14 +20,13 @@ begin
       (2, 'public.lancia_revisione_memo(boolean)', 'v_non_rifatte := v_non_rifatte + 1',
         E'      v_tot := v_tot + 1;\n',
         E'      v_tot := v_tot + 1;\n      if r.esito = ''non_rifatta'' then v_non_rifatte := v_non_rifatte + 1; end if;\n'),
-      (3, 'public.lancia_revisione_memo(boolean)', 'senza battito, la revisione',
+      (3, 'public.lancia_revisione_memo(boolean)', 'la revisione che non ha riletto',
         E'  insert into stato_lavori (nome, ultimo_successo) values (''memo_revisione'', now())',
-        E'  -- senza battito, la revisione che non ha riletto niente non risulta fatta\n'
+        E'  -- la revisione che non ha riletto la metà delle letture lo dice\n'
         || E'  if v_non_rifatte * 2 > v_tot then\n'
         || E'    perform segnala_allarme(\n'
         || E'      ''memo_revisione_errore'',\n'
         || E'      ''La revisione di MEMO non è riuscita a rifare '' || v_non_rifatte || '' letture su '' || v_tot || '': quelle risposte non sono state controllate.'');\n'
-        || E'    return jsonb_build_object(''errore'', ''letture non rifatte'', ''non_rifatte'', v_non_rifatte, ''riviste'', v_tot);\n'
         || E'  end if;\n\n'
         || E'  insert into stato_lavori (nome, ultimo_successo) values (''memo_revisione'', now())'),
       (4, 'public.send_due_task_reminders()', 'v_errori integer',
@@ -36,12 +37,12 @@ begin
         E'      raise warning ''Promemoria %: % '', r.id, sqlerrm;\n      v_errori := v_errori + 1;\n      v_errore := sqlerrm;\n'),
       (6, 'public.send_due_task_reminders()', 'promemoria_in_errore',
         E'  insert into stato_lavori (nome, ultimo_successo) values (''promemoria_agenda'', now())',
-        E'  if v_errori > 0 then\n'
+        E'  if v_errori > 0 and not exists (select 1 from allarmi where tipo = ''promemoria_in_errore''\n'
+        || E'                                 and creato_il > now() - interval ''24 hours'') then\n'
         || E'    perform segnala_allarme(\n'
         || E'      ''promemoria_in_errore'',\n'
         || E'      ''Promemoria dell''''Agenda che vanno in errore e non partono: '' || v_errori || ''.'',\n'
         || E'      jsonb_build_object(''quanti'', v_errori, ''errore'', left(v_errore, 300)));\n'
-        || E'    return;\n'
         || E'  end if;\n\n'
         || E'  insert into stato_lavori (nome, ultimo_successo) values (''promemoria_agenda'', now())')
     ) as p(ordine, funzione, segno, ancora, nuovo)
