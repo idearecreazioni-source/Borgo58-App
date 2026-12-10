@@ -735,6 +735,12 @@ export async function contiDaIncassare() {
   return data ?? [];
 }
 
+/** Il cliente non pagherà: il conto si chiude senza incasso, col motivo (solo il titolare). */
+export async function chiudiSenzaIncasso(orderId, motivo) {
+  const { error } = await supabase.rpc("chiudi_senza_incasso", { p_order_id: orderId, p_motivo: motivo });
+  if (error) throw error;
+}
+
 // Incassa un conto «da incassare». `pagamenti` e' la divisione su piu' mezzi, come in `closeOrderPaid`;
 // `scalaCaparra` e' FALSO se nessuno dice il contrario (la caparra si propone, non si scala in silenzio).
 export async function incassaContoDifferito(orderId, { mezzo = null, pagamenti = null, scalaCaparra = false } = {}) {

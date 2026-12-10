@@ -12,6 +12,7 @@ import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
 import { leggi, nonLetto } from "../../lib/calcoli/letture";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
+import AvvisoDaIncassare from "../../components/AvvisoDaIncassare";
 import Didascalia from "../../components/Didascalia";
 import {
   chiusuraConAvviso,
@@ -302,6 +303,8 @@ export default function ChiusuraAnnuale() {
                 cancella e si richiude.
               </p>
             )}
+
+            {siPuoChiudere(misure, giaChiusa) && entityId === entities?.srls?.id && <AvvisoDaIncassare periodo={`${anno}-`} />}
 
             {siPuoChiudere(misure, giaChiusa) &&
               (serveConferma(misure, giaChiusa) ? (
