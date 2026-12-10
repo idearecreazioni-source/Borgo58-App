@@ -127,3 +127,11 @@ export function fraseDelGuasto(errore, cosa, dalCorpo = null, { reteViva = null 
   const originale = errore?.message ? ` (${errore.message})` : "";
   return `Non sono riuscito a${gesto}.${originale}`;
 }
+
+// Un errore tecnico arriva in inglese («duplicate key…», «Failed to fetch»): a
+// schermo va una frase italiana. Le frasi nostre, già italiane, restano intatte.
+const TECNICO = /fetch|failed|violates|constraint|permission denied|JWT|network|duplicate key|timed? ?out|column|relation|non-2xx|unexpected|cannot|undefined|invalid|syntax/i;
+export function senzaInglese(errore, cosa) {
+  const testo = String(errore?.message ?? "");
+  return testo && !TECNICO.test(testo) ? testo : `Non sono riuscito a ${cosa}. Riprova.`;
+}

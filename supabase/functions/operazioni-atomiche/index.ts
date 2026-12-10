@@ -535,7 +535,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    return errore(previsto ? 409 : 500, error.code ?? "db", error.message);
+    // Un guasto non previsto parla inglese: a chi è in sala va una frase italiana (il dettaglio è nell'allarme).
+    return errore(previsto ? 409 : 500, error.code ?? "db",
+      previsto ? error.message : "L'operazione non è riuscita. Controlla se risulta fatta e, se no, riprova.");
   }
 
   return new Response(JSON.stringify({ risultato: data ?? null }), {

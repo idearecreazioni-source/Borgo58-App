@@ -150,6 +150,7 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
   const [vuoleFattura, setVuoleFattura] = useState(false);
   // Chiuso con «vuole fattura»: si mostra la fattura da preparare subito.
   const [daFatturare, setDaFatturare] = useState(false);
+  const [segnoMancato, setSegnoMancato] = useState(false);
 
   const run = async (fn, { fiscalizza = true } = {}) => {
     setBusy(true);
@@ -196,7 +197,7 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
           // prima — e si fa notare da solo nell'elenco di Cassa, dove la
           // fattura si segna e si chiude. Fermare la sala per marcare uno
           // stato interno sarebbe la sala bloccata davanti al cliente.
-        }).catch(() => {});
+        }).catch(() => setSegnoMancato(true)); // la sala non si ferma, ma lo dice
         // Il conto è chiuso: ora la fattura, subito (13/11/2026).
         setBusy(false);
         setDaFatturare(true);
@@ -355,7 +356,7 @@ export default function CloseOrderModal({ order, copertoPrice, onClose, onDone }
   };
 
   if (chiuso) return <ScontrinoDelConto order={order} onFatto={onDone} />;
-  if (daFatturare) return <FatturaDelConto order={order} onFatto={onDone} />;
+  if (daFatturare) return <FatturaDelConto order={order} onFatto={onDone} segnoMancato={segnoMancato} />;
 
   return (
     <div

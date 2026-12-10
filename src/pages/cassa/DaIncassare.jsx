@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { senzaInglese } from "../../lib/calcoli/erroriDiRete";
 import { Link } from "react-router-dom";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import Didascalia from "../../components/Didascalia";
@@ -453,7 +454,7 @@ function ContoDaIncassare({ conto, onIncassato, onErrore }) {
       await chiudiSenzaIncasso(conto.order_id, motivo.trim());
       onIncassato(conto.order_id);
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "chiudere il conto"));
       setChiudendo(false);
     }
   };

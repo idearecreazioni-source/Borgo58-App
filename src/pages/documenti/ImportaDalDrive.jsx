@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { senzaInglese } from "../../lib/calcoli/erroriDiRete";
 import { Link } from "react-router-dom";
 import { annullaLottoImport, sezioniArchivio } from "../../lib/api/documents";
 import { getEntities } from "../../lib/api/entities";
@@ -261,7 +262,7 @@ export default function ImportaDalDrive() {
       try {
         societaId = (await getEntities())?.srls?.id;
       } catch (e) {
-        setErrore(`Non sono riuscito a leggere la società, quindi non ho importato niente: ${e.message}`);
+        setErrore(`Non sono riuscito a leggere la società, quindi non ho importato niente: ${senzaInglese(e, "leggere dal gestionale")}`);
         return;
       }
       if (!societaId) {
@@ -272,7 +273,7 @@ export default function ImportaDalDrive() {
       try {
         lottoId = await apriLottoImport(`Dal Drive, ${daImportare.length} file`);
       } catch (e) {
-        setErrore(`Non sono riuscito ad aprire il carico, quindi non ho importato niente: ${e.message}`);
+        setErrore(`Non sono riuscito ad aprire il carico, quindi non ho importato niente: ${senzaInglese(e, "leggere dal gestionale")}`);
         return;
       }
       const entrati = [];
