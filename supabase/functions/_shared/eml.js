@@ -9,7 +9,7 @@
  * Il lettore (`postal-mime`) arriva da fuori, così si prova in
  * tests/unita/eml.test.js senza rete.
  */
-import { allegatoDaTacere, eGestorePec } from "./pec.js";
+import { allegatoDaTacere, eBustaPec, eGestorePec } from "./pec.js";
 
 export const LIMITI_EML = { profondita: 3, file: 20, byte: 20 * 1024 * 1024, testo: 5000 };
 
@@ -24,9 +24,11 @@ export function eMessaggioAllegato(a) {
  * dentro la NOSTRA mail: aprirla farebbe proporre come arrivata una cosa
  * che abbiamo mandato noi.
  */
-export function eRicevutaDelGestore(oggetto, mittenteBusta) {
-  return eGestorePec(mittenteBusta) &&
-    /^\s*(ACCETTAZIONE|NON ACCETTAZIONE|PRESA IN CARICO|AVVENUTA CONSEGNA|CONSEGNA|MANCATA CONSEGNA|AVVISO DI [A-Z ]+|ERRORE)[^:]{0,40}:/i
+export function eRicevutaDelGestore(oggetto, mittenteBusta, testo) {
+  // ⚠️ Una PEC ARRIVATA è una busta, e il suo oggetto è già salvato senza
+  //    «POSTA CERTIFICATA:»: «Consegna merce: DDT 4» non è una ricevuta.
+  return eGestorePec(mittenteBusta) && !eBustaPec(testo) &&
+    /^\s*(ACCETTAZIONE|NON ACCETTAZIONE|PRESA IN CARICO|AVVENUTA CONSEGNA|CONSEGNA|MANCATA CONSEGNA|AVVISO DI MANCATA CONSEGNA|AVVISO DI NON ACCETTAZIONE|ERRORE DI CONSEGNA)\s*:/i
       .test(String(oggetto ?? ""));
 }
 
@@ -36,15 +38,14 @@ const nomePulito = (n) => String(n || "allegato").replace(/[^\w.-]+/g, "_").slic
 /**
  * @param {Uint8Array} byte il file .eml
  * @param {{parse: Function}} PostalMime
+ * @param {{messaggi: number, file: number, peso: number}} [conto] condiviso fra gli .eml della stessa mail
  * @returns {Promise<{file: Array<{nome: string, mime: string, byte: Uint8Array}>, testi: string[], problemi: string[]}>}
  */
-export async function apriMessaggio(byte, PostalMime, limiti = LIMITI_EML) {
+export async function apriMessaggio(byte, PostalMime, limiti = LIMITI_EML, conto = { messaggi: 0, file: 0, peso: 0 }) {
   const esito = { file: [], testi: [], problemi: [] };
-  let peso = 0;
-  let messaggi = 0;
 
   async function apri(contenuto, livello) {
-    if (++messaggi > limiti.file) {
+    if (++conto.messaggi > limiti.file) {
       esito.problemi.push("ci sono troppi messaggi uno dentro l'altro");
       return;
     }
@@ -56,12 +57,15 @@ export async function apriMessaggio(byte, PostalMime, limiti = LIMITI_EML) {
       return;
     }
     const allegati = letto?.attachments ?? [];
-    const testo = String(letto?.text || String(letto?.html ?? "").replace(/<[^>]+>/g, " ")).trim();
+    // Si taglia PRIMA di togliere i marcatori: su un testo costruito apposta la pulizia può durare minuti.
+    const testo = String(letto?.text || String(letto?.html ?? "").slice(0, 50000).replace(/<[^<>]*>/g, " ")).trim();
     if (!letto?.from && !letto?.subject && !allegati.length) {
       esito.problemi.push("il messaggio allegato non è leggibile");
       return;
     }
     if (testo) esito.testi.push(testo.slice(0, limiti.testo));
+    // Una fattura mandata come «testo» non diventa un file: va detto.
+    if (/FatturaElettronica[\s>]/.test(testo)) esito.problemi.push("c'è una fattura scritta nel testo del messaggio, non come file");
 
     for (const a of allegati) {
       const dati = new Uint8Array(a.content);
@@ -73,14 +77,17 @@ export async function apriMessaggio(byte, PostalMime, limiti = LIMITI_EML) {
       }
       // I file della busta di una PEC annidata non contano: la busta che vale è quella di fuori.
       if (allegatoDaTacere(nome)) continue;
-      if (esito.file.length >= limiti.file || peso + dati.byteLength > limiti.byte) {
+      if (conto.file >= limiti.file || conto.peso + dati.byteLength > limiti.byte) {
         esito.problemi.push(`${nome}: non l'ho aperto, il messaggio allegato è troppo grande`);
         continue;
       }
-      peso += dati.byteLength;
+      conto.file++;
+      conto.peso += dati.byteLength;
       const estensione = nome.split(".").pop().toLowerCase();
       const generico = !a.mimeType || a.mimeType === "application/octet-stream";
-      esito.file.push({ nome, mime: generico ? PER_ESTENSIONE[estensione] ?? "application/octet-stream" : a.mimeType, byte: dati });
+      // Il tipo lo scrive chi manda e finisce in un'intestazione: solo la forma «tipo/sottotipo».
+      const tipo = !generico && /^[\w.+-]{1,60}\/[\w.+-]{1,100}$/.test(a.mimeType) ? a.mimeType : PER_ESTENSIONE[estensione] ?? "application/octet-stream";
+      esito.file.push({ nome, mime: tipo, byte: dati });
     }
   }
 

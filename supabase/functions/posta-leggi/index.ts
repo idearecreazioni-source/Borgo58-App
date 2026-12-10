@@ -486,6 +486,8 @@ async function apriMessaggiAllegati(postaId: string, tutti: any[]) {
   const problemi: string[] = [];
   const chiavi = { apikey: SERVICE_ROLE!, Authorization: `Bearer ${SERVICE_ROLE}` };
   let n = 0;
+  const interni: string[] = [];
+  const conto = { messaggi: 0, file: 0, peso: 0 }; // i tetti valgono per tutta la mail
   for (const eml of tutti.filter(eMessaggioAllegato)) {
     const r = eml.storage_path
       ? await fetch(`${SUPABASE_URL}/storage/v1/object/documents/${eml.storage_path}`, { headers: chiavi })
@@ -496,10 +498,11 @@ async function apriMessaggiAllegati(postaId: string, tutti: any[]) {
       problemi.push(`${eml.file_name}: ${byte ? "è troppo grande" : "non è stato salvato nell'archivio"}`);
       continue;
     }
-    const dentro = await apriMessaggio(byte, PostalMime);
+    const dentro = await apriMessaggio(byte, PostalMime, undefined, conto);
     testi.push(...dentro.testi);
     problemi.push(...dentro.problemi.map((p) => `${eml.file_name}: ${p}`));
     for (const f of dentro.file) {
+      interni.push(f.nome);
       const percorso = `posta/${postaId}/eml/${n++}_${f.nome}`;
       if (tutti.some((a) => a.storage_path === percorso)) continue; // già scritto al giro prima
       const su = await fetch(`${SUPABASE_URL}/storage/v1/object/documents/${percorso}`, {
@@ -520,7 +523,7 @@ async function apriMessaggiAllegati(postaId: string, tutti: any[]) {
       aperti.push((await riga.json())[0]);
     }
   }
-  return { allegati: aperti, testi, problemi };
+  return { allegati: aperti, testi, problemi, interni };
 }
 
 /**
@@ -945,11 +948,13 @@ async function leggiLaPosta() {
       // di fuori (daticert e smime restano in `tutti`).
       let testiDentro: string[] = [];
       let nonAperti: string[] = [];
-      if (!eRicevutaDelGestore(m.oggetto, m.mittente_busta) && tutti.some(eMessaggioAllegato)) {
+      let interni: string[] = [];
+      if (!eRicevutaDelGestore(m.oggetto, m.mittente_busta, m.testo) && tutti.some(eMessaggioAllegato)) {
         const aperto = await apriMessaggiAllegati(m.id, tutti);
         tutti = aperto.allegati;
         testiDentro = aperto.testi;
         nonAperti = aperto.problemi;
+        interni = aperto.interni;
       }
 
       // Le risposte dello SdI alle fatture ai clienti (pezzo 4): senza
@@ -1035,7 +1040,8 @@ async function leggiLaPosta() {
           continue;
         }
         if (letto.silenzio) continue;
-        if (letto.fattura) fattureLette.push(letto.fattura);
+        // La stessa fattura allegata due volte (fuori e dentro il messaggio) si propone una volta sola.
+        if (letto.fattura && !fattureLette.some((f) => f.xml === letto.fattura.xml)) fattureLette.push(letto.fattura);
         if (letto.tagliato) scartati.push(`${a.file_name}: letto solo in parte, il file è troppo lungo`);
         const blocco = letto.blocco;
         const dim = blocco.type === "text"
@@ -1056,6 +1062,9 @@ async function leggiLaPosta() {
         peso += text.length;
         documenti.push({ type: "text", text });
       }
+
+      // Un file di DENTRO che non si legge (uno zip, un contenitore firmato) vale come messaggio non aperto.
+      nonAperti.push(...scartati.filter((s) => interni.some((n) => s.startsWith(`${n}:`))));
 
       // L'elenco degli ingredienti serve solo ad abbinare le righe di una
       // fattura, quindi si manda solo quando c'è un documento vero da

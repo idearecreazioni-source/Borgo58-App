@@ -44,6 +44,16 @@ describe("il messaggio allegato (postacert.eml)", () => {
     expect(e.file).toHaveLength(20);
     expect(e.problemi).toHaveLength(1);
   });
+  it("i tetti valgono per tutti i messaggi della stessa mail", async () => {
+    const conto = { messaggi: 0, file: 0, peso: 0 };
+    const eml = new TextEncoder().encode(messaggio(Array.from({ length: 15 }, (_, i) => file(`f${i}.pdf`, "application/pdf", "x"))));
+    await apriMessaggio(eml, PostalMime, undefined, conto);
+    expect((await apriMessaggio(eml, PostalMime, undefined, conto)).file).toHaveLength(5);
+  });
+  it("un testo costruito per bloccare si pulisce in fretta", async () => {
+    const e = await apri(`From: a@example.org\r\nSubject: x\r\nContent-Type: text/html\r\n\r\n${"<".repeat(300000)}`);
+    expect(e.testi.join("").length).toBeLessThanOrEqual(5000);
+  }, 3000);
   it("un file che non è un messaggio è un problema", async () => {
     expect((await apri("non sono un messaggio")).problemi).toHaveLength(1);
   });
@@ -53,5 +63,9 @@ describe("il messaggio allegato (postacert.eml)", () => {
     expect(eRicevutaDelGestore("MANCATA CONSEGNA: ordine", "posta-certificata@pec.aruba.it")).toBe(true);
     expect(eRicevutaDelGestore("POSTA CERTIFICATA: Invio File 1", "posta-certificata@pec.aruba.it")).toBe(false);
     expect(eRicevutaDelGestore("CONSEGNA: ordine 5", "corriere@example.org")).toBe(false);
+    const busta = "-- Messaggio di posta certificata --";
+    for (const o of ["Avviso di pagamento: fattura 12", "Consegna merce: DDT 4", "Errore addebito: x", "Accettazione preventivo: x"]) {
+      expect(eRicevutaDelGestore(o, "posta-certificata@pec.aruba.it", busta)).toBe(false);
+    }
   });
 });
