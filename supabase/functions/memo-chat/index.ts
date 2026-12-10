@@ -394,7 +394,21 @@ Deno.serve(async (req) => {
   // L'API vuole che si parta da una domanda: se il taglio dei 25 messaggi cade su una risposta, la si scarta.
   while (cronologia.length && cronologia[0].role === "assistant") cronologia.shift();
   // La lettura libera: il catalogo si legge col token dell'utente (la porta e' del titolare). Se non si legge, niente `interroga`.
-  const catalogo = await leggiCatalogo(supabase);
+  // Se una delle due letture si guasta (non: e' vuota) la risposta lo dice in coda.
+  const nonLetti: string[] = [];
+  const sorvegliata = (cosa: string) => ({
+    rpc: async (nome: string) => {
+      try {
+        const esito = await supabase.rpc(nome);
+        if (esito.error) nonLetti.push(cosa);
+        return esito;
+      } catch (e) {
+        nonLetti.push(cosa);
+        throw e;
+      }
+    },
+  });
+  const catalogo = await leggiCatalogo(sorvegliata("l'elenco dei dati consultabili"));
   const strumentiLettura = [...(catalogo ? [...strumentiBase, strumentoInterroga] : strumentiBase), strumentoPropostaPromemoria];
   const strumenti = consensoPerDocumento(domanda, (passati ?? []) as Riga[])
     ? [...strumentiLettura, {
@@ -413,7 +427,7 @@ Deno.serve(async (req) => {
   // (strumenti, poi istruzioni, poi Scheda) è uguale tra una domanda e l'altra e ha un punto di cache dopo ogni pezzo
   // stabile: se si cambia solo la Scheda, le istruzioni restano in cache. La data cambia ogni giorno: sta DOPO l'ultimo
   // punto di cache, altrimenti romperebbe la cache a ogni giro.
-  const scheda = await leggiScheda(supabase);
+  const scheda = await leggiScheda(sorvegliata("la tua Scheda"));
   const sistema = [
     { type: "text", text: ISTRUZIONI, cache_control: { type: "ephemeral" } },
     // Il catalogo cambia solo se cambiano le viste (di rado): sta PRIMA della Scheda, che cambia piu' spesso.
@@ -663,6 +677,9 @@ ${String(corpoDocumento.risultato.testo).slice(0, CARATTERI_DOCUMENTO).replace(/
     rispostaFinale = "Mi fermo qui: per risponderti servono più passaggi di lettura di quelli consentiti.";
   }
 
+  if (nonLetti.length && stato === "fatto" && rispostaFinale.trim().length >= 12) {
+    rispostaFinale += `\n\n⚠️ Questa volta non sono riuscito a leggere ${nonLetti.join(" né ")}: la risposta può essere incompleta.`;
+  }
   if (tagliata && stato === "fatto" && rispostaFinale.trim().length >= 12) {
     rispostaFinale += "\n\n⚠️ La risposta è stata tagliata perché troppo lunga: chiedimi di continuare o restringi la domanda.";
   }

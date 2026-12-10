@@ -26,6 +26,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { registraSpesa } from "./registra.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -229,6 +230,13 @@ Deno.serve(async (req) => {
   let risposta = "";
   let usoDomanda = 0;
   let usoRisposta = 0;
+  const registra = (esito: string, modello: string | null, dentro = 0, fuori = 0) =>
+    registraSpesa(supabase, "registra_lettura_schede", {
+      p_esito: esito,
+      p_modello: modello,
+      p_token_domanda: dentro,
+      p_token_risposta: fuori,
+    });
 
   try {
     const esito = await anthropic.messages.create({
@@ -237,6 +245,9 @@ Deno.serve(async (req) => {
       system: ISTRUZIONI + elenchi,
       messages: [{ role: "user", content: `PRODOTTI:\n${elenco}` }],
     });
+
+    // La spesa si scrive subito: anche una risposta a metà o illeggibile si paga.
+    await registra(esito.stop_reason === "max_tokens" ? "errore" : "fatto", MODELLO, esito.usage.input_tokens, esito.usage.output_tokens);
 
     if (esito.stop_reason === "max_tokens") {
       return errore(
@@ -254,6 +265,7 @@ Deno.serve(async (req) => {
     usoDomanda = esito.usage.input_tokens;
     usoRisposta = esito.usage.output_tokens;
   } catch (e) {
+    await registra("errore", null);
     return errore(502, "modello", `Il modello non ha risposto: ${(e as Error).message}`);
   }
 
