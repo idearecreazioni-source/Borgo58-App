@@ -53,7 +53,7 @@ Scelta di Alessio dell'11/08/2026, ed è quella giusta:
 
 | App | Cosa ci sta dentro |
 |---|---|
-| **Aruba PEC** | `alessio.schillaci@pec.it` e `borgo58@pec.it` |
+| **Aruba PEC** | `titolare@pec.example` e `locale@pec.example` |
 | **Gmail** | `borgo58.gestionale@gmail.com` e `info@borgo58.it` (più le caselle normali che verranno) |
 | **Apple Mail** | la posta personale, e basta |
 
@@ -131,7 +131,7 @@ password, aggiornarne una e dimenticare le altre.
 - **Niente password uguali fra le quattro porte.** Sono conti diversi
   proprio per questo: chi entra in uno non entra negli altri.
 - **Niente credenziali in questo file.** Sta su GitHub: qui c'è solo dove
-  stanno le cose, come in [`ACCESSI.md`](ACCESSI.md).
+  stanno le cose, come nella nota privata degli accessi (fuori dal repository).
 
 ---
 

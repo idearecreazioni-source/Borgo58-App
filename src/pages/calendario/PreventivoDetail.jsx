@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { senzaInglese } from "../../lib/calcoli/erroriDiRete";
 import ControllaTesto from "../../components/ControllaTesto";
 import Didascalia from "../../components/Didascalia";
 import { Link, useParams } from "react-router-dom";
@@ -59,19 +60,43 @@ export default function PreventivoDetail() {
   const [esito, setEsito] = useState("");
   const [promemoria, setPromemoria] = useState(null);
   const salvataggioInCorso = useRef(false);
+  const richiesta = useRef(0); // una risposta vecchia non deve coprire il preventivo aperto adesso
+  const versioneInCorso = useRef(false);
+  const avviso = useRef(null);
+  // Sull'iPhone i pulsanti stanno in fondo e l'errore in cima: ci si porta lì.
+  useEffect(() => {
+    if (errore) avviso.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [errore]);
+
+  const nuovaVersione = async () => {
+    if (versioneInCorso.current) return;
+    versioneInCorso.current = true;
+    setErrore("");
+    try {
+      const nuovo = await nuovaVersionePreventivo(id);
+      window.location.href = `/calendario-eventi/preventivi/${nuovo}`;
+    } catch (e) {
+      versioneInCorso.current = false;
+      setErrore(senzaInglese(e, "fare la versione nuova"));
+    }
+  };
 
   const carica = async ({ mantieniErrore = false } = {}) => {
     if (!mantieniErrore) setErrore("");
+    const mia = ++richiesta.current;
     try {
       const p = await getPreventivo(id);
+      if (mia !== richiesta.current) return;
       setPrev(p);
       const [pr, fb] = await Promise.all([prezzoPreventivo(id), fabbisognoPreventivo(id)]);
+      if (mia !== richiesta.current) return;
       setPrezzo(pr);
       setFabbisogno(fb);
     } catch (e) {
+      if (mia !== richiesta.current) return;
       // ⚠️ Non si disegna un preventivo vuoto quando la lettura è fallita.
       setPrev(null);
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "completare l'operazione"));
     }
   };
 
@@ -125,7 +150,7 @@ export default function PreventivoDetail() {
       await carica();
       return true;
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "completare l'operazione"));
       await carica({ mantieniErrore: true });
       return false;
     } finally {
@@ -146,7 +171,7 @@ export default function PreventivoDetail() {
       await registraFoglioPreventivo(id, "foglio", null);
       window.print();
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "completare l'operazione"));
     } finally {
       setInCorso("");
     }
@@ -165,7 +190,7 @@ export default function PreventivoDetail() {
         setEsito(risultato.motivo_testo);
       }
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "completare l'operazione"));
     } finally {
       setInCorso("");
     }
@@ -183,7 +208,7 @@ export default function PreventivoDetail() {
       await inviaPreventivoPerEmail(id);
       setEsito(`Mandato a ${prev.cliente_email}.`);
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "completare l'operazione"));
     } finally {
       setInCorso("");
     }
@@ -215,7 +240,7 @@ export default function PreventivoDetail() {
         window.location.href = `whatsapp://send?phone=${numero}&text=${encodeURIComponent(testo)}`;
       }
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "completare l'operazione"));
     } finally {
       setInCorso("");
     }
@@ -256,7 +281,7 @@ export default function PreventivoDetail() {
       );
       await carica();
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "completare l'operazione"));
     } finally {
       setInCorso("");
     }
@@ -315,7 +340,7 @@ export default function PreventivoDetail() {
       </div>
 
       {errore && (
-        <p className="testo-sala-grande text-b58-terracotta-dark-testo bg-b58-terracotta/10 rounded-lg px-3 py-2 my-4">
+        <p ref={avviso} role="alert" className="testo-sala-grande text-b58-terracotta-dark-testo bg-b58-terracotta/10 rounded-lg px-3 py-2 my-4">
           {errore}
         </p>
       )}
@@ -410,14 +435,7 @@ export default function PreventivoDetail() {
             salvando={salvando}
             erroreSalva={errore}
             salva={salva}
-            onVersione={async () => {
-              try {
-                const nuovo = await nuovaVersionePreventivo(id);
-                window.location.href = `/calendario-eventi/preventivi/${nuovo}`;
-              } catch (e) {
-                setErrore(e.message);
-              }
-            }}
+            onVersione={nuovaVersione}
           />
           {/* 🔴 TRE GESTI, TRE PULSANTI, e non si somigliano apposta: il
               foglio è una cosa che si produce, la mail è una cosa che parte,
@@ -479,10 +497,7 @@ export default function PreventivoDetail() {
           piatti={piatti}
           salvando={salvando}
           salva={salva}
-          onVersione={async () => {
-            const nuovo = await nuovaVersionePreventivo(id);
-            window.location.href = `/calendario-eventi/preventivi/${nuovo}`;
-          }}
+          onVersione={nuovaVersione}
           onAccetta={accetta}
           accettando={inCorso === "accetta"}
         />
@@ -585,8 +600,11 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                 onBlur={(e) => {
                   // ⚠️ Solo se è cambiato: un tocco che esce dal campo senza cambiare niente non deve salvare né far comparire avvisi.
                   const scritto = Number(e.target.value);
-                  const porzioni = scritto > 0 ? scritto : 1;
-                  if (porzioni !== Number(r.porzioni_per_persona)) cambiaRiga(r.id, { porzioni_per_persona: porzioni });
+                  if (!(scritto > 0)) {
+                    e.target.value = String(Number(r.porzioni_per_persona));
+                    return;
+                  }
+                  if (scritto !== Number(r.porzioni_per_persona)) cambiaRiga(r.id, { porzioni_per_persona: scritto });
                 }}
                 disabled={salvando}
                 className="w-20 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala-grande disabled:opacity-60"
@@ -787,7 +805,14 @@ function VistaCosto({
               step="0.05"
               min="0.05"
               defaultValue={Number(r.porzioni_per_persona)}
-              onBlur={(e) => cambiaRiga(r.id, { porzioni_per_persona: Number(e.target.value) || 1 })}
+              onBlur={(e) => {
+                const scritto = Number(e.target.value);
+                if (!(scritto > 0)) {
+                  e.target.value = String(Number(r.porzioni_per_persona));
+                  return;
+                }
+                if (scritto !== Number(r.porzioni_per_persona)) cambiaRiga(r.id, { porzioni_per_persona: scritto });
+              }}
               className="w-20 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala-grande"
             />
             <span className="testo-sala text-b58-charcoal-soft w-28">porzioni a testa</span>

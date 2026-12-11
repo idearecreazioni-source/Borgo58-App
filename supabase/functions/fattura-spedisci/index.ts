@@ -201,11 +201,12 @@ Deno.serve(async (req) => {
 
   const avvisa = async (tipo: string, frase: string, dettagli: Record<string, unknown>) => {
     try {
-      await supabase.rpc("segnala_allarme", {
+      const { error: avvisoNonScritto } = await supabase.rpc("segnala_allarme", {
         p_tipo: tipo,
         p_messaggio: frase,
         p_dettagli: { fattura_id: fatturaId, numero, nome_file: invio.nome_file, ...dettagli },
       });
+      if (avvisoNonScritto) console.error("allarme non registrato", avvisoNonScritto.message);
     } catch {
       // l'avviso è un di più: la risposta dice comunque cos'è successo
     }
@@ -213,11 +214,19 @@ Deno.serve(async (req) => {
 
   // Non è partita, ed è SICURO: l'invio si chiude, la fattura si rimanda.
   const fallito = async (motivo: string, xml: string | null = null) => {
-    const { error: ec } = await chiudi("fallito", xml, motivo);
+    let { error: ec } = await chiudi("fallito", xml, motivo);
+    if (ec) {
+      ({ error: ec } = await chiudi("fallito", xml, motivo));
+      // Il primo tentativo era riuscito e si era persa solo la risposta.
+      if (ec?.message?.includes("già concluso")) ec = null;
+    }
+    // Se l'invio non si chiude, «Manda» resta bloccato: la frase non deve prometterlo.
     const frase =
       `La fattura ${numero} ha il suo numero ma NON è partita: ${motivo} ` +
-      `Quando è sistemato, premi «Manda»: ripartirà con lo stesso numero.`;
-    await avvisa("fattura_non_partita", frase, { chiusura: ec?.message ?? null });
+      (ec
+        ? `Il gestionale non è riuscito a chiudere l'invio, quindi «Manda» resta bloccato: fra 10 minuti, da «Le fatture», segnala che NON è partita.`
+        : `Quando è sistemato, premi «Manda»: ripartirà con lo stesso numero.`);
+    await avvisa(ec ? "fattura_invio_bloccato" : "fattura_non_partita", frase, { chiusura: ec?.message ?? null });
     return errore(502, "spedizione", frase);
   };
 

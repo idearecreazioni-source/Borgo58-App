@@ -162,10 +162,10 @@ describe("i pezzi", () => {
   });
 
   it("gli importi in centesimi", () => {
-    expect(centesimiCbi("D", "000000004941,00")).toBe(-494100);
+    expect(centesimiCbi("D", "000000002350,00")).toBe(-235000);
     expect(centesimiCbi("C", "000000000000,01")).toBe(1);
     expect(centesimiCbi("X", "000000000000,01")).toBeNull();
-    expect(centesimiCbi("C", "4941,00")).toBeNull();
+    expect(centesimiCbi("C", "2350,00")).toBeNull();
   });
 
   it("l'impronta distingue due movimenti diversi e riconosce lo stesso", () => {

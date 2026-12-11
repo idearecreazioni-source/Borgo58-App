@@ -229,10 +229,10 @@ E i dati confermano che sommarli non avrebbe significato niente
 
 | Tipo | Importo |
 |---|---|
-| contratto | 12.000,00 (canone d'affitto) |
-| atto societario | 1.000,00 (capitale sociale) |
-| ddt | 250,30 |
-| fattura × 5 | 292,53 · 260,19 · 270,55 · 261,50 · 57,41 |
+| contratto | 18.000,00 (canone d'affitto) |
+| atto societario | 2.000,00 (capitale sociale) |
+| ddt | 180,00 |
+| fattura × 5 | 100,00 · 200,00 · 150,00 · 120,00 · 40,00 |
 | comunicazione | 0,00 |
 
 ⚠️ **Da segnalare**: **nessuno dei 10 documenti ha `entity_id`**. Anche

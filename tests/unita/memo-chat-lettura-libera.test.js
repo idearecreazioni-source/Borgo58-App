@@ -71,7 +71,7 @@ describe("lo strumento interroga", () => {
   });
 
   it("senza catalogo letto, lo strumento non viene offerto e MEMO risponde come prima", () => {
-    expect(codice).toContain("const strumentiLettura = catalogo ? [...strumentiBase, strumentoInterroga] : strumentiBase;");
+    expect(codice).toContain("const strumentiLettura = [...(catalogo ? [...strumentiBase, strumentoInterroga] : strumentiBase), strumentoPropostaPromemoria];");
     const corpo = pezzo("async function leggiCatalogo", "// Una cella di testo molto lunga");
     expect(corpo).toContain("if (error) return null");
     expect(corpo).toMatch(/catch \{\s*return null/);

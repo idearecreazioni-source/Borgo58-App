@@ -25,6 +25,7 @@ import { annoDiverso, scegliScenario } from "../../lib/calcoli/scenarioDaConfron
 import { senzaRipetizioni } from "../../lib/calcoli/avvertenze";
 import Didascalia from "../../components/Didascalia";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
+import AvvisoDaIncassare from "../../components/AvvisoDaIncassare";
 
 const MESI = [
   "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
@@ -359,6 +360,10 @@ export default function AndamentoMensile() {
         <p className="testo-sala-grande text-b58-charcoal-soft">Caricamento…</p>
       ) : (
         <>
+          {!stato?.mese_chiuso && !stato?.parziale && (
+            <AvvisoDaIncassare periodo={`${anno}-${String(mese).padStart(2, "0")}`} />
+          )}
+
           {/* --- Cosa si è potuto misurare --- */}
           <div className="rounded-xl bg-b58-campo ring-1 ring-b58-charcoal/10 p-5 mb-6">
             <div className="flex items-start justify-between gap-3 flex-wrap mb-3">

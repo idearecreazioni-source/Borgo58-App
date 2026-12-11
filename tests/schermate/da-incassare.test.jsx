@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // e quello che parte verso il database: la caparra si propone e non si scala da sola, e chi non l'ha letta non incassa.
 
 const api = vi.hoisted(() => ({
+  chiudiSenzaIncasso: vi.fn(),
   contiDaIncassare: vi.fn(),
   riepilogoChiusureInSeguito: vi.fn(),
   incassaContoDifferito: vi.fn(),
@@ -70,6 +71,17 @@ describe("Da incassare", () => {
     expect(t).toContain("chiuso da sala@esempio.it");
     expect(t).toContain("2× Tagliatelle");
     expect(t).toMatch(/42,50/);
+  });
+
+  it("«Non lo incasserò» chiede il motivo e solo allora chiude senza incasso", async () => {
+    api.chiudiSenzaIncasso.mockResolvedValue(undefined);
+    disegna();
+    fireEvent.click(await screen.findByRole("button", { name: "Chiudi senza incasso il conto Tavolo 5" }));
+    const conferma = screen.getByRole("button", { name: "Chiudi senza incasso" });
+    expect(conferma.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Perché non si incassa il conto Tavolo 5"), { target: { value: "Sparito senza pagare" } });
+    fireEvent.click(conferma);
+    await waitFor(() => expect(api.chiudiSenzaIncasso).toHaveBeenCalledWith("a", "Sparito senza pagare"));
   });
 
   it("senza conti lo dice, e non scrive «Caricamento» per sempre", async () => {

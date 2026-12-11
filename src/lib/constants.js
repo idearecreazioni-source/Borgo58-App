@@ -638,9 +638,9 @@ export const labelFor = (list, value) =>
 
 // 🔴 `useGrouping: "always"` — TROVATO IL 22/08 GUARDANDO I PRESTITI, e
 // non è una preferenza tipografica: l'italiano di `Intl` **non raggruppa
-// sotto le cinque cifre**, quindi 4.990 usciva «4990,00 €» a schermo mentre
+// sotto le cinque cifre**, quindi 4.500 usciva «4500,00 €» a schermo mentre
 // la funzione `euro()` del database, nello stesso gestionale e a volte
-// nella stessa schermata, scriveva «4.990,00 €».
+// nella stessa schermata, scriveva «4.500,00 €».
 //
 // ⚠️ È la famiglia chiusa il 17/08 col database — *un importo si scrive in
 // un modo solo* — vista dal lato che era rimasto fuori. E si notava poco
@@ -668,7 +668,7 @@ export const formatEUR = (value) => {
     style: "currency",
     currency: "EUR",
     useGrouping: "always",
-  }).format(n);
+  }).format(n === 0 ? 0 : n); // mai «−0,00 €»
   if (n !== 0 && Math.abs(n) < SOTTO_UN_CENTESIMO) {
     return n > 0 ? "meno di 0,01 €" : "meno di −0,01 €";
   }

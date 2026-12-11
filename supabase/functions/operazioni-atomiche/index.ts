@@ -440,6 +440,8 @@ const CORS = {
 //   23505 — un vincolo del locale (un solo conto aperto per tavolo)
 //   23514 — un controllo di validità (quantità negativa, data impossibile)
 const RIFIUTI_PREVISTI = new Set(["P0001", "42501", "23505", "23514"]);
+// Restano guasti da allarme, ma il loro testo serve: `P0002` è una frase nostra e gli altri li traduce il client.
+const DA_PASSARE = new Set(["P0002", "23502", "23503", "23P01"]);
 
 function errore(status: number, codice: string, messaggio: string) {
   return new Response(JSON.stringify({ errore: { codice, messaggio } }), {
@@ -523,18 +525,21 @@ Deno.serve(async (req) => {
       // sintomo. Un avviso che fallisce non deve però far fallire anche
       // la risposta: chi è in sala deve comunque vedere cos'è successo.
       try {
-        await supabase.rpc("segnala_allarme", {
+        const { error: avvisoNonScritto } = await supabase.rpc("segnala_allarme", {
           p_tipo: `corridoio_${operazione}`,
           p_messaggio:
             `L'operazione "${operazione}" si è fermata per un errore non previsto: ${error.message}`,
           p_dettagli: { operazione, codice: error.code ?? null },
         });
+        if (avvisoNonScritto) console.error("allarme non registrato", avvisoNonScritto.message);
       } catch {
         // silenzio: l'allarme è un di più, l'operazione viene prima
       }
     }
 
-    return errore(previsto ? 409 : 500, error.code ?? "db", error.message);
+    // Un guasto non previsto parla inglese: a chi è in sala va una frase italiana (il dettaglio è nell'allarme).
+    return errore(previsto ? 409 : 500, error.code ?? "db",
+      previsto || DA_PASSARE.has(error.code ?? "") ? error.message : "L'operazione non è riuscita. Controlla se risulta fatta e, se no, riprova.");
   }
 
   return new Response(JSON.stringify({ risultato: data ?? null }), {

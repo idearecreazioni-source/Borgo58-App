@@ -36,6 +36,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { registraSpesa } from "./registra.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -275,7 +276,7 @@ Deno.serve(async (req) => {
     //    l'assistente, mentre qualcuno ci ha provato e si è trovato la
     //    porta chiusa. È l'informazione che serve per decidere se il
     //    tetto è tarato bene.
-    await supabase.rpc("registra_lettura_foto", {
+    await registraSpesa(supabase, "registra_lettura_foto", {
       p_genere: genere,
       p_esito: "tetto",
       p_bytes: bytes,
@@ -333,7 +334,7 @@ Deno.serve(async (req) => {
     });
 
     if (esito.stop_reason === "max_tokens") {
-      await supabase.rpc("registra_lettura_foto", {
+      await registraSpesa(supabase, "registra_lettura_foto", {
         p_genere: genere,
         p_esito: "errore",
         p_modello: MODELLO,
@@ -360,7 +361,7 @@ Deno.serve(async (req) => {
     // ⚠️ Senza rete o con l'assistente giù NON si drammatizza: si dice
     //    che si fa a mano. In cucina la rete cade, e il lavoro non si
     //    ferma per questo.
-    await supabase.rpc("registra_lettura_foto", {
+    await registraSpesa(supabase, "registra_lettura_foto", {
       p_genere: genere,
       p_esito: "errore",
       p_bytes: bytes,
@@ -381,7 +382,7 @@ Deno.serve(async (req) => {
     const pulita = risposta.replace(/^```(json)?/i, "").replace(/```$/, "").trim();
     letto = JSON.parse(pulita);
   } catch (e) {
-    await supabase.rpc("registra_lettura_foto", {
+    await registraSpesa(supabase, "registra_lettura_foto", {
       p_genere: genere,
       p_esito: "errore",
       p_modello: MODELLO,
@@ -419,7 +420,7 @@ Deno.serve(async (req) => {
       : "Questa non sembra un'etichetta, uno scontrino, una bolla o una fattura.";
   }
 
-  const { data: registrata } = await supabase.rpc("registra_lettura_foto", {
+  const { data: registrata } = await registraSpesa(supabase, "registra_lettura_foto", {
     p_genere: genere,
     p_esito: esito,
     p_riconosciuto: riconosciuto,

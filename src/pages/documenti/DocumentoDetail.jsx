@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { senzaInglese } from "../../lib/calcoli/erroriDiRete";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { deleteDocument, getDocument, getDocumentUrl, sezioniArchivio, updateDocument } from "../../lib/api/documents";
 import { leggiContenutoDocumento } from "../../lib/api/assistente";
@@ -87,7 +88,7 @@ export default function DocumentoDetail() {
       const saved = await confermaDataDocumento(id);
       setDoc((d) => ({ ...d, data_incerta: saved.data_incerta }));
     } catch (e) {
-      setError(`Non sono riuscito a confermare la data: ${e.message}`);
+      setError(senzaInglese(e, "confermare la data"));
     } finally {
       setConfermandoData(false);
     }

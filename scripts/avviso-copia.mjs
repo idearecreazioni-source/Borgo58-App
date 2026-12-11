@@ -142,6 +142,26 @@ export function avvisoCopiaFallita({ uscita = "", ultima, adesso, fattaOra = fal
  * @param {number} [oreMassime]
  * @returns {string|null}
  */
+export function avvisoSeraSaltata(ultima, adesso) {
+  // Dalle 9 in poi: se da ieri alle 18 non c'è una copia, quella di ieri sera è saltata (revisione del 9/12).
+  const ieriSera = new Date(adesso.getFullYear(), adesso.getMonth(), adesso.getDate() - 1, 18);
+  if (!ultima || adesso.getHours() < 9 || ultima.quando >= ieriSera) return null;
+  return [
+    INTESTAZIONE,
+    "",
+    "La copia di ieri sera non c'è.",
+    rigaUltima(ultima, adesso),
+    "",
+    "Sul PC: npm run backup",
+  ].join("\n");
+}
+
+/**
+ * @param {{nome: string, quando: Date}|null} ultima
+ * @param {Date} adesso
+ * @param {number} [oreMassime]
+ * @returns {string|null}
+ */
 export function avvisoCopiaVecchia(ultima, adesso, oreMassime = ORE_AVVISO_COPIA) {
   if (ultima) {
     const ore = (adesso.getTime() - ultima.quando.getTime()) / 3_600_000;

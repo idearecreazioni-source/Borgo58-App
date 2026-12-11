@@ -1,7 +1,7 @@
 # Le letture di MEMO dicono quello che dicono le pagine (15/11/2026)
 
 ## Perché
-Su work la chat ha dato 69 voci e 98.586,80 € per il piano, la pagina 63 e 77.620,80 €: le voci «madri» (la cui cifra è già la somma delle sottovoci) venivano contate insieme alle sottovoci. Un revisore (Fable 5.2) ha confrontato tutte e undici le letture con le pagine (`RAPPORTO_revisore_letture_MEMO_15-11.md`): due non coincidevano sui soldi, cinque davano numeri che nessuna pagina mostra. Su work: fatture fornitori 8.913,22 € di «da pagare» contro 0,00 € della pagina (10 fatture, tutte pagate); banca −247,39 € contro un saldo di 752,61 €; cassa −2.607,39 € mescolando due soggetti.
+Su work la chat ha dato 69 voci e 60.000,00 € per il piano, la pagina 63 e 45.000,00 €: le voci «madri» (la cui cifra è già la somma delle sottovoci) venivano contate insieme alle sottovoci. Un revisore (Fable 5.2) ha confrontato tutte e undici le letture con le pagine (`RAPPORTO_revisore_letture_MEMO_15-11.md`): due non coincidevano sui soldi, cinque davano numeri che nessuna pagina mostra. Su work: fatture fornitori 8.913,22 € di «da pagare» contro 0,00 € della pagina (10 fatture, tutte pagate); banca −247,39 € contro un saldo di 752,61 €; cassa −2.607,39 € mescolando due soggetti.
 
 ## Cosa cambia (migrazione `20261115000013`, funzione `memo-chat`, pannello)
 - **Piano**: elenco delle voci senza sottovoci vive (come la pagina); una sottovoce porta il nome della madre.

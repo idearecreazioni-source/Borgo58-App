@@ -30,7 +30,7 @@
 //
 // Sola lettura sul database vero: non scrive nulla, non cancella nulla.
 
-import { mkdirSync, writeFileSync, statSync, existsSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, statSync, existsSync, rmSync, renameSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { createClient } from "@supabase/supabase-js";
@@ -293,7 +293,21 @@ const fattoZip = esegui(
   ],
   { silenzioso: true }
 );
-const zipRiuscito = fattoZip.ok && existsSync(zip);
+// Lo zip è il file che si porta via: si rilegge tutto, voce per voce (revisione del 9/12).
+const zipRiuscito =
+  fattoZip.ok &&
+  existsSync(zip) &&
+  esegui(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead('${zip.replace(/'/g, "''")}'); try { foreach($e in $z.Entries){ if($e.FullName.EndsWith('/') -or $e.FullName.EndsWith([string][char]92)){ continue }; $s=$e.Open(); $h=(Get-FileHash -InputStream $s -Algorithm SHA256).Hash; $s.Dispose(); if($h -ne (Get-FileHash -LiteralPath (Join-Path '${cartella.replace(/'/g, "''")}' $e.FullName) -Algorithm SHA256).Hash){ exit 1 } }; if($z.Entries.Count -lt @(Get-ChildItem -LiteralPath '${cartella.replace(/'/g, "''")}' -Recurse -File).Count){ exit 1 } } finally { $z.Dispose() }`,
+    ],
+    { silenzioso: true },
+  ).ok;
+// Uno zip che non torna non deve restare col nome di quello buono.
+if (fattoZip.ok && existsSync(zip) && !zipRiuscito) renameSync(zip, `${zip}.rotto`);
 if (zipRiuscito) {
   console.log(`   ${zip}`);
   console.log(`   ${Math.round(statSync(zip).size / 1024)} KB — e' questo il file da copiare fuori`);

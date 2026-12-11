@@ -1625,7 +1625,7 @@ resta lì a chiedere.
 
 ## Quesiti per i consulenti
 
-* 24/08 — Ogni domanda per Laura, Gianna, Tiziana, l'ASP o le banche va in
+* 24/08 — Ogni domanda per Laura, la consulente del lavoro, la biologa, l'ASP o le banche va in
 `docs/quesiti/QUESITI_CONSULENTI.md` NELLO STESSO MANDATO in cui nasce. Nessun
 importo: il repo è pubblico. Alessio le domande le fa DI PERSONA, quindi serve
 anche una versione stampabile per persona con lo spazio per le risposte.
@@ -1651,3 +1651,5 @@ la finestra intera.
 ⚠️ **E nemmeno «intanto preparo il terreno».** Un terreno preparato per un
 lavoro che non si fa è codice che nessuno chiama, e in questo progetto è
 già stato tolto una volta.
+
+* 10/12 — Food cost e coperti seguono il **giorno dell'incasso** anche per i conti pagati in seguito (confermato da Alessio il 9/12).

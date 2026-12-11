@@ -187,6 +187,7 @@ export function provenienzaImpegno(t) {
   if (!t?.origine_modulo) return null;
   if (t.origine_modulo === "posta") return "nato dalla posta";
   if (t.origine_modulo === "voce") return "nato da una cosa detta a voce";
+  if (t.origine_modulo === "chat_memo") return "nato da una scheda proposta da MEMO in chat";
   if (t.origine_modulo === "fatture_fornitori") return "nato dalle Fatture fornitori";
   return "nato dall'Archivio documenti";
 }

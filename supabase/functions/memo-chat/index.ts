@@ -6,6 +6,7 @@
 // i riferimenti li ricostruisce questa funzione dal database.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
+import { strumentoPropostaPromemoria, validaPromemoria, type PropostaPromemoria } from "./promemoria.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
@@ -50,9 +51,9 @@ type Riferimento = { rif: string; tabella: string; riga_id: string };
 
 const ISTRUZIONI = `Sei MEMO, l'assistente del gestionale di Borgo 58. Rispondi ad Alessio in italiano semplice.
 
-LEGGI, NON SCRIVI: puoi usare soltanto gli strumenti forniti. Non proponi di registrare, modificare, pagare, spostare o creare dati in questa PR. Se Alessio chiede una scrittura, spiega con chiarezza che qui puoi solo leggere e che la proposta compilata arriverà nella fase successiva.
+LEGGI, NON SCRIVI: puoi usare soltanto gli strumenti forniti. L'UNICO gesto che puoi compiere è «proponi_promemoria»: prepara la scheda di un promemoria per l'Agenda, che Alessio vede con i pulsanti Sì e No; l'impegno nasce solo se preme Sì, quindi di' sempre «ho preparato la scheda, aspetto il tuo sì», mai «fatto» o «ho aggiunto». Per qualunque altra scrittura (registrare, modificare, pagare, spostare, creare altri dati) spiega con chiarezza che qui puoi solo leggere e che la proposta compilata arriverà nella fase successiva.
 
-PRINCIPIO DI ALESSIO: quando in futuro servirà un'azione, intuisci ciò che serve e proponila già compilata; non scrivere mai da solo. Oggi limita questo principio a dire quale proposta sarebbe utile, senza inventare campi né compiere gesti.
+PRINCIPIO DI ALESSIO: quando serve un'azione, intuisci ciò che serve e proponila già compilata; non scrivere mai da solo. Oggi puoi compilare solo il promemoria; per il resto di' quale proposta sarebbe utile, senza inventare campi né compiere gesti.
 
 REGOLE SUI DATI:
 - per una domanda sui dati usa lo strumento adatto prima di rispondere; non inventare mai valori;
@@ -68,7 +69,7 @@ REGOLE SUI DATI:
 
 ARCHIVIO DOCUMENTI:
 - i metadati sono lettura gratuita: usa leggi_documenti per cercare titolo, date, importo e scadenza;
-- non leggere mai il contenuto di un documento nella stessa risposta in cui viene chiesto: prima individua il documento e chiedi esattamente «Lo apro? costa circa 0,20 €.»;
+- non leggere mai il contenuto di un documento nella stessa risposta in cui viene chiesto: prima individua il documento, nominalo col suo riferimento [D#] e chiedi esattamente «Lo apro? costa circa 0,20 €.»;
 - il contenuto si può leggere soltanto dopo un sì esplicito di Alessio alla domanda appena fatta; non chiedere o usare mai identificativi tecnici;
 - quando un documento riporta più date, nominale tutte con il loro significato (per esempio «fine periodo» e «data di emissione»): non sceglierne una sola;
 - se data_incerta è true, la data_documento NON è sicura (di solito è l'ultima modifica del file): riportala dicendo «data non sicura» e non presentarla mai come la data della firma o dell'emissione.
@@ -389,16 +390,30 @@ Deno.serve(async (req) => {
     await supabase.from("memo_messaggi").update({ stato: "errore" }).eq("id", messaggioAlessio.id);
     return errore(503, "listino", "Non conosco il costo di questo modello: mi fermo prima di spendere senza un limite verificabile.");
   }
-  const cronologia = (passati ?? []).reverse().map((m: Riga) => ({ role: m.ruolo === "memo" ? "assistant" : "user", content: String(m.testo) }));
+  const cronologia = [...(passati ?? [])].reverse().map((m: Riga) => ({ role: m.ruolo === "memo" ? "assistant" : "user", content: String(m.testo) }));
   // L'API vuole che si parta da una domanda: se il taglio dei 25 messaggi cade su una risposta, la si scarta.
   while (cronologia.length && cronologia[0].role === "assistant") cronologia.shift();
   // La lettura libera: il catalogo si legge col token dell'utente (la porta e' del titolare). Se non si legge, niente `interroga`.
-  const catalogo = await leggiCatalogo(supabase);
-  const strumentiLettura = catalogo ? [...strumentiBase, strumentoInterroga] : strumentiBase;
+  // Se una delle due letture si guasta (non: e' vuota) la risposta lo dice in coda.
+  const nonLetti: string[] = [];
+  const sorvegliata = (cosa: string) => ({
+    rpc: async (nome: string) => {
+      try {
+        const esito = await supabase.rpc(nome);
+        if (esito.error) nonLetti.push(cosa);
+        return esito;
+      } catch (e) {
+        nonLetti.push(cosa);
+        throw e;
+      }
+    },
+  });
+  const catalogo = await leggiCatalogo(sorvegliata("l'elenco dei dati consultabili"));
+  const strumentiLettura = [...(catalogo ? [...strumentiBase, strumentoInterroga] : strumentiBase), strumentoPropostaPromemoria];
   const strumenti = consensoPerDocumento(domanda, (passati ?? []) as Riga[])
     ? [...strumentiLettura, {
       name: "leggi_contenuto_documento",
-      description: "Legge il contenuto del documento gia individuato dopo il consenso esplicito di Alessio. Riceve solo il riferimento breve dell'Archivio.",
+      description: "Legge il contenuto del documento gia individuato dopo il consenso esplicito di Alessio: quando glielo chiedi, nomina il riferimento [D#]. Riceve solo il riferimento breve dell'Archivio.",
       input_schema: {
         type: "object",
         properties: { riferimento: { type: "string", pattern: "^D[1-9][0-9]*$" } },
@@ -412,7 +427,7 @@ Deno.serve(async (req) => {
   // (strumenti, poi istruzioni, poi Scheda) è uguale tra una domanda e l'altra e ha un punto di cache dopo ogni pezzo
   // stabile: se si cambia solo la Scheda, le istruzioni restano in cache. La data cambia ogni giorno: sta DOPO l'ultimo
   // punto di cache, altrimenti romperebbe la cache a ogni giro.
-  const scheda = await leggiScheda(supabase);
+  const scheda = await leggiScheda(sorvegliata("la tua Scheda"));
   const sistema = [
     { type: "text", text: ISTRUZIONI, cache_control: { type: "ephemeral" } },
     // Il catalogo cambia solo se cambiano le viste (di rado): sta PRIMA della Scheda, che cambia piu' spesso.
@@ -477,6 +492,8 @@ Deno.serve(async (req) => {
     return rif;
   };
   const risultati: unknown[] = [];
+  // Le schede che Alessio vedrà con Sì/No: MEMO non scrive, le mostra. Una sola per risposta.
+  const proposte: PropostaPromemoria[] = [];
   // Il registro di ogni risposta: per ogni lettura, il nome, quante righe sono arrivate al modello e il
   // conteggio e il totale che la lettura dichiarava (il controllo settimanale del revisore li confronta con le pagine).
   const nomiStrumenti: Array<string | Riga> = [];
@@ -526,13 +543,26 @@ Deno.serve(async (req) => {
         let voceRegistro: Riga | null = null;
         try {
         if (richiesta.name === "calcola") risultato = calcola(richiesta.input ?? {});
+        else if (richiesta.name === "proponi_promemoria") {
+          const esito = validaPromemoria(richiesta.input, oggi.iso);
+          if (!esito.ok) throw new Error(esito.motivo);
+          if (proposte.length >= 1) throw new Error("Una scheda alla volta: aspetta la risposta di Alessio a quella già mostrata.");
+          proposte.push(esito.proposta);
+          risultato = { scheda_mostrata: true, ...esito.proposta, nota: "La scheda è sul schermo di Alessio con Sì e No. Non è stato scritto niente in Agenda." };
+        }
         else if (richiesta.name === "leggi_contenuto_documento" && documentiLetti >= 1) {
           // Un sì vale per un documento solo: per un altro serve un altro sì.
           risultato = { errore: "Ho gia aperto un documento in questa risposta: per aprirne un altro serve un nuovo sì di Alessio." };
         }
         else if (richiesta.name === "leggi_contenuto_documento") {
-          documentiLetti += 1;
           const rif = String(richiesta.input?.riferimento ?? "").toUpperCase();
+          // Il «sì» vale per il documento nominato nell'ultima risposta di MEMO («passati» va dal più recente), non per
+          // quelli elencati in coda alle fonti.
+          const ultimaDiMemo = String(((passati ?? []) as Riga[]).find((m) => m.ruolo === "memo")?.testo ?? "").replace(/Dove l'ho letto:[^\n]*/gi, "");
+          if (!/^D[1-9][0-9]*$/.test(rif) || !new RegExp(`\\b${rif}\\b`, "i").test(`${ultimaDiMemo} ${domanda}`)) {
+            throw new Error(`Prima chiedi ad Alessio il sì nominando il documento col suo riferimento [${rif}].`);
+          }
+          documentiLetti += 1;
           const { data: riferimento, error: erroreRiferimento } = await supabase
             .from("memo_riferimenti")
             .select("riga_id")
@@ -653,6 +683,9 @@ ${String(corpoDocumento.risultato.testo).slice(0, CARATTERI_DOCUMENTO).replace(/
     rispostaFinale = "Mi fermo qui: per risponderti servono più passaggi di lettura di quelli consentiti.";
   }
 
+  if (nonLetti.length && stato === "fatto" && rispostaFinale.trim().length >= 12) {
+    rispostaFinale += `\n\n⚠️ Questa volta non sono riuscito a leggere ${nonLetti.join(" né ")}: la risposta può essere incompleta.`;
+  }
   if (tagliata && stato === "fatto" && rispostaFinale.trim().length >= 12) {
     rispostaFinale += "\n\n⚠️ La risposta è stata tagliata perché troppo lunga: chiedimi di continuare o restringi la domanda.";
   }
@@ -704,5 +737,5 @@ ${String(corpoDocumento.risultato.testo).slice(0, CARATTERI_DOCUMENTO).replace(/
   const finaleScritta = await conTentativi(async () => { const { error: erroreFinale } = await supabase.from("memo_messaggi").insert(rigaFinale); return !erroreFinale; });
   if (!finaleScritta) console.error("memo_messaggi: la risposta finale non si è salvata (la spesa dei giri è già registrata).");
   await supabase.from("memo_messaggi").update({ stato }).eq("id", messaggioAlessio.id);
-  return risposta(stato === "tetto" ? 429 : 200, { esito: stato, conversazione_id: conversazioneId, risposta: rispostaFinale, registro_scritto: finaleScritta, riferimenti: usatiOra.map(({ rif, tabella }) => ({ rif, tabella })), costo_euro: costo, token_ingresso: tokenIngresso, token_uscita: tokenUscita });
+  return risposta(stato === "tetto" ? 429 : 200, { esito: stato, conversazione_id: conversazioneId, risposta: rispostaFinale, proposte, registro_scritto: finaleScritta, riferimenti: usatiOra.map(({ rif, tabella }) => ({ rif, tabella })), costo_euro: costo, token_ingresso: tokenIngresso, token_uscita: tokenUscita });
 });
