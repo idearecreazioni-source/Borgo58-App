@@ -5,7 +5,7 @@ import {
   daRipetere,
   oreAvviso,
   avvisoCopiaFallita,
-  avvisoCopiaVecchia,
+  avvisoCopiaVecchia, avvisoSeraSaltata,
   etaAParole,
   mandaTelegram,
   ultimeRighe,
@@ -202,5 +202,16 @@ describe("i dettagli che contano", () => {
     }
     // Il senso dell'errore resta leggibile.
     expect(t).toContain("password authentication failed");
+  });
+});
+
+describe("la copia di ieri sera (revisione del 9/12)", () => {
+  const copia = (g, h) => ({ nome: "x", quando: new Date(2026, 11, g, h, 30) });
+  it("avvisa al mattino se l'ultima è dell'altroieri", () => {
+    expect(avvisoSeraSaltata(copia(8, 21), new Date(2026, 11, 10, 10))).toContain("ieri sera");
+  });
+  it("tace se quella di ieri c'è, o se è ancora presto", () => {
+    expect(avvisoSeraSaltata(copia(9, 21), new Date(2026, 11, 10, 10))).toBeNull();
+    expect(avvisoSeraSaltata(copia(8, 21), new Date(2026, 11, 10, 7))).toBeNull();
   });
 });
