@@ -468,6 +468,10 @@ describe("una mail riletta e le proposte che ha già (11/12/2026)", () => {
       expect(cosaFareConLeProposte([vecchia], nuova).scrivi).toBe(false);
     }
   });
+  it("giro interrotto e proposta già decisa: la vecchia «niente» si chiude lo stesso", () => {
+    const fatta = { id: "a", tipo: "registra_fattura", stato: "fatta" };
+    expect(cosaFareConLeProposte([niente, fatta], nuova)).toEqual({ scrivi: false, ritirare: ["n1"] });
+  });
   it("giro interrotto: le nuove ci sono già, la vecchia «niente» si chiude", () => {
     const scritta = { id: "a", tipo: "registra_fattura", stato: "proposta" };
     expect(cosaFareConLeProposte([niente, scritta], nuova)).toEqual({ scrivi: false, ritirare: ["n1"] });

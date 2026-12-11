@@ -982,6 +982,6 @@ export function cosaFareConLeProposte(giaScritte, nuove) {
   // Bloccano solo le proposte vere: una «niente» chiusa da un giro di prima
   // non deve impedire a quello dopo di trovare la fattura.
   const scrivi = nuove.length > 0 && giaScritte.every((a) => a.tipo === "nessuna");
-  const superate = scrivi || giaScritte.some((a) => a.tipo !== "nessuna" && a.stato === "proposta");
+  const superate = scrivi || giaScritte.some((a) => a.tipo !== "nessuna");
   return { scrivi, ritirare: superate ? nienteAperte : [] };
 }
