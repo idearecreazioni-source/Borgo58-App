@@ -1210,7 +1210,7 @@ export default function PostaInArrivo() {
           <ul className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 divide-y divide-b58-charcoal/10 overflow-hidden">
             {visibili.map(({ m, lettura, stato }) => {
               const testa = testaDellaMail(m);
-              const casella = etichettaCasella(m.casella);
+              const casella = etichettaCasella(m.casella, entities?.srls?.pec);
               const aperta = aperte.has(m.id);
               return (
                 <li key={m.id} className={aperta ? "bg-b58-cream-dark/40" : ""}>

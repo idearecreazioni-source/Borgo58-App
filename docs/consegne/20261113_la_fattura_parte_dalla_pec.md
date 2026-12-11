@@ -79,7 +79,7 @@ Niente di nuovo. Il rovesciamento della decisione del 14/08 (Fatture in Cloud) �
 1. Le migrazioni `20261113000002`, `03`, `04` e `05`.
 2. `npm run funzione -- operazioni-atomiche --conferma` e `npm run funzione -- fattura-spedisci --conferma`.
 3. Approve and deploy.
-4. **Alessio** mette nei Secrets di Supabase (work) `PEC_UTENTE` (borgo58@pec.it) e `PEC_PASSWORD`: io non la vedo mai. Poi preme «Prova la PEC».
+4. **Alessio** mette nei Secrets di Supabase (work) `PEC_UTENTE` (l'indirizzo della PEC della società) e `PEC_PASSWORD`: io non la vedo mai. Poi preme «Prova la PEC».
 5. Prima fattura vera solo dopo le risposte di Laura (aliquote, scontrino e fattura, regime RF01). Le ricevute dello SdI le leggerà il pezzo 4.
 
 ## Dopo i Controlli (13/11)
