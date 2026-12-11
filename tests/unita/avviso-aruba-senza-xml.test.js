@@ -63,7 +63,7 @@ describe("riconoscere l'avviso di Aruba", () => {
 
   it("altro oggetto di Aruba (sicurezza) o altro mittente: no", () => {
     expect(eAvvisoArubaFattura({ mittente: MITTENTE, oggetto: "Hai disattivato la verifica in 2 passaggi" })).toBe(false);
-    expect(eAvvisoArubaFattura({ mittente: "borgo58@pec.it", oggetto: OGGETTO })).toBe(false);
+    expect(eAvvisoArubaFattura({ mittente: "societa@pec.example", oggetto: OGGETTO })).toBe(false);
     expect(eAvvisoArubaFattura({ mittente: "posta-certificata@pec.aruba.it", oggetto: "POSTA CERTIFICATA: Invio File 18141078362" })).toBe(false);
   });
 });

@@ -364,7 +364,7 @@ export function senzaArchiviareLeGiaRegistrate(azioni, allegati, giaRegistrate) 
 
 /**
  * Cosa dire nella testata di una mail con una fattura elettronica (11/11/2026:
- * di una PEC dello SdI si vedevano solo «borgo58@pec.it» e «Invio File
+ * di una PEC dello SdI si vedevano solo l'indirizzo della società e «Invio File
  * 18141078362»). Si legge dalle proposte costruite dal codice: chi ha fatto
  * la fattura, il numero e il totale. Null se la mail non porta una fattura.
  *
@@ -446,7 +446,7 @@ const PER_CONTO_DI = /Per conto di:[ \t]*/i;
  *
  * La busta di Aruba dice, su una riga: `il messaggio con oggetto "…" è
  * stato inviato da "X" ed indirizzato a:`. X è l'indirizzo
- * («"borgo58@pec.it"») oppure, per lo SdI, «"Per conto di:
+ * («"nome@pec.it"») oppure, per lo SdI, «"Per conto di:
  * sdi01@pec.fatturapa.it" <posta-certificata@…>»: in quel caso vale
  * l'indirizzo dopo «Per conto di:».
  *
@@ -607,23 +607,29 @@ export function testaDellaMail({ mittente = null, oggetto = null, testo = null }
 // --- la casella --------------------------------------------------------------
 
 /** Le caselle del gestionale si mostrano col nome vero, non con l'indirizzo tecnico. */
-const NOMI_CASELLE = { pec: "borgo58@pec.it" };
+const NOMI_CASELLE = { pec: "PEC della società" };
 
 /**
  * Il nome della casella da mostrare. La posta arriva a un indirizzo tecnico
  * del servizio di ricezione (`pec@….resend.app`): a schermo si mostra
- * quello vero (Alessio, 08/11: «borgo58@pec.it» per intero), oppure solo la
+ * quello vero (Alessio, 08/11: la PEC per intero), oppure solo la
  * parte prima della chiocciola per le caselle senza un nome fissato.
  *
+ * L'indirizzo della PEC non sta nel codice (il repo è pubblico): è il campo
+ * «PEC della società», e lo passa chi chiama. Senza, si mostra il nome.
+ *
  * @param {string} casella
+ * @param {string|null} [indirizzoPec] la PEC scritta nei dati della società
  * @returns {string}
  */
-export function etichettaCasella(casella) {
+export function etichettaCasella(casella, indirizzoPec = null) {
   const c = String(casella ?? "").trim();
   const at = c.indexOf("@");
   if (at <= 0) return c;
   const locale = c.slice(0, at).toLowerCase();
   if (!/\.resend\.app$/i.test(c)) return c;
+  const pec = String(indirizzoPec ?? "").trim();
+  if (locale === "pec" && pec) return pec;
   // Object.hasOwn: «constructor@…» non deve pescare nel prototipo.
   return Object.hasOwn(NOMI_CASELLE, locale) ? NOMI_CASELLE[locale] : `${locale}@`;
 }

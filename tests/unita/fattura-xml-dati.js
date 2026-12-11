@@ -15,7 +15,7 @@ export const SOCIETA = {
   rea_numero: "123456",
   capitale_sociale: 1000,
   socio_unico: "SU",
-  pec: "borgo58@pec.it",
+  pec: "societa@pec.example",
   iban: "IT60X0542811101000000123456",
 };
 
