@@ -42,6 +42,8 @@ name: Cancello della filiera
 #    finire in `startup_failure`, controllare prima quella regola.
 on:
   pull_request_target:
+    # `edited`: se una proposta cambia base dopo l'apertura il cancello rigira.
+    types: [opened, synchronize, reopened, edited]
     branches: [master, slave]
 
 permissions:
@@ -154,6 +156,6 @@ jobs:
           {
             echo "### Cancello della filiera: superato"
             echo ""
-            echo "- proposta: `$TESTA` verso `$BASE`"
+            echo "- proposta: \`$TESTA\` verso \`$BASE\`"
             echo "- definizione del controllo: letta dalla base, non dalla proposta"
           } >> "$GITHUB_STEP_SUMMARY"
