@@ -33,19 +33,14 @@ name: Cancello della filiera
 #    repository. Per questo qui dentro NON si fa `checkout` della proposta e
 #    non si esegue NIENTE che venga dal ramo proposto — si leggono solo
 #    metadati. I permessi sono di sola lettura, dichiarati sul lavoro.
-# ⚠️ PERCHE' IN QUESTO MOMENTO CI SONO TUTTI E DUE I TRIGGER. Il file che
-#    GitHub legge per `pull_request` sta nella PROPOSTA; quello che legge per
-#    `pull_request_target` sta nella BASE. Passando dall'uno all'altro in una
-#    sola mossa, la proposta che fa il cambio non troverebbe NESSUNO dei due
-#    — la sua versione non ha piu' il primo, la base non ha ancora il secondo
-#    — e il controllo obbligatorio non riporterebbe mai: tutto bloccato.
-#    🔴 Finche' durano tutti e due, il cancello NON si indebolisce: entrambi
-#    i giri portano lo stesso nome e devono essere verdi tutti e due, e
-#    quello letto dalla base non e' falsificabile. `pull_request` si toglie
-#    con la proposta successiva, quando la base avra' gia' il secondo.
+# ⚠️ DALL'11/12/2026 SOLO `pull_request_target`. Il vecchio trigger
+#    `pull_request` e' stato tolto: leggeva il file dalla proposta, quindi
+#    non era un cancello affidabile. Dal 02/12/2026 GitHub blocca di
+#    default `pull_request_target` sui repository pubblici: per questo nelle
+#    impostazioni del repository c'e' una regola «Cancello della filiera»
+#    (Actions > Policies) limitata a QUESTO file. Se il cancello torna a
+#    finire in `startup_failure`, controllare prima quella regola.
 on:
-  pull_request:
-    branches: [master, slave]
   pull_request_target:
     branches: [master, slave]
 
