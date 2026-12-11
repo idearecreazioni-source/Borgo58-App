@@ -9,6 +9,7 @@ import {
   eFatturaPA,
   eGestorePec,
   eRicevutaPec,
+  cosaFareConLeProposte,
   etichettaCasella,
   mittenteReale,
   oggettoPulito,
@@ -441,5 +442,31 @@ describe("«Per conto di» vale solo se è tutto quello che c'è fra le virgolet
   it("senza il blocco inglese basta quello italiano", () => {
     const b = busta('"Per conto di: sdi01@pec.fatturapa.it" <posta-certificata@pec.aruba.it>');
     expect(vieneDalloSdi({ ...b, testo: b.testo.split("-- Certified mail message --")[0] })).toBe(true);
+  });
+});
+
+describe("una mail riletta e le proposte che ha già (11/12/2026)", () => {
+  const niente = { id: "n1", tipo: "nessuna", stato: "proposta" };
+  const nuova = [{ tipo: "registra_fattura" }];
+
+  it("la «niente» ancora da decidere si sostituisce", () => {
+    expect(cosaFareConLeProposte([niente], nuova)).toEqual({ scrivi: true, ritirare: ["n1"] });
+  });
+  it("senza proposte di prima si scrive, e senza proposte nuove la vecchia resta", () => {
+    expect(cosaFareConLeProposte([], nuova)).toEqual({ scrivi: true, ritirare: [] });
+    expect(cosaFareConLeProposte([niente], [])).toEqual({ scrivi: false, ritirare: [] });
+  });
+  it("una proposta vera, o una «niente» già decisa, non si raddoppiano", () => {
+    for (const vecchia of [
+      { id: "a", tipo: "registra_fattura", stato: "proposta" },
+      { id: "b", tipo: "registra_fattura", stato: "rifiutata" },
+      { id: "c", tipo: "nessuna", stato: "rifiutata" },
+    ]) {
+      expect(cosaFareConLeProposte([vecchia], nuova).scrivi).toBe(false);
+    }
+  });
+  it("giro interrotto: le nuove ci sono già, la vecchia «niente» si chiude", () => {
+    const scritta = { id: "a", tipo: "registra_fattura", stato: "proposta" };
+    expect(cosaFareConLeProposte([niente, scritta], nuova)).toEqual({ scrivi: false, ritirare: ["n1"] });
   });
 });

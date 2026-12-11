@@ -960,3 +960,26 @@ export function correggiSenzaFattura({
     avvisoAruba: null,
   };
 }
+
+// --- la mail riletta ----------------------------------------------------------
+
+/**
+ * Cosa fare delle proposte di una mail che ne ha già (11/12/2026: la fattura
+ * Deghi non si poteva registrare). Una mail riletta non propone due volte;
+ * ma una «Niente da fare» ancora da decidere non è una proposta da difendere:
+ * se la rilettura trova di meglio, la sostituisce.
+ *
+ * `ritirare` si chiude DOPO aver scritto le nuove. Vale anche quando le
+ * nuove ci sono già (giro di prima interrotto a metà).
+ *
+ * @param {Array<{id: string, tipo: string, stato: string}>} giaScritte
+ * @param {Array<{tipo?: string}>} nuove
+ * @returns {{scrivi: boolean, ritirare: string[]}}
+ */
+export function cosaFareConLeProposte(giaScritte, nuove) {
+  const aperta = (a) => a.tipo === "nessuna" && a.stato === "proposta";
+  const nienteAperte = giaScritte.filter(aperta).map((a) => a.id);
+  const scrivi = nuove.length > 0 && nienteAperte.length === giaScritte.length;
+  const superate = scrivi || giaScritte.some((a) => a.tipo !== "nessuna" && a.stato === "proposta");
+  return { scrivi, ritirare: superate ? nienteAperte : [] };
+}
