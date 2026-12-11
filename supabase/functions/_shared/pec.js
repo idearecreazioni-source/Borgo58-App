@@ -979,7 +979,9 @@ export function correggiSenzaFattura({
 export function cosaFareConLeProposte(giaScritte, nuove) {
   const aperta = (a) => a.tipo === "nessuna" && a.stato === "proposta";
   const nienteAperte = giaScritte.filter(aperta).map((a) => a.id);
-  const scrivi = nuove.length > 0 && nienteAperte.length === giaScritte.length;
+  // Bloccano solo le proposte vere: una «niente» chiusa da un giro di prima
+  // non deve impedire a quello dopo di trovare la fattura.
+  const scrivi = nuove.length > 0 && giaScritte.every((a) => a.tipo === "nessuna");
   const superate = scrivi || giaScritte.some((a) => a.tipo !== "nessuna" && a.stato === "proposta");
   return { scrivi, ritirare: superate ? nienteAperte : [] };
 }

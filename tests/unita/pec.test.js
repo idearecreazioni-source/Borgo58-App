@@ -456,11 +456,14 @@ describe("una mail riletta e le proposte che ha già (11/12/2026)", () => {
     expect(cosaFareConLeProposte([], nuova)).toEqual({ scrivi: true, ritirare: [] });
     expect(cosaFareConLeProposte([niente], [])).toEqual({ scrivi: false, ritirare: [] });
   });
-  it("una proposta vera, o una «niente» già decisa, non si raddoppiano", () => {
+  it("due riletture: la «niente» chiusa dalla prima non blocca la seconda", () => {
+    const chiusa = { id: "n0", tipo: "nessuna", stato: "rifiutata" };
+    expect(cosaFareConLeProposte([chiusa, niente], nuova)).toEqual({ scrivi: true, ritirare: ["n1"] });
+  });
+  it("una proposta vera, anche già decisa, non si raddoppia", () => {
     for (const vecchia of [
       { id: "a", tipo: "registra_fattura", stato: "proposta" },
       { id: "b", tipo: "registra_fattura", stato: "rifiutata" },
-      { id: "c", tipo: "nessuna", stato: "rifiutata" },
     ]) {
       expect(cosaFareConLeProposte([vecchia], nuova).scrivi).toBe(false);
     }

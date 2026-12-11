@@ -1317,7 +1317,8 @@ export default function PostaInArrivo() {
     const daDecidere = (m.azioni ?? []).filter((a) => a.stato === "proposta" && a.tipo !== "nessuna");
     const decise = (m.azioni ?? []).filter((a) => a.tipo !== "nessuna" && a.stato !== "proposta");
     // Una «niente» chiusa e superata da altre proposte (mail riletta) non si ripete.
-    const superata = daDecidere.length + decise.length > 0;
+    const superata =
+      daDecidere.length + decise.length > 0 || (m.azioni ?? []).some((a) => a.tipo === "nessuna" && a.stato === "proposta");
     const niente = (m.azioni ?? []).filter((a) => a.tipo === "nessuna" && !(superata && a.stato === "rifiutata"));
     const nota =
       m.stato === "da_leggere" || stato === "filtrata" || stato === "sicurezza" ? null : notaInChiaro(m.lettura_note);
