@@ -66,7 +66,7 @@ dal server**. L'app di Aruba invece le protegge, mostra le ricevute e le
 manda come PEC vere.
 
 Aggiungere la seconda PEC: **app Aruba PEC → menù → gestione delle caselle
-→ aggiungi**, poi indirizzo e password di `borgo58@pec.it` (in cassaforte;
+→ aggiungi**, poi indirizzo e password della PEC della società (in cassaforte;
 se manca, si rigenera da `areaclienti.pec.it`).
 
 Per le caselle **non** PEC dentro Gmail: *foto profilo → Aggiungi un altro

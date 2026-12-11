@@ -3949,7 +3949,7 @@ quando questa sezione è stata scritta.
 
 3. **Cosa si decide adesso** (Alessio, 13/11/2026, piano
    PIANO_fatture_emesse_13-11.md approvato). work costruisce il file della
-   fattura e lo spedisce dalla PEC borgo58@pec.it allo SDI. Pezzo 1 di 5:
+   fattura e lo spedisce dalla PEC della società allo SDI. Pezzo 1 di 5:
    l'archivio (20261113000002).
 
 4. **Perché la ragione di allora non vale più.** Fatture in Cloud non è mai

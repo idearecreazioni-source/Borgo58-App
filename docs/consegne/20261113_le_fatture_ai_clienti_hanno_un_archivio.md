@@ -2,7 +2,7 @@
 
 Commit sotto questa consegna: `ecf52b55` (il lavoro è in `24a39749`; poi `3c3d53f4` rigenera l'indice dei rovesciamenti e `ecf52b55` aggiunge la dichiarazione per la rete dei portieri). Migrazione `20261113000002_le_fatture_ai_clienti_hanno_un_archivio`.
 
-Piano approvato da Alessio il 13/11/2026 («Sì, approvo»): work emette le fatture ai clienti e le spedisce dalla PEC borgo58@pec.it allo SDI. Abbonamento Aruba FE Base, quindi niente invio da programmi. Emette solo la S.r.l.s. Nel 2026 non ci saranno fatture: la prima sarà la 1/2027.
+Piano approvato da Alessio il 13/11/2026 («Sì, approvo»): work emette le fatture ai clienti e le spedisce dalla PEC della società allo SDI. Abbonamento Aruba FE Base, quindi niente invio da programmi. Emette solo la S.r.l.s. Nel 2026 non ci saranno fatture: la prima sarà la 1/2027.
 
 ## Cosa entra
 - **`entities`**: colonne facoltative per i dati che una fattura pretende. Sono sede (indirizzo, CAP, comune, provincia, nazione), REA (ufficio e numero), capitale sociale, socio unico (SU/SM), PEC e IBAN. Ogni forma è controllata e ha la sua frase in italiano. Su work oggi sono vuote, come anche `vat_number`: le compila Alessio nel pezzo 2.

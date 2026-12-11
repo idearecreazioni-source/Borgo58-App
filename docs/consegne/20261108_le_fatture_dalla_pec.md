@@ -20,7 +20,7 @@ Migrazione `20261108000001_la_fattura_dalla_pec`. È il rilascio di «fatture da
   - dice «è già registrata» quando la fattura c'è già;
   - non fa doppioni di proposte.
 - **operazioni-atomiche:** ammette `registra_fattura_dalla_posta`.
-- **Pagina Posta:** mostra il mittente vero, l'oggetto pulito, la casella («a borgo58@pec.it») e i tasti «Registra la fattura n. X» / «Non registrarla».
+- **Pagina Posta:** mostra il mittente vero, l'oggetto pulito, la casella («a» e l'indirizzo della PEC della società) e i tasti «Registra la fattura n. X» / «Non registrarla».
 
 ## Controlli
 - **Verifica dentro la migrazione** (si annulla da sola), con 8 prove:
