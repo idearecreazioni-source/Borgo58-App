@@ -9,6 +9,7 @@ import {
   eFatturaPA,
   eGestorePec,
   eRicevutaPec,
+  cosaFareConLeProposte,
   etichettaCasella,
   mittenteReale,
   oggettoPulito,
@@ -443,5 +444,38 @@ describe("«Per conto di» vale solo se è tutto quello che c'è fra le virgolet
   it("senza il blocco inglese basta quello italiano", () => {
     const b = busta('"Per conto di: sdi01@pec.fatturapa.it" <posta-certificata@pec.aruba.it>');
     expect(vieneDalloSdi({ ...b, testo: b.testo.split("-- Certified mail message --")[0] })).toBe(true);
+  });
+});
+
+describe("una mail riletta e le proposte che ha già (11/12/2026)", () => {
+  const niente = { id: "n1", tipo: "nessuna", stato: "proposta" };
+  const nuova = [{ tipo: "registra_fattura" }];
+
+  it("la «niente» ancora da decidere si sostituisce", () => {
+    expect(cosaFareConLeProposte([niente], nuova)).toEqual({ scrivi: true, ritirare: ["n1"] });
+  });
+  it("senza proposte di prima si scrive, e senza proposte nuove la vecchia resta", () => {
+    expect(cosaFareConLeProposte([], nuova)).toEqual({ scrivi: true, ritirare: [] });
+    expect(cosaFareConLeProposte([niente], [])).toEqual({ scrivi: false, ritirare: [] });
+  });
+  it("due riletture: la «niente» chiusa dalla prima non blocca la seconda", () => {
+    const chiusa = { id: "n0", tipo: "nessuna", stato: "rifiutata" };
+    expect(cosaFareConLeProposte([chiusa, niente], nuova)).toEqual({ scrivi: true, ritirare: ["n1"] });
+  });
+  it("una proposta vera, anche già decisa, non si raddoppia", () => {
+    for (const vecchia of [
+      { id: "a", tipo: "registra_fattura", stato: "proposta" },
+      { id: "b", tipo: "registra_fattura", stato: "rifiutata" },
+    ]) {
+      expect(cosaFareConLeProposte([vecchia], nuova).scrivi).toBe(false);
+    }
+  });
+  it("giro interrotto e proposta già decisa: la vecchia «niente» si chiude lo stesso", () => {
+    const fatta = { id: "a", tipo: "registra_fattura", stato: "fatta" };
+    expect(cosaFareConLeProposte([niente, fatta], nuova)).toEqual({ scrivi: false, ritirare: ["n1"] });
+  });
+  it("giro interrotto: le nuove ci sono già, la vecchia «niente» si chiude", () => {
+    const scritta = { id: "a", tipo: "registra_fattura", stato: "proposta" };
+    expect(cosaFareConLeProposte([niente, scritta], nuova)).toEqual({ scrivi: false, ritirare: ["n1"] });
   });
 });

@@ -45,6 +45,7 @@ import {
   correggiSenzaFattura,
   daAprireComeXml,
   eRicevutaPec,
+  cosaFareConLeProposte,
   etichettaCasella,
   ibanDellaFattura,
   proposteDaFattura,
@@ -1420,19 +1421,30 @@ async function leggiLaPosta() {
       // ⚠️ Una mail riletta dopo un guasto (le proposte scritte, ma la mail
       //    rimasta «da leggere») non deve proporre tutto due volte: un
       //    secondo «Registra la fattura» è peggio di un secondo «Archivia».
-      //    Se ha già delle proposte, non se ne scrivono altre.
-      const giaProposte = await db(`posta_azioni?posta_id=eq.${m.id}&select=id&limit=1`);
+      //    Se ha già delle proposte, non se ne scrivono altre. Fa eccezione
+      //    la «Niente da fare» ancora da decidere, che si sostituisce
+      //    (`cosaFareConLeProposte`).
+      const giaProposte = await db(`posta_azioni?posta_id=eq.${m.id}&select=id,tipo,stato`);
       if (!giaProposte.ok) throw new Error(`non riesco a leggere le proposte già fatte (${giaProposte.status})`);
-      const ciSonoGia = ((await giaProposte.json()) as unknown[]).length > 0;
-      if (azioni.length && !ciSonoGia) {
+      const { scrivi, ritirare } = cosaFareConLeProposte(await giaProposte.json(), azioni);
+      if (scrivi) {
         const scritte = await db("posta_azioni", { method: "POST", body: JSON.stringify(azioni) });
         if (!scritte.ok) throw new Error(`proposte non scritte (${scritte.status})`);
+      }
+      // Dopo le nuove, mai prima: se la scrittura fallisce resta la vecchia.
+      // Il filtro sullo stato lascia stare quella decisa nel frattempo.
+      if (ritirare.length) {
+        const ritirate = await db(`posta_azioni?id=in.(${ritirare.join(",")})&stato=eq.proposta`, {
+          method: "PATCH",
+          body: JSON.stringify({ stato: "rifiutata", decisa_il: new Date().toISOString() }),
+        });
+        if (!ritirate.ok) throw new Error(`la vecchia «niente da fare» non si è chiusa (${ritirate.status})`);
       }
       // Una fattura da scaricare da Aruba si dice anche sul telefono: se
       // nessuno apre la Posta, nessuno la registra. Solo quando la proposta
       // nasce adesso: una mail riletta non squilla due volte. Si aggiunge
       // all'elenco solo dopo che la mail è passata fra le proposte, qui sotto.
-      const squilla = Boolean(corretta.avvisoAruba && azioni.length && !ciSonoGia);
+      const squilla = Boolean(corretta.avvisoAruba && scrivi);
 
       const lettura = await db(`posta_ricevuta?id=eq.${m.id}`, {
         method: "PATCH",
