@@ -734,11 +734,15 @@ export function qtaConUnita(valore, unita) {
   return `${formatQta(n)} ${unita ?? ""}`.trim();
 }
 
+// Una data senza ora («AAAA-MM-GG») è la mezzanotte di Greenwich: si legge in UTC,
+// altrimenti su un telefono a ovest di Greenwich diventa il giorno prima.
+// Un istante con l'ora si legge sul calendario italiano, ovunque sia il telefono.
 export const formatDate = (value) =>
   value
-    ? new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" }).format(
-        new Date(value)
-      )
+    ? new Intl.DateTimeFormat("it-IT", {
+        dateStyle: "medium",
+        timeZone: /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? "UTC" : "Europe/Rome",
+      }).format(new Date(value))
     : "—";
 
 // ---------------------------------------------------------------------
@@ -770,7 +774,16 @@ export const formatDate = (value) =>
 // giorni di calendario, non di serate. *Uniformarle alla serata sarebbe un
 // difetto, non una pulizia* — ed è scritto qui perché il prossimo che passa
 // non lo faccia credendo di sistemare una dimenticanza.
-export const dataLocale = (d = new Date()) =>
+// Il giorno di oggi a Roma, come Date a mezzogiorno: il fuso del telefono non sposta la data.
+export const giornoDiRoma = (adesso = new Date()) => {
+  const [a, m, g] = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" })
+    .format(adesso)
+    .split("-")
+    .map(Number);
+  return new Date(a, m - 1, g, 12);
+};
+
+export const dataLocale = (d = giornoDiRoma()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export const oggiLocale = () => dataLocale();
@@ -784,14 +797,14 @@ export const oggiLocale = () => dataLocale();
 export const giorniDaOggi = (data, oggi = oggiLocale()) =>
   Math.round((Date.parse(`${data}T12:00:00Z`) - Date.parse(`${oggi}T12:00:00Z`)) / 86400000);
 
-export const meseLocale = (d = new Date()) => dataLocale(d).slice(0, 7);
+export const meseLocale = (d = giornoDiRoma()) => dataLocale(d).slice(0, 7);
 
 // Primo giorno del mese corrente, in locale.
-export const primoDelMeseLocale = (d = new Date()) =>
+export const primoDelMeseLocale = (d = giornoDiRoma()) =>
   dataLocale(new Date(d.getFullYear(), d.getMonth(), 1));
 
 // Data fra N giorni (N negativo = indietro), in locale.
-export const traGiorniLocale = (giorni, d = new Date()) => {
+export const traGiorniLocale = (giorni, d = giornoDiRoma()) => {
   const data = new Date(d);
   data.setDate(data.getDate() + giorni);
   return dataLocale(data);

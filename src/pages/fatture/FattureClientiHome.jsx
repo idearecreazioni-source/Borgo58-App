@@ -13,7 +13,7 @@
 //    il totale della fattura è quello pagato, e l'IVA si scorpora
 //    (totaliFattura con prezziIvati, uguale a totali_fattura() nel database).
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ALIQUOTE_IVA_FATTURA,
@@ -817,8 +817,12 @@ export default function FattureClientiHome() {
   const [esitoInvio, setEsitoInvio] = useState(null); // la frase dopo una spedizione
   const [mandando, setMandando] = useState(null); // id della «da inviare» che sta ripartendo
 
+  // Due riletture ravvicinate: vale solo l'ultima.
+  const letturaFatture = useRef(0);
   async function leggiFatture() {
-    setFatture(await listFattureEmesse());
+    const mia = ++letturaFatture.current;
+    const righe = await listFattureEmesse();
+    if (mia === letturaFatture.current) setFatture(righe);
   }
   async function leggiClienti() {
     setClienti(await listClientiFattura());
@@ -876,9 +880,13 @@ export default function FattureClientiHome() {
   const [daEmettere, setDaEmettere] = useState(null);
   useEffect(() => {
     // Se la lettura fallisce lo dice il riquadro qui sotto, e il resto della pagina funziona.
+    let superata = false;
     contiConFatturaDaEmettere()
-      .then(setDaEmettere)
-      .catch(() => setDaEmettere(NON_LETTO));
+      .then((c) => !superata && setDaEmettere(c))
+      .catch(() => !superata && setDaEmettere(NON_LETTO));
+    return () => {
+      superata = true;
+    };
   }, [fatture]);
 
   const fatturaAperta = aperta && aperta !== "nuova" ? fatture.find((f) => f.id === aperta) : null;
