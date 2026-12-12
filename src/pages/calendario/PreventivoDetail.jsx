@@ -291,7 +291,7 @@ export default function PreventivoDetail() {
     return (
       <div className="max-w-3xl mx-auto">
         <p className="testo-sala-grande text-b58-terracotta-dark-testo bg-b58-terracotta/10 rounded-lg px-3 py-2">{errore}</p>
-        <button onClick={carica} className="underline testo-sala mt-2">
+        <button onClick={carica} className="tocco-testo underline testo-sala mt-2">
           Riprova
         </button>
       </div>
@@ -320,7 +320,7 @@ export default function PreventivoDetail() {
             type="button"
             onClick={() => setVista(VISTA_CLIENTE)}
             disabled={salvando}
-            className={`rounded-full testo-sala px-3 py-1.5 ${
+            className={`tocco-bottone rounded-full testo-sala px-3 py-1.5 ${
               vista === VISTA_CLIENTE ? "bg-b58-parchment text-b58-charcoal" : "text-b58-charcoal-soft"
             }`}
           >
@@ -330,7 +330,7 @@ export default function PreventivoDetail() {
             type="button"
             onClick={() => setVista(VISTA_COSTO)}
             disabled={salvando}
-            className={`rounded-full testo-sala px-3 py-1.5 ${
+            className={`tocco-bottone rounded-full testo-sala px-3 py-1.5 ${
               vista === VISTA_COSTO ? "bg-b58-azione text-b58-sul-colore" : "text-b58-charcoal-soft"
             }`}
           >
@@ -348,6 +348,7 @@ export default function PreventivoDetail() {
       {/* Intestazione: uguale nelle due viste */}
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mt-3 mb-6">
         <input
+          aria-label="Nome del cliente"
           value={prev.cliente_nome}
           onChange={(e) => setPrev({ ...prev, cliente_nome: e.target.value })}
           onBlur={(e) => salva({ cliente_nome: e.target.value })}
@@ -359,8 +360,9 @@ export default function PreventivoDetail() {
             persone e telefono si dividono lo spazio che resta. */}
         <div className="riga-campi mt-4">
           <div>
-            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1">Data</label>
+            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1" htmlFor="pv-data">Data</label>
             <input
+              id="pv-data"
               type="date"
               value={prev.data_evento ?? ""}
               onChange={(e) => salva({ data_evento: e.target.value })}
@@ -372,8 +374,9 @@ export default function PreventivoDetail() {
                 quando arrivano, e inventarla lo metterebbe a un orario che
                 nessuno ha detto. Fino al blocco 4 questo campo non esisteva
                 da nessuna parte — e il rifiuto sarebbe stato un vicolo cieco. */}
-            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1">Ora</label>
+            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1" htmlFor="pv-ora">Ora</label>
             <input
+              id="pv-ora"
               type="time"
               value={(prev.ora_evento ?? "").slice(0, 5)}
               onChange={(e) => salva({ ora_evento: e.target.value || null })}
@@ -381,8 +384,9 @@ export default function PreventivoDetail() {
             />
           </div>
           <div className="cella-media">
-            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1">Persone</label>
+            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1" htmlFor="pv-persone">Persone</label>
             <input
+              id="pv-persone"
               type="number"
               min="1"
               value={prev.persone}
@@ -395,10 +399,11 @@ export default function PreventivoDetail() {
             {/* 🔴 Senza questa data il foglio NON si produce: un preventivo
                 senza scadenza resta valido per sempre in mano a chi lo
                 riceve. Il rifiuto arriva dal database, non da qui. */}
-            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1">
+            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1" htmlFor="pv-valido">
               Valido fino al
             </label>
             <input
+              id="pv-valido"
               type="date"
               value={prev.valido_fino_al ?? ""}
               onChange={(e) => salva({ valido_fino_al: e.target.value || null })}
@@ -406,8 +411,9 @@ export default function PreventivoDetail() {
             />
           </div>
           <div className="cella-larga">
-            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1">Telefono</label>
+            <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1" htmlFor="pv-telefono">Telefono</label>
             <input
+              id="pv-telefono"
               value={prev.cliente_telefono ?? ""}
               onChange={(e) => setPrev({ ...prev, cliente_telefono: e.target.value })}
               onBlur={(e) => salva({ cliente_telefono: e.target.value })}
@@ -448,7 +454,7 @@ export default function PreventivoDetail() {
               type="button"
               onClick={preparaFoglio}
               disabled={inCorso !== ""}
-              className="rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
+              className="tocco-bottone rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
             >
               {inCorso === "foglio" ? "…" : "Prepara il foglio"}
             </button>
@@ -456,7 +462,7 @@ export default function PreventivoDetail() {
               type="button"
               onClick={apriPromemoriaCaparra}
               disabled={inCorso !== ""}
-              className="rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
+              className="tocco-bottone rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
             >
               {inCorso === "promemoria" ? "..." : "Stampa promemoria caparra"}
             </button>
@@ -464,7 +470,7 @@ export default function PreventivoDetail() {
               type="button"
               onClick={apriWhatsApp}
               disabled={inCorso !== ""}
-              className="rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
+              className="tocco-bottone rounded-lg border border-b58-charcoal/20 testo-sala-grande px-4 py-2 text-b58-charcoal disabled:opacity-60"
             >
               {inCorso === "whatsapp" ? "…" : "Apri su WhatsApp"}
             </button>
@@ -593,6 +599,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
             <span className="print:hidden flex items-center gap-2">
               <input
                 key={`${r.id}-${r.porzioni_per_persona}-${erroreSalva}`}
+                aria-label={`Porzioni a persona: ${r.recipe?.name ?? r.descrizione ?? "piatto"}`}
                 type="number"
                 step="0.05"
                 min="0.05"
@@ -618,7 +625,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
         ))}
       </ul>
       <div className="print:hidden flex gap-2 mt-4">
-        <select value={nuovoPiatto} onChange={(e) => setNuovoPiatto(e.target.value)} disabled={salvando} className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60">
+        <select aria-label="Aggiungi un piatto" value={nuovoPiatto} onChange={(e) => setNuovoPiatto(e.target.value)} disabled={salvando} className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60">
           <option value="">Aggiungi un piatto…</option>
           {nonLetto(piatti) && <option disabled>— non riesco a leggere il Ricettario —</option>}
           {(nonLetto(piatti) ? [] : piatti).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -630,7 +637,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
             await salvaMenu([...prev.righe, { natura: "cibo", recipe_id: nuovoPiatto, porzioni_per_persona: 1 }]);
             setNuovoPiatto("");
           }}
-          className="rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
+          className="tocco-bottone rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
         >
           Aggiungi
         </button>
@@ -651,6 +658,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                 <span className="print:hidden flex items-center gap-2 ml-3">
                   <input
                     key={`${r.id}-${r.descrizione}-${erroreSalva}`}
+                    aria-label={`Nome della voce ${r.descrizione}`}
                     defaultValue={r.descrizione}
                     onBlur={(e) => {
                       const descrizione = e.target.value.trim();
@@ -661,6 +669,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
                   />
                   <input
                     key={`${r.id}-${r.prezzo}-${erroreSalva}`}
+                    aria-label={`Prezzo di ${r.descrizione}`}
                     type="number"
                     step="0.01"
                     defaultValue={Number(r.prezzo)}
@@ -680,8 +689,8 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
         </>
       )}
       <div className="print:hidden flex gap-2 mt-4">
-        <input value={extraNome} onChange={(e) => setExtraNome(e.target.value)} disabled={salvando} placeholder="Cosa" className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60" />
-        <input type="number" step="0.01" value={extraPrezzo} onChange={(e) => setExtraPrezzo(e.target.value)} disabled={salvando} placeholder="€" className="w-28 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60" />
+        <input aria-label="Cosa aggiungere in più" value={extraNome} onChange={(e) => setExtraNome(e.target.value)} disabled={salvando} placeholder="Cosa" className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60" />
+        <input aria-label="Prezzo della voce in più" type="number" step="0.01" value={extraPrezzo} onChange={(e) => setExtraPrezzo(e.target.value)} disabled={salvando} placeholder="€" className="w-28 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande disabled:opacity-60" />
         <button
           type="button"
           disabled={!extraNome.trim() || extraPrezzo === "" || salvando}
@@ -690,7 +699,7 @@ function VistaCliente({ prev, prezzoAPersona, totale, righeCibo, righeExtra, pia
             setExtraNome("");
             setExtraPrezzo("");
           }}
-          className="rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
+          className="tocco-bottone rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
         >
           Aggiungi
         </button>
@@ -773,10 +782,11 @@ function VistaCosto({
         </div>
 
         <div className="mt-4">
-          <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1">
+          <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1" htmlFor="pv-prezzo">
             Prezzo a persona scritto da te
           </label>
           <input
+            id="pv-prezzo"
             type="number"
             step="0.01"
             placeholder={prezzo?.prezzo_a_persona ? String(prezzo.prezzo_a_persona) : "—"}
@@ -801,6 +811,7 @@ function VistaCosto({
             {/* ⚠️ Le porzioni valgono SOLO per questo evento: la ricetta in
                 carta resta intatta. È scritto qui, dove sta il dubbio. */}
             <input
+              aria-label={`Porzioni a persona: ${r.recipe?.name ?? "piatto"}`}
               type="number"
               step="0.05"
               min="0.05"
@@ -826,7 +837,7 @@ function VistaCosto({
         </p>
 
         <div className="flex gap-2 mt-4">
-          <select value={nuovoPiatto} onChange={(e) => setNuovoPiatto(e.target.value)} className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande">
+          <select aria-label="Aggiungi un piatto" value={nuovoPiatto} onChange={(e) => setNuovoPiatto(e.target.value)} className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande">
             <option value="">Aggiungi un piatto…</option>
             {nonLetto(piatti) && (
               <option disabled>— non riesco a leggere il Ricettario —</option>
@@ -841,7 +852,7 @@ function VistaCosto({
               salva(null, [...prev.righe, { natura: "cibo", recipe_id: nuovoPiatto, porzioni_per_persona: 1 }]);
               setNuovoPiatto("");
             }}
-            className="rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
+            className="tocco-bottone rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
           >
             Aggiungi
           </button>
@@ -869,12 +880,14 @@ function VistaCosto({
         ))}
         <div className="flex gap-2 mt-4">
           <input
+            aria-label="Cosa aggiungere in più"
             value={extraNome}
             onChange={(e) => setExtraNome(e.target.value)}
             placeholder="Cosa"
             className="flex-1 tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala-grande"
           />
           <input
+            aria-label="Prezzo della voce in più"
             type="number"
             step="0.01"
             value={extraPrezzo}
@@ -892,7 +905,7 @@ function VistaCosto({
               setExtraNome("");
               setExtraPrezzo("");
             }}
-            className="rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
+            className="tocco-bottone rounded-lg bg-b58-azione disabled:opacity-60 text-b58-sul-colore testo-sala-grande px-4"
           >
             Aggiungi
           </button>
@@ -946,14 +959,14 @@ function VistaCosto({
             type="button"
             onClick={onAccetta}
             disabled={accettando}
-            className="rounded-lg bg-b58-olive hover:bg-b58-olive/90 text-b58-sul-colore testo-sala-grande px-4 py-2 disabled:opacity-60"
+            className="tocco-bottone rounded-lg bg-b58-olive hover:bg-b58-olive/90 text-b58-sul-colore testo-sala-grande px-4 py-2 disabled:opacity-60"
           >
             {accettando ? "…" : "Il cliente ha accettato"}
           </button>
         )}
         <button
           onClick={onVersione}
-          className="testo-sala-grande text-b58-charcoal-soft underline hover:text-b58-terracotta-testo"
+          className="tocco-testo testo-sala-grande text-b58-charcoal-soft underline hover:text-b58-terracotta-testo"
         >
           Fai una versione nuova
         </button>
