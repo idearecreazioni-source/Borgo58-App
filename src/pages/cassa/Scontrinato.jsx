@@ -68,8 +68,12 @@ export default function Scontrinato() {
   }, []);
 
   // Cambiando le date in fretta, una lettura vecchia può arrivare dopo la nuova: si scarta.
+  // I filtri si leggono da un riferimento: una rilettura dopo un salvataggio non usa quelli del clic.
   const letturaInCorso = useRef(0);
+  const filtri = useRef({});
+  filtri.current = { entityId, dal, al };
   const ricarica = () => {
+    const { entityId, dal, al } = filtri.current;
     if (!entityId) return Promise.resolve();
     const mia = ++letturaInCorso.current;
     return Promise.all([
@@ -83,21 +87,20 @@ export default function Scontrinato() {
       setConti(c);
       setFiscalizzati(f);
       setPerGiorno(g);
-    });
+    })
+      .catch((e) => {
+        if (mia === letturaInCorso.current) throw e;
+      })
+      // Il «Caricamento…» lo spegne solo la lettura più recente.
+      .finally(() => {
+        if (mia === letturaInCorso.current) setLoading(false);
+      });
   };
 
   useEffect(() => {
     if (!entityId) return;
     setLoading(true);
-    const fine = ricarica();
-    const mia = letturaInCorso.current;
-    fine
-      .catch((e) => {
-        if (mia === letturaInCorso.current) setError(e.message);
-      })
-      .finally(() => {
-        if (mia === letturaInCorso.current) setLoading(false);
-      });
+    ricarica().catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityId, dal, al]);
 
