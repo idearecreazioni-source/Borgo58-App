@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   createCashMovement,
@@ -171,8 +171,11 @@ export default function PrimaNota() {
   const [contoTasca, setContoTasca] = useState(null);
   const [searchParams] = useSearchParams();
 
+  // Cambiando date o soggetto in fretta, una lettura vecchia può arrivare dopo la nuova: si scarta.
+  const letturaInCorso = useRef(0);
   const reload = () => {
     if (!entityId) return Promise.resolve();
+    const mia = ++letturaInCorso.current;
     return Promise.all([
       listCashMovements({ entityId, from: from || undefined, to: to || undefined }),
       getCashBalance(entityId),
@@ -186,19 +189,28 @@ export default function PrimaNota() {
         idMovimentiDaCollocare((mov ?? []).map((m) => m.id)).then((nati) => [mov, bal, conto, nati]),
       )
       .then(([mov, bal, conto, nati]) => {
+        if (mia !== letturaInCorso.current) return;
         setDaCollocare(nati);
         setMovements(mov);
         setBalance(bal);
         setContoTasca(conto);
+      })
+      .catch((e) => {
+        if (mia === letturaInCorso.current) throw e;
       });
   };
 
   useEffect(() => {
     if (!entityId) return;
     setLoading(true);
-    reload()
+    const fine = reload();
+    const mia = letturaInCorso.current;
+    fine
       .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      // Il «Caricamento…» lo spegne solo la lettura più recente.
+      .finally(() => {
+        if (mia === letturaInCorso.current) setLoading(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityId, from, to]);
 

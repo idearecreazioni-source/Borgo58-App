@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getIncassiPerGiorno, getQuadraturaFiscale, listContiDaFiscalizzare } from "../../lib/api/cash";
 import { listContiFiscalizzati, setDocumentoFiscale } from "../../lib/api/orders";
@@ -67,14 +67,18 @@ export default function Scontrinato() {
       });
   }, []);
 
+  // Cambiando le date in fretta, una lettura vecchia può arrivare dopo la nuova: si scarta.
+  const letturaInCorso = useRef(0);
   const ricarica = () => {
     if (!entityId) return Promise.resolve();
+    const mia = ++letturaInCorso.current;
     return Promise.all([
       getQuadraturaFiscale(entityId, dal, al),
       listContiDaFiscalizzare(entityId, dal, al),
       listContiFiscalizzati({ entityId, dal, al }),
       getIncassiPerGiorno(entityId, dal, al),
     ]).then(([q, c, f, g]) => {
+      if (mia !== letturaInCorso.current) return;
       setQuadratura(q);
       setConti(c);
       setFiscalizzati(f);
@@ -85,9 +89,15 @@ export default function Scontrinato() {
   useEffect(() => {
     if (!entityId) return;
     setLoading(true);
-    ricarica()
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    const fine = ricarica();
+    const mia = letturaInCorso.current;
+    fine
+      .catch((e) => {
+        if (mia === letturaInCorso.current) setError(e.message);
+      })
+      .finally(() => {
+        if (mia === letturaInCorso.current) setLoading(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityId, dal, al]);
 
