@@ -1210,7 +1210,7 @@ export default function PostaInArrivo() {
           <ul className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 divide-y divide-b58-charcoal/10 overflow-hidden">
             {visibili.map(({ m, lettura, stato }) => {
               const testa = testaDellaMail(m);
-              const casella = etichettaCasella(m.casella);
+              const casella = etichettaCasella(m.casella, entities?.srls?.pec);
               const aperta = aperte.has(m.id);
               return (
                 <li key={m.id} className={aperta ? "bg-b58-cream-dark/40" : ""}>
@@ -1315,8 +1315,11 @@ export default function PostaInArrivo() {
   // in cui si sta scrivendo perderebbe il cursore a ogni lettera.
   function dettaglioMail(m, lettura, stato) {
     const daDecidere = (m.azioni ?? []).filter((a) => a.stato === "proposta" && a.tipo !== "nessuna");
-    const niente = (m.azioni ?? []).filter((a) => a.tipo === "nessuna");
     const decise = (m.azioni ?? []).filter((a) => a.tipo !== "nessuna" && a.stato !== "proposta");
+    // Una «niente» chiusa e superata da altre proposte (mail riletta) non si ripete.
+    const superata =
+      daDecidere.length + decise.length > 0 || (m.azioni ?? []).some((a) => a.tipo === "nessuna" && a.stato === "proposta");
+    const niente = (m.azioni ?? []).filter((a) => a.tipo === "nessuna" && !(superata && a.stato === "rifiutata"));
     const nota =
       m.stato === "da_leggere" || stato === "filtrata" || stato === "sicurezza" ? null : notaInChiaro(m.lettura_note);
     const { visibili, tecnici } = allegatiDaMostrare(m.allegati);

@@ -188,7 +188,7 @@ function DatiSocieta({ societa, onSalvata }) {
             </div>
           </div>
           <div className="riga-campi mt-3">
-            {campo("pec", "PEC della società", { largo: true, esempio: "borgo58@pec.it" })}
+            {campo("pec", "PEC della società", { largo: true, esempio: "nome@pec.it" })}
             {campo("iban", "IBAN (per il bonifico)", { largo: true, maiuscolo: true })}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -1139,7 +1139,7 @@ export default function FattureClientiHome() {
                         <div className="w-full testo-sala text-b58-charcoal bg-b58-gold/15 rounded-lg px-3 py-2" data-prova="invio-fermo">
                           <p>
                             L&apos;invio del file {fermo.nome_file} si è fermato a metà: potrebbe essere partito. Guarda
-                            nella <strong>posta inviata</strong> della PEC (borgo58@pec.it) e dimmi:
+                            nella <strong>posta inviata</strong> della PEC{societa?.pec ? ` (${societa.pec})` : ""} e dimmi:
                           </p>
                           <div className="flex flex-wrap gap-3 mt-2">
                             <ConfermaDistruttiva

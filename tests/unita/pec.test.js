@@ -9,6 +9,7 @@ import {
   eFatturaPA,
   eGestorePec,
   eRicevutaPec,
+  cosaFareConLeProposte,
   etichettaCasella,
   mittenteReale,
   oggettoPulito,
@@ -28,7 +29,7 @@ import * as condiviso from "../../supabase/functions/_shared/fatturaPA.js";
 
 const enc = (s) => new TextEncoder().encode(s);
 
-function testoBusta({ oggetto = "Fwd: POSTA CERTIFICATA: prova gestionale", mittente = '"borgo58@pec.it"' } = {}) {
+function testoBusta({ oggetto = "Fwd: POSTA CERTIFICATA: prova gestionale", mittente = '"societa@pec.example"' } = {}) {
   return [
     "-- Messaggio di posta certificata --",
     "",
@@ -175,7 +176,7 @@ describe("cosa si tace e cosa si fa leggere", () => {
 
 describe("il mittente vero", () => {
   it("inviato da, con la È rovinata", () => {
-    expect(mittenteReale(testoBusta())).toBe("borgo58@pec.it");
+    expect(mittenteReale(testoBusta())).toBe("societa@pec.example");
   });
 
   it("Per conto di vince, anche dentro le virgolette", () => {
@@ -185,13 +186,13 @@ describe("il mittente vero", () => {
 
   it("l'oggetto non può fingere il mittente", () => {
     const finto1 = testoBusta({ oggetto: "Per conto di: evil@esempio.it" });
-    expect(mittenteReale(finto1)).toBe("borgo58@pec.it");
+    expect(mittenteReale(finto1)).toBe("societa@pec.example");
     const finto2 = testoBusta({ oggetto: 'x" è stato inviato da "evil@esempio.it' });
-    expect(mittenteReale(finto2)).toBe("borgo58@pec.it");
+    expect(mittenteReale(finto2)).toBe("societa@pec.example");
   });
 
   it("si crede solo alla busta del gestore", () => {
-    expect(mittenteReale(testoBusta(), "posta-certificata@pec.aruba.it")).toBe("borgo58@pec.it");
+    expect(mittenteReale(testoBusta(), "posta-certificata@pec.aruba.it")).toBe("societa@pec.example");
     expect(mittenteReale(testoBusta(), "mario@esempio.it")).toBeNull();
   });
 
@@ -273,12 +274,12 @@ describe("mittente e oggetto da registrare e mostrare", () => {
 
   it("una busta PEC del gestore si mostra pulita", () => {
     const m = { mittente: GESTORE, oggetto: "POSTA CERTIFICATA: Fwd: POSTA CERTIFICATA: prova gestionale", testo: testoBusta() };
-    expect(testaDellaMail(m)).toEqual({ mittente: "borgo58@pec.it", oggetto: "prova gestionale" });
+    expect(testaDellaMail(m)).toEqual({ mittente: "societa@pec.example", oggetto: "prova gestionale" });
   });
 
   it("anche col mittente nudo", () => {
     const m = { mittente: "posta-certificata@pec.aruba.it", oggetto: "POSTA CERTIFICATA: Fw:Invio File 18141078362", testo: testoBusta() };
-    expect(testaDellaMail(m)).toEqual({ mittente: "borgo58@pec.it", oggetto: "Invio File 18141078362" });
+    expect(testaDellaMail(m)).toEqual({ mittente: "societa@pec.example", oggetto: "Invio File 18141078362" });
   });
 
   it("passarci due volte non cambia niente", () => {
@@ -327,8 +328,10 @@ describe("mittente e oggetto da registrare e mostrare", () => {
 
 describe("il nome della casella", () => {
   it("la PEC si mostra per intero", () => {
-    expect(etichettaCasella("pec@prova-finta.resend.app")).toBe("borgo58@pec.it");
-    expect(etichettaCasella("PEC@prova-finta.resend.app")).toBe("borgo58@pec.it");
+    expect(etichettaCasella("pec@prova-finta.resend.app")).toBe("PEC della società");
+    expect(etichettaCasella("PEC@prova-finta.resend.app", "  ")).toBe("PEC della società");
+    expect(etichettaCasella("pec@prova-finta.resend.app", "societa@pec.example")).toBe("societa@pec.example");
+    expect(etichettaCasella("banca@prova-finta.resend.app", "societa@pec.example")).toBe("banca@");
   });
 
   it("le altre caselle tecniche mostrano solo il nome", () => {
@@ -441,5 +444,38 @@ describe("«Per conto di» vale solo se è tutto quello che c'è fra le virgolet
   it("senza il blocco inglese basta quello italiano", () => {
     const b = busta('"Per conto di: sdi01@pec.fatturapa.it" <posta-certificata@pec.aruba.it>');
     expect(vieneDalloSdi({ ...b, testo: b.testo.split("-- Certified mail message --")[0] })).toBe(true);
+  });
+});
+
+describe("una mail riletta e le proposte che ha già (11/12/2026)", () => {
+  const niente = { id: "n1", tipo: "nessuna", stato: "proposta" };
+  const nuova = [{ tipo: "registra_fattura" }];
+
+  it("la «niente» ancora da decidere si sostituisce", () => {
+    expect(cosaFareConLeProposte([niente], nuova)).toEqual({ scrivi: true, ritirare: ["n1"] });
+  });
+  it("senza proposte di prima si scrive, e senza proposte nuove la vecchia resta", () => {
+    expect(cosaFareConLeProposte([], nuova)).toEqual({ scrivi: true, ritirare: [] });
+    expect(cosaFareConLeProposte([niente], [])).toEqual({ scrivi: false, ritirare: [] });
+  });
+  it("due riletture: la «niente» chiusa dalla prima non blocca la seconda", () => {
+    const chiusa = { id: "n0", tipo: "nessuna", stato: "rifiutata" };
+    expect(cosaFareConLeProposte([chiusa, niente], nuova)).toEqual({ scrivi: true, ritirare: ["n1"] });
+  });
+  it("una proposta vera, anche già decisa, non si raddoppia", () => {
+    for (const vecchia of [
+      { id: "a", tipo: "registra_fattura", stato: "proposta" },
+      { id: "b", tipo: "registra_fattura", stato: "rifiutata" },
+    ]) {
+      expect(cosaFareConLeProposte([vecchia], nuova).scrivi).toBe(false);
+    }
+  });
+  it("giro interrotto e proposta già decisa: la vecchia «niente» si chiude lo stesso", () => {
+    const fatta = { id: "a", tipo: "registra_fattura", stato: "fatta" };
+    expect(cosaFareConLeProposte([niente, fatta], nuova)).toEqual({ scrivi: false, ritirare: ["n1"] });
+  });
+  it("giro interrotto: le nuove ci sono già, la vecchia «niente» si chiude", () => {
+    const scritta = { id: "a", tipo: "registra_fattura", stato: "proposta" };
+    expect(cosaFareConLeProposte([niente, scritta], nuova)).toEqual({ scrivi: false, ritirare: ["n1"] });
   });
 });
