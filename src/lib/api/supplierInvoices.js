@@ -136,7 +136,8 @@ export async function markInvoicePaid(id, { paymentMethod, dataUscita, riferimen
 export async function markInvoicePaidInRate(id, { rate, costoExtra, finanziatore }) {
   return eseguiOperazione("paga_fattura_a_rate", {
     p_invoice_id: id,
-    p_rate: rate.map((r) => ({ data: r.data, importo: Number(r.importo) })),
+    // Al centesimo: «10.005» non arriva al database come 10.005.
+    p_rate: rate.map((r) => ({ data: r.data, importo: Number(Number(r.importo).toFixed(2)) })),
     p_costo_extra: Number(costoExtra) || 0,
     p_finanziatore: finanziatore?.trim() || null,
   });

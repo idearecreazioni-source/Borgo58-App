@@ -165,6 +165,19 @@ describe("la migrazione (letta, non eseguita)", () => {
     expect(corpo).not.toMatch(/supplier_invoice_id\s*\)/);
     expect(corpo).toMatch(/pagamento_a_rate_id/);
   });
+  it("niente doppio costo nei numeri fiscali: le rate escono dalle uscite libere, il costo extra e' a se'", () => {
+    const minuscola = migrazione.toLowerCase();
+    const fiscale = minuscola.slice(minuscola.indexOf("function public.rettifiche_fiscali"), minuscola.indexOf("function public.vieta_delete_movimento_con_documento"));
+    expect(fiscale.match(/m\.pagamento_a_rate_id is null/g)?.length).toBe(2);
+    expect(fiscale).toMatch(/from pagamenti_a_rate p/);
+    expect(fiscale).toMatch(/'costo_rate'/);
+  });
+  it("una rata non e' anche il pagamento unico, non si cancella e non cambia importo", () => {
+    expect(migrazione).toMatch(/cash_movements_rata_non_e_pagamento_unico/);
+    expect(migrazione).toMatch(/old\.pagamento_a_rate_id is not null and new\.amount is distinct from old\.amount/);
+    expect(migrazione).toMatch(/if old\.pagamento_a_rate_id is not null then/);
+    expect(migrazione).toMatch(/revoke insert, update, delete on table pagamenti_a_rate from authenticated/);
+  });
   it("il corridoio conosce l'operazione, con la sua frase per chi legge l'errore", () => {
     expect(corridoio).toMatch(/"paga_fattura_a_rate"/);
     expect(readFileSync("src/lib/operazioni.js", "utf8")).toMatch(/paga_fattura_a_rate: "registrare il pagamento a rate"/);

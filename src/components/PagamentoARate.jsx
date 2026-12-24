@@ -21,7 +21,10 @@ export default function PagamentoARate({ idBase, dovuto, dataIniziale, onCambia,
   const [finanziatore, setFinanziatore] = useState("Klarna");
   const [manuali, setManuali] = useState(null);
 
-  const costo = Number(String(costoExtra).replace(",", ".")) || 0;
+  // Vuoto = zero; scritto male (es. «8,5€») NON e' zero: si dice, e si blocca.
+  const testoCosto = String(costoExtra).trim().replace(",", ".");
+  const costoScrittoMale = testoCosto !== "" && !/^\d{1,9}(\.\d{1,2})?$/.test(testoCosto);
+  const costo = costoScrittoMale ? 0 : Number(testoCosto) || 0;
   const proposte = useMemo(
     () => proponiRate({ dovuto, costoExtra: costo, numeroRate: numero, primaData }),
     [dovuto, costo, numero, primaData]
@@ -29,10 +32,12 @@ export default function PagamentoARate({ idBase, dovuto, dataIniziale, onCambia,
   const rate = manuali ?? proposte;
   const controllo = useMemo(() => controllaRate({ rate, dovuto, costoExtra: costo }), [rate, dovuto, costo]);
   const costoValido = costo >= 0 && Math.abs(costo * 100 - Math.round(costo * 100)) < 1e-6;
-  const ok = controllo.ok && costoValido && Number.isFinite(dovuto) && dovuto > 0;
+  const ok = controllo.ok && costoValido && !costoScrittoMale && Number.isFinite(dovuto) && dovuto > 0;
 
   useEffect(() => {
     onCambia({ rate, costoExtra: costo, finanziatore, ok });
+    // `onCambia` e' escluso apposta: e' un setState del genitore (stabile) e
+    // includerlo rifarebbe girare l'effetto a ogni render del genitore.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rate, costo, finanziatore, ok]);
 
@@ -59,6 +64,7 @@ export default function PagamentoARate({ idBase, dovuto, dataIniziale, onCambia,
           <input
             id={`${idBase}-finanziatore`}
             value={finanziatore}
+            maxLength={60}
             onChange={(e) => setFinanziatore(e.target.value)}
             className={inputClass}
           />
@@ -93,8 +99,15 @@ export default function PagamentoARate({ idBase, dovuto, dataIniziale, onCambia,
             value={costoExtra}
             onChange={ripropone(setCostoExtra)}
             placeholder="es. 8,54"
+            aria-invalid={costoScrittoMale}
+            aria-describedby={costoScrittoMale ? `${idBase}-extra-errore` : undefined}
             className={inputClass}
           />
+          {costoScrittoMale && (
+            <p id={`${idBase}-extra-errore`} className="testo-sala text-b58-terracotta-dark-testo" data-prova="costo-extra-errore">
+              Scrivi solo numeri, per esempio 8,54.
+            </p>
+          )}
         </div>
       </div>
 
@@ -120,13 +133,20 @@ export default function PagamentoARate({ idBase, dovuto, dataIniziale, onCambia,
         ))}
       </ul>
 
-      <p className="testo-sala text-b58-charcoal" data-prova="rate-totale">
+      {manuali && (
+        <p className="testo-sala text-b58-charcoal-soft" data-prova="rate-corrette-a-mano">
+          Hai corretto delle rate a mano: se cambi quante sono, la prima data o il costo extra, si
+          ripropongono uguali e le correzioni si perdono.
+        </p>
+      )}
+
+      <p className="testo-sala text-b58-charcoal" data-prova="rate-totale" role="status" aria-live="polite">
         Rate: <strong>{formatEUR(controllo.somma)}</strong> · dovuto {formatEUR(dovuto)}
         {costo > 0 && <> + costo extra {formatEUR(costo)}</>} = {formatEUR(controllo.atteso)}
         {rate[0]?.data && <> · la prima il {formatDate(rate[0].data)}</>}
       </p>
       {controllo.problema && (
-        <p className="testo-sala text-b58-terracotta-dark-testo" data-prova="rate-problema">
+        <p className="testo-sala text-b58-terracotta-dark-testo" data-prova="rate-problema" role="alert">
           {controllo.problema}
         </p>
       )}

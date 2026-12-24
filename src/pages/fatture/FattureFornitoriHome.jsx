@@ -324,6 +324,10 @@ export default function FattureFornitoriHome() {
     if (valore === SCELTA_A_RATE) {
       // Le rate si calcolano sul netto SENZA crediti: l'anteprima torna a quella.
       setNoteScelte([]);
+      // ⚠️ Il dovuto va a zero finche' l'anteprima senza crediti non arriva:
+      //    il pulsante resta spento, e se la ricarica fallisce non si paga
+      //    su un importo ridotto da un credito che qui non si usa.
+      setAnteprima(null);
       try {
         await ricaricaAnteprima(invId, () => []);
       } catch (e) {
@@ -1394,7 +1398,7 @@ export default function FattureFornitoriHome() {
                           uscite attese in «Ce la faccio?».
                         </p>
                       )}
-                      {pagamentoSecco && dataUscita && dataUscita < inv.invoice_date && (
+                      {!aRate && dataUscita && dataUscita < inv.invoice_date && (
                         <p className="testo-sala text-b58-gold-dark-testo mt-2">
                           Escono <strong>prima</strong> della data della fattura
                           ({formatDate(inv.invoice_date)}): è un acconto? Se invece hai sbagliato il
