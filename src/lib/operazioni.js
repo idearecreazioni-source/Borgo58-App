@@ -19,6 +19,7 @@ const IN_ITALIANO = {
   incassa_conto_differito_con_sconto_omaggio: "incassare il conto con lo sconto o l'omaggio",
   registra_produzione: "registrare la produzione",
   pay_supplier_invoice: "registrare il pagamento",
+  paga_fattura_a_rate: "registrare il pagamento a rate",
   registra_anticipazione: "registrare l'anticipo",
   registra_carico_fattura: "caricare la merce",
   chiudi_partita: "chiudere la partita",

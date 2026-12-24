@@ -149,8 +149,8 @@ export const SPECCHIATI = [
     // quando una nota «Anticipo da rimborsarmi» paga la fattura: non e'
     // un modo di pagare che Alessio possa scegliere dal menu — senza una
     // nota dietro, la fattura risulterebbe pagata da nessuno.
-    inPiuNelDatabase: ["anticipo"],
-    perche: "«anticipo» è un riflesso scritto da registra_anticipazione, non una scelta di chi paga una fattura",
+    inPiuNelDatabase: ["anticipo", "a_rate"],
+    perche: "«anticipo» è un riflesso scritto da registra_anticipazione e «a_rate» da paga_fattura_a_rate: non sono scelte del menu «Come paghi»",
   },
   { costante: "PAYMENT_METHODS", valori: PAYMENT_METHODS, tabella: "shopping_list_items", colonna: "payment_method" },
   { costante: "ESITI_RIGA_LISTA", valori: ESITI_RIGA_LISTA, tabella: "shopping_list_items", colonna: "esito" },
