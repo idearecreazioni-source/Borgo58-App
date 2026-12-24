@@ -100,6 +100,22 @@ create index if not exists idx_pagamenti_a_rate_entita on pagamenti_a_rate (enti
 create index if not exists idx_cash_movements_rata
   on cash_movements (pagamento_a_rate_id) where pagamento_a_rate_id is not null;
 
+-- Le frasi dei vincoli: quando uno scatta, chi legge deve capire QUALE regola.
+comment on constraint cash_movements_pagamento_a_rate_id_fkey on cash_movements is
+  'Una rata deve appartenere a un piano di pagamento a rate che esiste: il piano non si cancella finche'' ci sono le sue rate.';
+comment on constraint cash_movements_rata_non_e_pagamento_unico on cash_movements is
+  'Una rata di una fattura pagata a rate e'' sempre un''uscita di banca e non puo'' essere anche il pagamento unico della fattura: sarebbe la spesa contata due volte.';
+comment on constraint pagamenti_a_rate_costo_extra_check on pagamenti_a_rate is
+  'Il costo extra di un pagamento a rate non puo'' essere negativo.';
+comment on constraint pagamenti_a_rate_entity_id_fkey on pagamenti_a_rate is
+  'Il pagamento a rate deve appartenere a una societa'' che esiste.';
+comment on constraint pagamenti_a_rate_finanziatore_corto on pagamenti_a_rate is
+  'Chi ha anticipato (es. Klarna) si scrive in al massimo 60 caratteri.';
+comment on constraint pagamenti_a_rate_supplier_invoice_id_fkey on pagamenti_a_rate is
+  'Il pagamento a rate deve riguardare una fattura che esiste; una fattura pagata a rate non si cancella: prima si annulla il pagamento.';
+comment on constraint pagamenti_a_rate_supplier_invoice_id_key on pagamenti_a_rate is
+  'Una fattura si paga a rate una volta sola: per rifare il piano si annulla il pagamento e si registra di nuovo.';
+
 -- L'importo di una rata non si cambia da solo (stesso principio del 24/11 per
 -- i pagamenti di fattura): se il piano era sbagliato si annulla il pagamento
 -- e lo si rifa. Data, nota e mezzo si correggono ancora.
@@ -199,6 +215,12 @@ begin
        or coalesce(r.x->>'importo', '') !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$' then
       raise exception 'Ogni rata ha una data (AAAA-MM-GG) e un importo in euro e centesimi.';
     end if;
+    -- Una data nel formato giusto ma che non esiste (30 febbraio, mese 13).
+    begin
+      perform (r.x->>'data')::date;
+    exception when others then
+      raise exception 'La data di una rata (%) non esiste.', r.x->>'data';
+    end;
     -- Date ragionevoli: da un anno prima della fattura a cinque anni da oggi.
     if (r.x->>'data')::date < v_inv.invoice_date - 365
        or (r.x->>'data')::date > (now() at time zone 'Europe/Rome')::date + 1826 then
@@ -855,7 +877,8 @@ begin
       raise exception 'VERIFICA (2b): il costo fiscale doveva salire di 8,54 (solo il costo extra), e'' salito di %.', v_costi - v_costi0;
     end if;
     if exists (select 1 from costi_da_classificare(v_srls, extract(year from current_date)::integer) c
-                where c.origine = 'prima_nota' and c.etichetta like '%ZZ%' and c.importo in (31.00, 31.04)) then
+                where c.origine = 'prima_nota'
+                  and c.riga_id in (select id from cash_movements where pagamento_a_rate_id is not null)) then
       raise exception 'VERIFICA (2b): una rata e'' finita fra i costi da classificare.';
     end if;
     select count(*) into v_n from costi_da_classificare(v_srls, extract(year from current_date)::integer) c
@@ -1006,6 +1029,32 @@ begin
      where q.genere = 'fattura_senza_movimento' and q.descrizione like '%ZZ-862639%';
     if v_n <> 1 then raise exception 'VERIFICA (10g): una fattura a_rate senza piano non e'' segnalata (%).', v_n; end if;
     perform annulla_pagamento_fattura(v_fat);
+
+    -- (10h) Una data che non esiste: rifiuto parlante.
+    v_rifiuto := false;
+    begin
+      perform paga_fattura_a_rate(v_fat2, jsonb_build_array(
+        jsonb_build_object('data', '2026-02-30', 'importo', 50.00),
+        jsonb_build_object('data', current_date, 'importo', 50.00)), 0, 'Klarna');
+    exception when raise_exception then v_rifiuto := sqlerrm like '%non esiste%';
+    end;
+    if not v_rifiuto then raise exception 'VERIFICA (10h): una data inesistente non ha avuto un rifiuto parlante.'; end if;
+
+    -- (10i) Una fattura dell'investimento non si paga a rate (per ora).
+    reset role;
+    update supplier_invoices set e_investimento = true where id = v_fat2;
+    set local role authenticated;
+    v_rifiuto := false;
+    begin
+      perform paga_fattura_a_rate(v_fat2, jsonb_build_array(
+        jsonb_build_object('data', current_date, 'importo', 50.00),
+        jsonb_build_object('data', current_date + 30, 'importo', 50.00)), 0, 'Klarna');
+    exception when raise_exception then v_rifiuto := sqlerrm like '%investimento%';
+    end;
+    if not v_rifiuto then raise exception 'VERIFICA (10i): una fattura dell''investimento si e'' pagata a rate.'; end if;
+    reset role;
+    update supplier_invoices set e_investimento = false where id = v_fat2;
+    set local role authenticated;
 
     -- (11) Il pagamento in un colpo solo funziona come prima, e non e' toccato.
     perform pay_supplier_invoice(v_fat2, 'bonifico');
