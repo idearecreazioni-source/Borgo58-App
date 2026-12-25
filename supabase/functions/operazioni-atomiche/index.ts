@@ -388,6 +388,10 @@ const OPERAZIONI = new Set([
   // A meta' resterebbe la spesa scritta e l'appunto ancora da approvare: la
   // volta dopo, «Approva» la scriverebbe una seconda volta.
   "annota_spesa_dettata_a_mano",
+  // Materiale ritirato e non pagato (20261225000003): la riga e il
+  // promemoria che si chiude (o si riapre) insieme.
+  "registra_materiale_ritirato",
+  "togli_materiale_ritirato",
   // 🔴 La banca e le fatture entrano da file (20261024000001). Una fattura
   // elettronica può creare il fornitore E la fattura (col suo promemoria):
   // a meta' resterebbe un fornitore nato per niente, o una fattura senza
