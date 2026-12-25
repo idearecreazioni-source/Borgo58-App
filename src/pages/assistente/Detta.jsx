@@ -40,6 +40,7 @@ import RispostaMemo from "../../components/RispostaMemo";
 import { ambienteCorrente } from "../../lib/ambiente";
 import { segnaRegistrazione } from "../../lib/registrazioneInCorso";
 import { useChatMemo } from "../../context/ChatMemoContext";
+import BannerPromemoria from "../../components/BannerPromemoria";
 import {
   impostaRispostaParlata,
   parla,
@@ -117,6 +118,10 @@ export default function Detta() {
   //    non sa dove andare è un pulsante che mente.
   const location = useLocation();
   const ritorno = ritornoDaMemo(location.state?.da, MODULES);
+  // «Sistema con MEMO» (25/12/2026): il testo di un promemoria, da correggere
+  // o completare e poi da far leggere. Si manda solo col tocco.
+  const promemoria = location.state?.promemoria ?? null;
+  const [testoPromemoria, setTestoPromemoria] = useState(promemoria?.testo ?? "");
 
   // 🔴 UNA LETTURA IN RITARDO NON RIPORTA INDIETRO LA SCHERMATA —
   //    09/09/2026. `ricarica()` parte all'apertura e di nuovo appena
@@ -589,6 +594,31 @@ export default function Detta() {
         >
           ← {ascolto ? ritorno.annulla : ritorno.frase}
         </Link>
+      )}
+      {promemoria && (
+        <BannerPromemoria promemoria={promemoria}>
+          <label className="block">
+            <span className="testo-sala text-b58-charcoal-soft">
+              Correggi o aggiungi quello che serve, poi fallo leggere. Se MEMO ti chiede qualcosa,
+              scrivi la risposta qui e rimandalo.
+            </span>
+            <textarea
+              value={testoPromemoria}
+              onChange={(e) => setTestoPromemoria(e.target.value)}
+              rows={3}
+              maxLength={2000}
+              className="testo-sala mt-1 w-full rounded-md border border-stone-300 p-2"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => manda(testoPromemoria.trim())}
+            disabled={inCorso || ascolto || !testoPromemoria.trim()}
+            className="tocco-azione testo-sala mt-2 rounded-lg bg-b58-inverso px-4 font-medium text-white disabled:opacity-50"
+          >
+            {inCorso ? "MEMO sta leggendo…" : "Fallo leggere a MEMO"}
+          </button>
+        </BannerPromemoria>
       )}
       <div className="mb-6">
         {/* 🔴 SI CHIAMA MEMO (27/08). Il titolo prende il nome, il pulsante

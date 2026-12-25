@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import ScattaFoto from "../../components/ScattaFoto";
 import Didascalia from "../../components/Didascalia";
 import DatoNonLetto from "../../components/DatoNonLetto";
@@ -12,6 +12,8 @@ import {
   spesaAiDelMese,
 } from "../../lib/api/assistenteFoto";
 import { formatDate, formatEUR } from "../../lib/constants";
+import BannerPromemoria from "../../components/BannerPromemoria";
+import { scaricaFotoDaSistemare } from "../../lib/api/daSistemare";
 import { annotaSpesaDaFoto } from "../../lib/api/speseDaCollocare";
 import { appuntoDaLettura } from "../../lib/calcoli/daCollocare";
 
@@ -29,6 +31,23 @@ import { appuntoDaLettura } from "../../lib/calcoli/daCollocare";
 
 export default function Fotografa() {
   const navigate = useNavigate();
+  // «Leggi la foto con MEMO» da un promemoria (25/12/2026). La lettura costa,
+  // quindi parte solo col tocco, non all'apertura della pagina.
+  const promemoria = useLocation().state?.promemoria ?? null;
+  const [fotoPromemoria, setFotoPromemoria] = useState(null);
+  const [scarico, setScarico] = useState(false);
+  const [erroreScarico, setErroreScarico] = useState("");
+  const leggiFotoPromemoria = async () => {
+    setScarico(true);
+    setErroreScarico("");
+    try {
+      setFotoPromemoria(await scaricaFotoDaSistemare(promemoria.foto_path));
+    } catch (e) {
+      setErroreScarico(e.message);
+    } finally {
+      setScarico(false);
+    }
+  };
   const [spesa, setSpesa] = useState(null);
   const [letture, setLetture] = useState(null);
   const [esito, setEsito] = useState(null);
@@ -118,12 +137,38 @@ export default function Fotografa() {
           predefinita del componente, «📷 Fotografa», e l'emoji deve stare in
           un posto solo. Scritta a mano qui, il giorno che cambia resta
           indietro proprio la schermata per cui e' stata decisa. */}
+      {promemoria && (
+        <BannerPromemoria promemoria={promemoria}>
+          {promemoria.testo && (
+            <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{promemoria.testo}</p>
+          )}
+          {!fotoPromemoria && (
+            <button
+              type="button"
+              onClick={leggiFotoPromemoria}
+              disabled={scarico}
+              className="tocco-azione testo-sala mt-2 rounded-lg bg-b58-inverso px-4 font-medium text-white disabled:opacity-50"
+            >
+              {scarico ? "Riprendo la foto…" : "Fai leggere questa foto a MEMO"}
+            </button>
+          )}
+          {erroreScarico && (
+            <p role="alert" className="testo-sala mt-2 text-b58-terracotta-dark-testo">
+              {erroreScarico}
+            </p>
+          )}
+        </BannerPromemoria>
+      )}
+
       <ScattaFoto
         genere="qualunque"
         gestoInBasso
-        onLetto={(risposta, pronta) => {
+        fileIniziale={fotoPromemoria}
+        onLetto={(risposta, pronta, delPromemoria) => {
           setEsito(risposta);
-          const foto = { pronta, chiave: crypto.randomUUID() };
+          // La foto di un promemoria porta la SUA chiave: rileggerla non
+          // mette due volte la stessa spesa fra quelle da collocare.
+          const foto = { pronta, chiave: delPromemoria ? promemoria.id : crypto.randomUUID() };
           setUltimaFoto(foto);
           setSpesaFoto(null);
           if (risposta?.esito === "letta" && risposta.acquisto) mettiDaCollocare(risposta, foto);

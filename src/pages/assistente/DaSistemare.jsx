@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import {
   annotaDaSistemare,
@@ -285,6 +286,26 @@ export default function DaSistemare() {
               {v.testo && <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>}
               {fotoDi(v)}
               <div className="mt-2 flex flex-wrap gap-2">
+                {v.testo && (
+                  <Link
+                    to="/detta"
+                    state={{ da: "/da-sistemare", promemoria: { id: v.id, testo: v.testo } }}
+                    aria-label={`Sistema con MEMO: ${nome(v)}`}
+                    className={`${bottone} inline-flex items-center`}
+                  >
+                    Sistema con MEMO
+                  </Link>
+                )}
+                {v.foto_path && (
+                  <Link
+                    to="/fotografa"
+                    state={{ promemoria: { id: v.id, testo: v.testo, foto_path: v.foto_path } }}
+                    aria-label={`Fai leggere la foto a MEMO: ${nome(v)}`}
+                    className={`${bottone} inline-flex items-center`}
+                  >
+                    Leggi la foto con MEMO
+                  </Link>
+                )}
                 <button
                   type="button"
                   disabled={occupato}

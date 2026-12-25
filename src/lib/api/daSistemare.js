@@ -100,6 +100,13 @@ export async function annotaDaSistemare({ chiave, testo, pronta }) {
   return data;
 }
 
+/** La foto di un promemoria, da far leggere a MEMO. */
+export async function scaricaFotoDaSistemare(path) {
+  const { data, error } = await supabase.storage.from(BUCKET).download(path);
+  if (error) throw new Error("Non sono riuscito a riprendere la foto: " + error.message);
+  return data;
+}
+
 export async function urlFotoDaSistemare(path) {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
   if (error) throw error;
