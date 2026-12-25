@@ -65,15 +65,18 @@ export default function DaSistemare() {
 
   const ricarica = useCallback(() => {
     setErroreElenco("");
-    listDaSistemare()
+    const aperte = listDaSistemare()
       .then(setVoci)
       .catch((e) => setErroreElenco(e.message));
     setErroreChiuse("");
-    listDaSistemareChiuse()
+    const fatte = listDaSistemareChiuse()
       .then(setChiuse)
       .catch((e) => setErroreChiuse(e.message));
+    return Promise.all([aperte, fatte]);
   }, []);
-  useEffect(ricarica, [ricarica]);
+  useEffect(() => {
+    ricarica();
+  }, [ricarica]);
 
   const scegli = async (e) => {
     const file = e.target.files?.[0];
@@ -107,7 +110,14 @@ export default function DaSistemare() {
       setSalvato(true);
       ricarica();
     } catch (err) {
-      setErrore(`Non sono sicuro di aver salvato: ${err.message}`);
+      if (/poi chiuso/.test(err.message)) {
+        // Quello era già salvato e chiuso: il prossimo «Salva» ne fa uno nuovo.
+        chiave.current = crypto.randomUUID();
+        tentato.current = false;
+        setErrore(err.message);
+      } else {
+        setErrore(`Non sono sicuro di aver salvato: ${err.message}`);
+      }
       // Se il database l'aveva preso lo stesso, si vede nell'elenco.
       ricarica();
     } finally {
@@ -126,7 +136,7 @@ export default function DaSistemare() {
     }
   };
 
-  const gesto = async (fai) => {
+  const gesto = async (fai, fatto) => {
     if (inVolo.current) return;
     inVolo.current = true;
     setOccupato(true);
@@ -134,15 +144,21 @@ export default function DaSistemare() {
     setAvviso("");
     try {
       const esito = await fai();
-      if (esito?.fotoRimasta) setAvviso(esito.fotoRimasta);
+      setAvviso(esito?.fotoRimasta ?? fatto);
     } catch (err) {
       setErroreGesto(err.message);
     } finally {
+      // I pulsanti si riattivano solo con l'elenco nuovo a schermo: un secondo
+      // tocco non cade sulla scheda vecchia o su quella scivolata sotto il dito.
+      await ricarica();
       inVolo.current = false;
       setOccupato(false);
-      ricarica();
     }
   };
+
+  // Di quale promemoria si parla: data e prime parole.
+  const nome = (v) =>
+    `promemoria del ${formatDate(v.creata_il)}${v.testo ? ` «${v.testo.slice(0, 40)}»` : ""}`;
 
   const fotoDi = (v) => (
     <>
@@ -272,7 +288,8 @@ export default function DaSistemare() {
                 <button
                   type="button"
                   disabled={occupato}
-                  onClick={() => gesto(() => segnaDaSistemare(v.id, "sistemata"))}
+                  aria-label={`Fatta: ${nome(v)}`}
+                  onClick={() => gesto(() => segnaDaSistemare(v.id, "sistemata"), "Segnata come fatta.")}
                   className={bottone}
                 >
                   Fatta
@@ -280,7 +297,8 @@ export default function DaSistemare() {
                 <button
                   type="button"
                   disabled={occupato}
-                  onClick={() => gesto(() => segnaDaSistemare(v.id, "ignorata"))}
+                  aria-label={`Ignora: ${nome(v)}`}
+                  onClick={() => gesto(() => segnaDaSistemare(v.id, "ignorata"), "Ignorata.")}
                   className={bottone}
                 >
                   Ignora
@@ -291,20 +309,24 @@ export default function DaSistemare() {
         </ul>
       )}
 
-      {erroreGesto && (
-        <p role="alert" className="testo-sala mt-2 text-b58-terracotta-dark-testo">
-          {erroreGesto}
-        </p>
-      )}
-      {avviso && (
-        <p role="status" className="testo-sala mt-2 text-b58-charcoal-soft">
+      {/* Fissi in basso: si vedono da qualunque punto dell'elenco. */}
+      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-20 mx-auto max-w-xl">
+        {erroreGesto && (
+          <p role="alert" className="testo-sala rounded-lg border border-stone-300 bg-white p-3 text-b58-terracotta-dark-testo">
+            {erroreGesto}
+          </p>
+        )}
+        <p role="status" className={avviso ? "testo-sala rounded-lg border border-stone-300 bg-white p-3 text-b58-charcoal" : ""}>
           {avviso}
         </p>
-      )}
+      </div>
 
       {erroreChiuse && (
         <p role="alert" className="testo-sala mt-6 text-b58-terracotta-dark-testo">
-          Non sono riuscito a leggere quelle fatte e ignorate: {erroreChiuse}
+          Non sono riuscito a leggere quelle fatte e ignorate: {erroreChiuse}{" "}
+          <button type="button" onClick={ricarica} className="tocco-inline underline">
+            Riprova
+          </button>
         </p>
       )}
       {chiuse && chiuse.length > 0 && (
@@ -324,15 +346,16 @@ export default function DaSistemare() {
                   <button
                     type="button"
                     disabled={occupato}
-                    onClick={() => gesto(() => segnaDaSistemare(v.id, "aperta"))}
+                    aria-label={`Riapri: ${nome(v)}`}
+                    onClick={() => gesto(() => segnaDaSistemare(v.id, "aperta"), "Riaperta.")}
                     className={bottone}
                   >
                     Riapri
                   </button>
                   <ConfermaDistruttiva
-                    domanda={`Elimino il promemoria del ${formatDate(v.creata_il)}${v.foto_path ? " e la sua foto" : ""}? Non si recupera.`}
+                    domanda={`Elimino il ${nome(v)}${v.foto_path ? " e la sua foto" : ""}? Non si recupera.`}
                     disabilitato={occupato}
-                    onConferma={() => gesto(() => eliminaDaSistemare(v.id))}
+                    onConferma={() => gesto(() => eliminaDaSistemare(v.id), "Eliminata.")}
                   />
                 </div>
               </li>

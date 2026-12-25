@@ -89,7 +89,7 @@ describe("«Da sistemare» dal telefono", () => {
   it("un promemoria aperto si segna fatto o ignorato, e non si elimina", async () => {
     vi.mocked(listDaSistemare).mockResolvedValue([voce]);
     render(<DaSistemare />);
-    fireEvent.click(await screen.findByRole("button", { name: "Fatta" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Fatta:/ }));
     await waitFor(() => expect(segnaDaSistemare).toHaveBeenCalledWith("v1", "sistemata"));
     expect(screen.queryByRole("button", { name: "Elimina" })).toBeNull();
   });
@@ -103,7 +103,9 @@ describe("«Da sistemare» dal telefono", () => {
     expect(eliminaDaSistemare).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Sì, elimina" }));
     await waitFor(() => expect(eliminaDaSistemare).toHaveBeenCalledWith("v1"));
-    fireEvent.click(screen.getByRole("button", { name: "Riapri" }));
+    await screen.findByText("Eliminata.");
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Riapri:/ }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /^Riapri:/ }));
     await waitFor(() => expect(segnaDaSistemare).toHaveBeenCalledWith("v1", "aperta"));
   });
 
@@ -111,7 +113,7 @@ describe("«Da sistemare» dal telefono", () => {
     vi.mocked(listDaSistemare).mockResolvedValue([voce]);
     vi.mocked(segnaDaSistemare).mockRejectedValue(new Error("rete caduta"));
     render(<DaSistemare />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ignora" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Ignora:/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("rete caduta");
   });
 
