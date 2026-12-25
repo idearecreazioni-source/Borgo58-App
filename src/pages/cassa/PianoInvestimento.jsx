@@ -5,6 +5,8 @@ import { formatEUR } from "../../lib/constants";
 import { segnaConVoce } from "../../lib/api/spuntaInvestimento";
 import { ScegliVoce } from "../../components/SceltaVoce";
 import DatoNonLetto from "../../components/DatoNonLetto";
+import { listMateriali } from "../../lib/api/materiali";
+import { materialiPerVoce, sommaMateriali } from "../../lib/calcoli/materiali";
 import DividiSpesa from "../../components/DividiSpesa";
 import { chiaveOrigine, descriviParte, nomeDellaFattura, pagamentiDaDividere, partiPerOrigine } from "../../lib/calcoli/dividiSpesa";
 import Didascalia from "../../components/Didascalia";
@@ -821,6 +823,18 @@ export default function PianoInvestimento() {
   // la pagina dice che lo speso non è stato letto (non che è zero).
   const [letturaSpeso, setLetturaSpeso] = useState(null);
   const [erroreSpeso, setErroreSpeso] = useState("");
+  // Il materiale ritirato e non pagato: si mostra accanto alla voce, ma non
+  // entra in speso, impegnato né totali.
+  const [materiale, setMateriale] = useState({ per: null, errore: "" });
+  useEffect(() => {
+    let vivo = true;
+    listMateriali()
+      .then((m) => vivo && setMateriale({ per: materialiPerVoce(m), errore: "" }))
+      .catch((e) => vivo && setMateriale({ per: null, errore: e.message }));
+    return () => {
+      vivo = false;
+    };
+  }, []);
   const [giroSpeso, setGiroSpeso] = useState(0);
   // Chi ha chiesto una rilettura (un collegamento appena fatto) aspetta qui
   // che finisca: vedi CollegamentiVoce.
@@ -1025,6 +1039,21 @@ export default function PianoInvestimento() {
           conto={conti ? (madre ? contoConSottovoci(figlie, conti.perVoce) : contoDi(v)) : null}
           figlie={figlie}
         />
+        {(() => {
+          if (!materiale.per) return null;
+          const t = sommaMateriali(materiale.per, [
+            v.id,
+            // Anche le sottovoci archiviate: il materiale c'è stato.
+            ...piano.voci.filter((f) => f.madre_id === v.id).map((f) => f.id),
+          ]);
+          if (!t.quanti) return null;
+          return (
+            <p data-prova="materiale-ritirato" className="testo-sala text-b58-charcoal-soft">
+              Materiale ritirato e non pagato: {formatEUR(t.totale)} su {formatEUR(v.importo_ivato)}
+              {t.senzaValore > 0 ? ` (più ${t.senzaValore} senza valore)` : ""}. Non è fra le spese.
+            </p>
+          );
+        })()}
         {sforate > 0 && (
           <p data-prova="sottovoci-sforate" className="testo-sala text-b58-terracotta-dark-testo">
             {sforate === 1 ? "Una sottovoce è sforata" : `${sforate} sottovoci sono sforate`}: apri le sottovoci per vedere quale.
@@ -1088,6 +1117,11 @@ export default function PianoInvestimento() {
 
       {!error && piano && (
         <div className="space-y-6">
+          {materiale.errore && (
+            <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+              Non sono riuscito a leggere il materiale ritirato: {materiale.errore}
+            </p>
+          )}
           {avviso && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo bg-b58-terracotta/10 rounded-lg px-3 py-2">{avviso}</p>}
 
           <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 grid gap-4 sm:grid-cols-3">
@@ -1268,6 +1302,12 @@ export default function PianoInvestimento() {
           {archiviate.length > 0 && (
             <section className="rounded-xl ring-1 ring-b58-charcoal/15 p-4">
               <h2 className="font-display text-b58-charcoal-soft mb-2">Voci archiviate</h2>
+              {materiale.per && sommaMateriali(materiale.per, archiviate.map((v) => v.id)).quanti > 0 && (
+                <p data-prova="materiale-archiviate" className="testo-sala text-b58-charcoal-soft">
+                  Su queste voci c&apos;è materiale ritirato e non pagato per{" "}
+                  {formatEUR(sommaMateriali(materiale.per, archiviate.map((v) => v.id)).totale)}.
+                </p>
+              )}
               <ul className="space-y-2">
                 {archiviate.map((v) => (
                   <li key={v.id} className="flex items-center justify-between gap-3 flex-wrap">

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
+import { ElencoMateriali, ModuloMateriale } from "../../components/MaterialeRitirato";
+import { listMateriali, listVociDelPiano, registraMateriale, togliMateriale } from "../../lib/api/materiali";
 import {
   annotaDaSistemare,
   eliminaDaSistemare,
@@ -64,7 +66,19 @@ export default function DaSistemare() {
   const inVolo = useRef(false);
   const [occupato, setOccupato] = useState(false);
 
+  const [materiali, setMateriali] = useState(null);
+  const [vociPiano, setVociPiano] = useState([]);
+  const [erroreMateriali, setErroreMateriali] = useState("");
+  const [aMateriale, setAMateriale] = useState(null); // id del promemoria col modulo aperto
+
   const ricarica = useCallback(() => {
+    setErroreMateriali("");
+    const roba = Promise.all([listMateriali(), listVociDelPiano()])
+      .then(([m, v]) => {
+        setMateriali(m);
+        setVociPiano(v);
+      })
+      .catch((e) => setErroreMateriali(e.message));
     setErroreElenco("");
     const aperte = listDaSistemare()
       .then(setVoci)
@@ -73,7 +87,7 @@ export default function DaSistemare() {
     const fatte = listDaSistemareChiuse()
       .then(setChiuse)
       .catch((e) => setErroreChiuse(e.message));
-    return Promise.all([aperte, fatte]);
+    return Promise.all([aperte, fatte, roba]);
   }, []);
   useEffect(() => {
     ricarica();
@@ -156,6 +170,8 @@ export default function DaSistemare() {
       setOccupato(false);
     }
   };
+
+  const materialeDi = (v) => materiali?.find((m) => m.da_sistemare_id === v.id);
 
   // Di quale promemoria si parla: data e prime parole.
   const nome = (v) =>
@@ -286,7 +302,9 @@ export default function DaSistemare() {
               {v.testo && <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>}
               {fotoDi(v)}
               <div className="mt-2 flex flex-wrap gap-2">
-                {v.testo && (
+                {/* Con del materiale segnato MEMO non si offre: lo stesso buono
+                    diventerebbe anche una spesa. */}
+                {v.testo && materiali && !materialeDi(v) && (
                   <Link
                     to="/detta"
                     state={{ da: "/da-sistemare", promemoria: { id: v.id, testo: v.testo } }}
@@ -296,7 +314,7 @@ export default function DaSistemare() {
                     Sistema con MEMO
                   </Link>
                 )}
-                {v.foto_path && (
+                {v.foto_path && materiali && !materialeDi(v) && (
                   <Link
                     to="/fotografa"
                     state={{ promemoria: { id: v.id, testo: v.testo, foto_path: v.foto_path } }}
@@ -314,6 +332,16 @@ export default function DaSistemare() {
                 )}
                 <button
                   type="button"
+                  disabled={occupato || !materiali}
+                  aria-expanded={aMateriale === v.id}
+                  aria-label={`${materialeDi(v) ? "Correggi il materiale" : "È materiale ritirato"}: ${nome(v)}`}
+                  onClick={() => setAMateriale((id) => (id === v.id ? null : v.id))}
+                  className={bottone}
+                >
+                  {materialeDi(v) ? "Correggi il materiale" : "È materiale ritirato"}
+                </button>
+                <button
+                  type="button"
                   disabled={occupato}
                   aria-label={`Fatta: ${nome(v)}`}
                   onClick={() => gesto(() => segnaDaSistemare(v.id, "sistemata"), "Segnata come fatta.")}
@@ -321,20 +349,53 @@ export default function DaSistemare() {
                 >
                   Fatta
                 </button>
-                <button
-                  type="button"
-                  disabled={occupato}
-                  aria-label={`Ignora: ${nome(v)}`}
-                  onClick={() => gesto(() => segnaDaSistemare(v.id, "ignorata"), "Ignorata.")}
-                  className={bottone}
-                >
-                  Ignora
-                </button>
+                {!materialeDi(v) && (
+                  <button
+                    type="button"
+                    disabled={occupato}
+                    aria-label={`Ignora: ${nome(v)}`}
+                    onClick={() => gesto(() => segnaDaSistemare(v.id, "ignorata"), "Ignorata.")}
+                    className={bottone}
+                  >
+                    Ignora
+                  </button>
+                )}
               </div>
+              {aMateriale === v.id && (
+                <ModuloMateriale
+                  promemoria={v}
+                  iniziale={materialeDi(v)}
+                  voci={vociPiano}
+                  occupato={occupato}
+                  onAnnulla={() => setAMateriale(null)}
+                  onSalva={(dati) =>
+                    gesto(async () => {
+                      await registraMateriale(dati);
+                      setAMateriale(null);
+                    }, "Materiale segnato. Non è una spesa: la cassa non si muove.")
+                  }
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
+
+      {erroreMateriali && (
+        <p role="alert" className="testo-sala mt-6 text-b58-terracotta-dark-testo">
+          Non sono riuscito a leggere il materiale ritirato: {erroreMateriali}{" "}
+          <button type="button" onClick={ricarica} className="tocco-inline underline">
+            Riprova
+          </button>
+        </p>
+      )}
+      <ElencoMateriali
+        materiali={materiali}
+        voci={vociPiano}
+        occupato={occupato}
+        onSalva={(dati) => gesto(() => registraMateriale(dati), "Materiale corretto.")}
+        onTogli={(id) => gesto(() => togliMateriale(id), "Tolto. Il promemoria è tornato fra le aperte.")}
+      />
 
       {/* Fissi in basso: si vedono da qualunque punto dell'elenco. */}
       <div className="pointer-events-none fixed inset-x-4 bottom-4 z-20 mx-auto max-w-xl">
@@ -379,11 +440,17 @@ export default function DaSistemare() {
                   >
                     Riapri
                   </button>
-                  <ConfermaDistruttiva
-                    domanda={`Elimino il ${nome(v)}${v.foto_path ? " e la sua foto" : ""}? Non si recupera.`}
-                    disabilitato={occupato}
-                    onConferma={() => gesto(() => eliminaDaSistemare(v.id), "Eliminata.")}
-                  />
+                  {materialeDi(v) ? (
+                    <p className="testo-sala w-full text-b58-charcoal-soft">
+                      Ha del materiale segnato: per eliminarlo togli prima quello.
+                    </p>
+                  ) : (
+                    <ConfermaDistruttiva
+                      domanda={`Elimino il ${nome(v)}${v.foto_path ? " e la sua foto" : ""}? Non si recupera.`}
+                      disabilitato={occupato}
+                      onConferma={() => gesto(() => eliminaDaSistemare(v.id), "Eliminata.")}
+                    />
+                  )}
                 </div>
               </li>
             ))}

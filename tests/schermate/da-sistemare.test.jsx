@@ -10,6 +10,12 @@ import {
   segnaDaSistemare,
 } from "../../src/lib/api/daSistemare";
 
+vi.mock("../../src/lib/api/materiali", () => ({
+  listMateriali: vi.fn(() => Promise.resolve([])),
+  listVociDelPiano: vi.fn(() => Promise.resolve([])),
+  registraMateriale: vi.fn(),
+  togliMateriale: vi.fn(),
+}));
 vi.mock("../../src/lib/api/daSistemare", () => ({
   annotaDaSistemare: vi.fn(),
   listDaSistemare: vi.fn(),
