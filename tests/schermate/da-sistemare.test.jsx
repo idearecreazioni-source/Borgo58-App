@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DaSistemare from "../../src/pages/assistente/DaSistemare";
 import {
@@ -34,12 +35,12 @@ describe("«Da sistemare» dal telefono", () => {
   });
 
   it("senza foto e senza testo non si salva", () => {
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     expect(screen.getByRole("button", { name: "Salva" })).toHaveProperty("disabled", true);
   });
 
   it("salva due righe, dice che non ha registrato niente e svuota il campo", async () => {
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     scrivi("ritirati 10 sacchi di cemento");
     salva();
     expect(await screen.findByText("Salvato. Non ho registrato niente.")).toBeTruthy();
@@ -48,7 +49,7 @@ describe("«Da sistemare» dal telefono", () => {
 
   it("«Riprova» dopo un guasto ripassa la stessa chiave; il promemoria dopo ne ha un'altra", async () => {
     vi.mocked(annotaDaSistemare).mockRejectedValueOnce(new Error("rete caduta"));
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     scrivi("bolletta da pagare");
     salva();
     expect((await screen.findByRole("alert")).textContent).toContain("rete caduta");
@@ -65,7 +66,7 @@ describe("«Da sistemare» dal telefono", () => {
 
   it("se dopo un guasto il testo cambia, è un altro promemoria: chiave nuova", async () => {
     vi.mocked(annotaDaSistemare).mockRejectedValueOnce(new Error("risposta persa"));
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     scrivi("primo promemoria");
     salva();
     await screen.findByRole("alert");
@@ -77,10 +78,10 @@ describe("«Da sistemare» dal telefono", () => {
   });
 
   it("il testo non salvato resta se si esce e si rientra", () => {
-    const prima = render(<DaSistemare />);
+    const prima = render(<DaSistemare />, { wrapper: MemoryRouter });
     scrivi("da non perdere");
     prima.unmount();
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     expect(screen.getByRole("textbox").value).toBe("da non perdere");
   });
 
@@ -88,7 +89,7 @@ describe("«Da sistemare» dal telefono", () => {
 
   it("un promemoria aperto si segna fatto o ignorato, e non si elimina", async () => {
     vi.mocked(listDaSistemare).mockResolvedValue([voce]);
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole("button", { name: /^Fatta:/ }));
     await waitFor(() => expect(segnaDaSistemare).toHaveBeenCalledWith("v1", "sistemata"));
     expect(screen.queryByRole("button", { name: "Elimina" })).toBeNull();
@@ -98,7 +99,7 @@ describe("«Da sistemare» dal telefono", () => {
     vi.mocked(listDaSistemareChiuse).mockResolvedValue([
       { ...voce, stato: "ignorata", chiusa_il: "2026-12-25T11:00:00Z" },
     ]);
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole("button", { name: "Elimina" }));
     expect(eliminaDaSistemare).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Sì, elimina" }));
@@ -112,14 +113,14 @@ describe("«Da sistemare» dal telefono", () => {
   it("un gesto che fallisce lo dice", async () => {
     vi.mocked(listDaSistemare).mockResolvedValue([voce]);
     vi.mocked(segnaDaSistemare).mockRejectedValue(new Error("rete caduta"));
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     fireEvent.click(await screen.findByRole("button", { name: /^Ignora:/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("rete caduta");
   });
 
   it("un elenco che non si legge lo dice, non finge «niente in sospeso»", async () => {
     vi.mocked(listDaSistemare).mockRejectedValue(new Error("non risponde"));
-    render(<DaSistemare />);
+    render(<DaSistemare />, { wrapper: MemoryRouter });
     expect(await screen.findByText(/Non sono riuscito a leggere l'elenco/)).toBeTruthy();
     expect(screen.queryByText("Niente in sospeso.")).toBeNull();
   });
