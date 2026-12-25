@@ -19,7 +19,7 @@ describe("casa:aggiorna tiene i lavori accesi ma fermi mentre girano le migrazio
     const t = readFileSync("scripts/casa-aggiorna.mjs", "utf8");
     const prima = t.indexOf("sql(SQL_LAVORI_ACCESI_MA_FERMI");
     const ciclo = t.indexOf("for (const nome of daApplicare)");
-    const spegne = t.indexOf("cron.alter_job(jobid, active := false)");
+    const spegne = t.lastIndexOf("cron.alter_job(jobid, active := false)");
     expect(prima).toBeGreaterThan(-1);
     expect(prima).toBeLessThan(ciclo);
     expect(t.indexOf("sql(SQL_LAVORI_ACCESI_MA_FERMI", prima + 10)).toBeGreaterThan(ciclo);
