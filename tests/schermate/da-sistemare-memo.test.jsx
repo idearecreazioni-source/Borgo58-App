@@ -7,6 +7,12 @@ import DaSistemare from "../../src/pages/assistente/DaSistemare";
 import { listDaSistemare, listDaSistemareChiuse, segnaDaSistemare } from "../../src/lib/api/daSistemare";
 import { leggiFoto, preparaFoto } from "../../src/lib/api/assistenteFoto";
 
+vi.mock("../../src/lib/api/materiali", () => ({
+  listMateriali: vi.fn(() => Promise.resolve([])),
+  listVociDelPiano: vi.fn(() => Promise.resolve([])),
+  registraMateriale: vi.fn(),
+  togliMateriale: vi.fn(),
+}));
 vi.mock("../../src/lib/api/daSistemare", () => ({
   annotaDaSistemare: vi.fn(),
   eliminaDaSistemare: vi.fn(),
