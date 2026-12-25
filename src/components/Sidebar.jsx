@@ -95,6 +95,13 @@ export default function Sidebar({ onNavigate, sopra = null }) {
             qualunque punto: si fotografa quello che si ha in mano, e il
             posto dove finirà lo dice l'assistente. Solo il titolare. */}
         {isTitolare && (
+          <NavLink to="/da-sistemare" onClick={onNavigate} className={linkClasses}>
+            <Icon name="box" className="w-4 h-4" />
+            Da sistemare
+          </NavLink>
+        )}
+
+        {isTitolare && (
           <NavLink to="/fotografa" onClick={onNavigate} className={linkClasses}>
             <Icon name="box" className="w-4 h-4" />
             MEMO foto

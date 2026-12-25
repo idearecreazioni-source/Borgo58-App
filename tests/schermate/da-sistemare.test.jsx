@@ -1,0 +1,81 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import DaSistemare from "../../src/pages/assistente/DaSistemare";
+import { annotaDaSistemare, listDaSistemare } from "../../src/lib/api/daSistemare";
+
+vi.mock("../../src/lib/api/daSistemare", () => ({
+  annotaDaSistemare: vi.fn(),
+  listDaSistemare: vi.fn(),
+  urlFotoDaSistemare: vi.fn(),
+}));
+vi.mock("../../src/lib/api/assistenteFoto", () => ({ preparaFoto: vi.fn() }));
+
+const scrivi = (testo) =>
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: testo } });
+const salva = () => fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+
+describe("«Da sistemare» dal telefono", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.mocked(annotaDaSistemare).mockReset().mockResolvedValue("id-1");
+    vi.mocked(listDaSistemare).mockReset().mockResolvedValue([]);
+  });
+
+  it("senza foto e senza testo non si salva", () => {
+    render(<DaSistemare />);
+    expect(screen.getByRole("button", { name: "Salva" })).toHaveProperty("disabled", true);
+  });
+
+  it("salva due righe, dice che non ha registrato niente e svuota il campo", async () => {
+    render(<DaSistemare />);
+    scrivi("ritirati 10 sacchi di cemento");
+    salva();
+    expect(await screen.findByText("Salvato. Non ho registrato niente.")).toBeTruthy();
+    expect(screen.getByRole("textbox").value).toBe("");
+  });
+
+  it("«Riprova» dopo un guasto ripassa la stessa chiave; il promemoria dopo ne ha un'altra", async () => {
+    vi.mocked(annotaDaSistemare).mockRejectedValueOnce(new Error("rete caduta"));
+    render(<DaSistemare />);
+    scrivi("bolletta da pagare");
+    salva();
+    expect((await screen.findByRole("alert")).textContent).toContain("rete caduta");
+    expect(screen.getByRole("textbox").value).toBe("bolletta da pagare");
+    salva();
+    await screen.findByText("Salvato. Non ho registrato niente.");
+    scrivi("un'altra cosa");
+    salva();
+    await waitFor(() => expect(annotaDaSistemare).toHaveBeenCalledTimes(3));
+    const chiavi = vi.mocked(annotaDaSistemare).mock.calls.map((c) => c[0].chiave);
+    expect(chiavi[1]).toBe(chiavi[0]);
+    expect(chiavi[2]).not.toBe(chiavi[0]);
+  });
+
+  it("se dopo un guasto il testo cambia, è un altro promemoria: chiave nuova", async () => {
+    vi.mocked(annotaDaSistemare).mockRejectedValueOnce(new Error("risposta persa"));
+    render(<DaSistemare />);
+    scrivi("primo promemoria");
+    salva();
+    await screen.findByRole("alert");
+    scrivi("tutt'altra cosa");
+    salva();
+    await waitFor(() => expect(annotaDaSistemare).toHaveBeenCalledTimes(2));
+    const chiavi = vi.mocked(annotaDaSistemare).mock.calls.map((c) => c[0].chiave);
+    expect(chiavi[1]).not.toBe(chiavi[0]);
+  });
+
+  it("il testo non salvato resta se si esce e si rientra", () => {
+    const prima = render(<DaSistemare />);
+    scrivi("da non perdere");
+    prima.unmount();
+    render(<DaSistemare />);
+    expect(screen.getByRole("textbox").value).toBe("da non perdere");
+  });
+
+  it("un elenco che non si legge lo dice, non finge «niente in sospeso»", async () => {
+    vi.mocked(listDaSistemare).mockRejectedValue(new Error("non risponde"));
+    render(<DaSistemare />);
+    expect(await screen.findByText(/Non sono riuscito a leggere l'elenco/)).toBeTruthy();
+    expect(screen.queryByText("Niente in sospeso.")).toBeNull();
+  });
+});
