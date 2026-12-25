@@ -145,7 +145,10 @@ describe("i vocabolari chiusi dicono la stessa cosa in tutti i posti dove vivono
     // fattura, e nessun menu lo offre. Si confrontano i mezzi che si
     // SCELGONO, che restano uguali.
     expect(fatture.valori).toContain("anticipo");
-    expect(spesa.valori).toEqual(fatture.valori.filter((v) => v !== "anticipo"));
+    // ⚠️ «a_rate» (24/12/2026) e' come «anticipo»: lo scrive solo
+    // `paga_fattura_a_rate`, non e' un mezzo che si sceglie dal menu.
+    expect(fatture.valori).toContain("a_rate");
+    expect(spesa.valori).toEqual(fatture.valori.filter((v) => v !== "anticipo" && v !== "a_rate"));
     // E il vocabolario separato non esiste più: se qualcuno lo rimettesse,
     // questa riga direbbe subito che ne è tornato un secondo.
     expect(costanti.PAYMENT_METHODS_SPESA).toBeUndefined();

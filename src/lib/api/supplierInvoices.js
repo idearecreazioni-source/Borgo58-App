@@ -128,6 +128,21 @@ export async function markInvoicePaid(id, { paymentMethod, dataUscita, riferimen
   });
 }
 
+// Pagamento A RATE (24/12/2026, es. Klarna con la carta aziendale): ha
+// pagato un finanziatore al fornitore, la societa' lo rimborsa a rate. Le rate
+// sono uscite di prima nota e sommano fattura + costo extra; la fattura
+// NON scrive anche l'uscita unica. Il database rifiuta rate che non tornano.
+// `rate` e' [{ data: "AAAA-MM-GG", importo: numero }].
+export async function markInvoicePaidInRate(id, { rate, costoExtra, finanziatore }) {
+  return eseguiOperazione("paga_fattura_a_rate", {
+    p_invoice_id: id,
+    // Al centesimo: «10.005» non arriva al database come 10.005.
+    p_rate: rate.map((r) => ({ data: r.data, importo: Number(Number(r.importo).toFixed(2)) })),
+    p_costo_extra: Number(costoExtra) || 0,
+    p_finanziatore: finanziatore?.trim() || null,
+  });
+}
+
 // ---------------------------------------------------------------------
 // Note di credito (n. 8 del collaudo, 17/08/2026)
 // ---------------------------------------------------------------------

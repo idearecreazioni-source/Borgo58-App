@@ -22,6 +22,8 @@ export function eFatturaPagataConAnticipo(fattura) {
  */
 export function etichettaPagamento(fattura, nomeDelMetodo) {
   if (eFatturaPagataConAnticipo(fattura)) return "pagata (anticipo)";
+  // «a rate» (24/12/2026): non e' un modo del menu, lo scrive paga_fattura_a_rate.
+  if (fattura?.status === "pagata" && fattura?.payment_method === "a_rate") return "pagata a rate";
   return fattura?.payment_method ? nomeDelMetodo(fattura.payment_method) : "";
 }
 
