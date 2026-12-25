@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { creaBozzaManuale, importaRicettaDaLink, listBozzeRicetta } from "../../lib/api/bozzeRicetta";
+import ImportaInBlocco from "../../components/ImportaInBlocco";
 import { ORIGINI_BOZZA, STATI_BOZZA, TIPI_BOZZA, nuovoGesto, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import { filtraBozze, tagUsati } from "../../lib/calcoli/archivioRicette";
 import { RECIPE_CATEGORIES, labelFor } from "../../lib/constants";
@@ -110,6 +111,7 @@ export default function BozzeList() {
         </button>
       </form>
       {erroreLink && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">{erroreLink}</p>}
+      <ImportaInBlocco bozze={bozze} onFinito={carica} />
 
       <form onSubmit={crea} className="mb-6 mt-4 flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 flex-col">
