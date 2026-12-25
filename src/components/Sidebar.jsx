@@ -1,7 +1,8 @@
 import { NavLink, useLocation } from "react-router-dom";
 import Logo from "./Logo";
 import Icon from "./Icon";
-import { MODULES } from "../data/modules";
+import { moduliNelMenu } from "../data/modules";
+import { ambienteCorrente } from "../lib/ambiente";
 import { useAuth } from "../context/AuthContext";
 import { INDIRIZZO_MEMO, statoVersoMemo } from "../lib/calcoli/ritornoMemo";
 import { SCELTE_TEMA, useTema } from "../lib/tema";
@@ -52,7 +53,7 @@ export default function Sidebar({ onNavigate, sopra = null }) {
   // ⚠️ Chi ha le proprie porte già in cima al menu non compare una seconda
   //    volta qui sotto: MEMO ne ha due, ed erano tre voci per lo stesso
   //    modulo (27/08).
-  const visibleModules = MODULES.filter(
+  const visibleModules = moduliNelMenu(ambienteCorrente().genere).filter(
     (m) => (isTitolare || m.staffVisible) && !m.porte
   );
   // ⚠️ I moduli messi da parte (11/10/2026: l'Agricolo, finché l'azienda

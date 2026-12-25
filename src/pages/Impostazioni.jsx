@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { ambienteCorrente } from "../lib/ambiente";
 import { SCELTE_SCHERMO, useSchermo } from "../lib/schermo";
 
 // LE IMPOSTAZIONI — 29/10/2026, decisione di Alessio dopo aver visto la
@@ -75,20 +76,25 @@ function IlLocale() {
       <p className="testo-sala text-b58-charcoal-soft">
         Vale per tutti gli apparecchi del ristorante. Lo vedi solo tu.
       </p>
-      {/* `state`: la pagina delle stampanti torna qui, e non in Sala. */}
-      <Link
-        to="/comande/stampanti"
-        state={{ da: "impostazioni" }}
-        className="tocco-bottone flex items-center justify-between gap-3 rounded-lg px-3 testo-sala text-b58-charcoal ring-1 ring-b58-charcoal/15 hover:bg-b58-cream-dark transition-colors"
-      >
-        <span>
-          Stampanti e registratore
-          <span className="block text-b58-charcoal-soft">
-            Gli indirizzi IP e le prove di stampa
-          </span>
-        </span>
-        <span aria-hidden="true">→</span>
-      </Link>
+      {/* Su Casa niente stampanti: le Comande sono nascoste dal menu. */}
+      {ambienteCorrente().genere !== "casa" && (
+        <>
+          {/* `state`: la pagina delle stampanti torna qui, e non in Sala. */}
+          <Link
+            to="/comande/stampanti"
+            state={{ da: "impostazioni" }}
+            className="tocco-bottone flex items-center justify-between gap-3 rounded-lg px-3 testo-sala text-b58-charcoal ring-1 ring-b58-charcoal/15 hover:bg-b58-cream-dark transition-colors"
+          >
+            <span>
+              Stampanti e registratore
+              <span className="block text-b58-charcoal-soft">
+                Gli indirizzi IP e le prove di stampa
+              </span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </Link>
+        </>
+      )}
       <Link
         to="/memo/scheda"
         className="tocco-bottone flex items-center justify-between gap-3 rounded-lg px-3 testo-sala text-b58-charcoal ring-1 ring-b58-charcoal/15 hover:bg-b58-cream-dark transition-colors"
