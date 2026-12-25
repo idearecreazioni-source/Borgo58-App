@@ -16,6 +16,7 @@ const salva = () => fireEvent.click(screen.getByRole("button", { name: "Salva" }
 
 describe("«Da sistemare» dal telefono", () => {
   beforeEach(() => {
+    sessionStorage.clear();
     vi.mocked(annotaDaSistemare).mockReset().mockResolvedValue("id-1");
     vi.mocked(listDaSistemare).mockReset().mockResolvedValue([]);
   });
@@ -48,6 +49,27 @@ describe("«Da sistemare» dal telefono", () => {
     const chiavi = vi.mocked(annotaDaSistemare).mock.calls.map((c) => c[0].chiave);
     expect(chiavi[1]).toBe(chiavi[0]);
     expect(chiavi[2]).not.toBe(chiavi[0]);
+  });
+
+  it("se dopo un guasto il testo cambia, è un altro promemoria: chiave nuova", async () => {
+    vi.mocked(annotaDaSistemare).mockRejectedValueOnce(new Error("risposta persa"));
+    render(<DaSistemare />);
+    scrivi("primo promemoria");
+    salva();
+    await screen.findByRole("alert");
+    scrivi("tutt'altra cosa");
+    salva();
+    await waitFor(() => expect(annotaDaSistemare).toHaveBeenCalledTimes(2));
+    const chiavi = vi.mocked(annotaDaSistemare).mock.calls.map((c) => c[0].chiave);
+    expect(chiavi[1]).not.toBe(chiavi[0]);
+  });
+
+  it("il testo non salvato resta se si esce e si rientra", () => {
+    const prima = render(<DaSistemare />);
+    scrivi("da non perdere");
+    prima.unmount();
+    render(<DaSistemare />);
+    expect(screen.getByRole("textbox").value).toBe("da non perdere");
   });
 
   it("un elenco che non si legge lo dice, non finge «niente in sospeso»", async () => {

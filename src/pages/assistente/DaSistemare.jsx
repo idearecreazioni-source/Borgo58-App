@@ -5,12 +5,41 @@ import { formatDate } from "../../lib/constants";
 
 // «Da sistemare»: il promemoria al volo. Foto e/o due righe, «Salva», e
 // basta: non si registra niente e MEMO non viene chiamato.
+
+// Il testo non ancora salvato resta se si esce dalla pagina o il telefono la
+// ricarica. Se il telefono non lo permette, si va avanti senza.
+const BOZZA = "da-sistemare-bozza";
+const leggiBozza = () => {
+  try {
+    return sessionStorage.getItem(BOZZA) ?? "";
+  } catch {
+    return ""; // tace: la bozza è un di più, non un dato letto dal gestionale
+  }
+};
+const scriviBozza = (testo) => {
+  try {
+    sessionStorage.setItem(BOZZA, testo);
+  } catch {
+    // tace: senza memoria del telefono si perde solo la bozza
+  }
+};
 export default function DaSistemare() {
   const campoFoto = useRef(null);
-  // La chiave nasce una volta per promemoria e cambia solo dopo un
-  // salvataggio riuscito: «Riprova» non crea doppioni.
+  // La chiave vale per UN contenuto: «Riprova» senza cambiare niente la
+  // ripassa (nessun doppione). Se dopo un tentativo testo o foto cambiano è
+  // un altro promemoria: chiave nuova, così non sovrascrive il primo quando
+  // il database l'aveva salvato e si era persa solo la risposta.
   const chiave = useRef(crypto.randomUUID());
-  const [testo, setTesto] = useState("");
+  const tentato = useRef(false);
+  const contenutoCambiato = () => {
+    setSalvato(false);
+    if (!tentato.current) return;
+    tentato.current = false;
+    chiave.current = crypto.randomUUID();
+  };
+  const [testo, setTesto] = useState(leggiBozza);
+  useEffect(() => scriviBozza(testo), [testo]);
+  const [fotoAperte, setFotoAperte] = useState({});
   const [foto, setFoto] = useState(null);
   const [preparando, setPreparando] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -32,10 +61,11 @@ export default function DaSistemare() {
     e.target.value = "";
     if (!file) return;
     setErrore("");
-    setSalvato(false);
     setPreparando(true);
     try {
-      setFoto(await preparaFoto(file));
+      const pronta = await preparaFoto(file);
+      contenutoCambiato();
+      setFoto(pronta);
     } catch (err) {
       setErrore(err.message);
     } finally {
@@ -48,29 +78,31 @@ export default function DaSistemare() {
     setErrore("");
     setSalvato(false);
     setSalvando(true);
+    tentato.current = true;
     try {
       await annotaDaSistemare({ chiave: chiave.current, testo, pronta: foto });
       chiave.current = crypto.randomUUID();
+      tentato.current = false;
       setTesto("");
       setFoto(null);
       setSalvato(true);
       ricarica();
     } catch (err) {
-      setErrore(err.message);
+      setErrore(`Non sono sicuro di aver salvato: ${err.message}`);
+      // Se il database l'aveva preso lo stesso, si vede nell'elenco.
+      ricarica();
     } finally {
       setSalvando(false);
     }
   };
 
-  const apriFoto = async (path) => {
-    // La finestra si apre subito, nel gesto: dopo l'attesa il telefono la blocca.
-    const finestra = window.open("", "_blank");
+  // La foto si apre dentro la pagina: niente finestre nuove da cui non si
+  // torna indietro sul telefono.
+  const apriFoto = async (voce) => {
     try {
-      const url = await urlFotoDaSistemare(path);
-      if (finestra) finestra.location = url;
-      else window.location = url;
+      const url = await urlFotoDaSistemare(voce.foto_path);
+      setFotoAperte((f) => ({ ...f, [voce.id]: url }));
     } catch (err) {
-      finestra?.close();
       setErroreElenco(err.message);
     }
   };
@@ -89,7 +121,6 @@ export default function DaSistemare() {
           ref={campoFoto}
           type="file"
           accept="image/*"
-          capture="environment"
           onChange={scegli}
           className="hidden"
         />
@@ -99,7 +130,7 @@ export default function DaSistemare() {
           disabled={preparando || salvando}
           className="tocco-azione testo-sala-lontano w-full rounded-xl border border-stone-300 px-4 py-2 font-medium text-b58-charcoal disabled:opacity-50"
         >
-          {preparando ? "Preparo la foto…" : foto ? "📷 Rifai la foto" : "📷 Fotografa"}
+          {preparando ? "Preparo la foto…" : foto ? "📷 Cambia la foto" : "📷 Foto"}
         </button>
         {foto && (
           <div>
@@ -110,7 +141,10 @@ export default function DaSistemare() {
             />
             <button
               type="button"
-              onClick={() => setFoto(null)}
+              onClick={() => {
+                contenutoCambiato();
+                setFoto(null);
+              }}
               disabled={salvando}
               className="tocco-inline testo-sala underline text-b58-charcoal-soft"
             >
@@ -124,9 +158,10 @@ export default function DaSistemare() {
           <textarea
             value={testo}
             onChange={(e) => {
+              contenutoCambiato();
               setTesto(e.target.value);
-              setSalvato(false);
             }}
+            readOnly={salvando}
             rows={4}
             maxLength={2000}
             className="testo-sala mt-1 w-full rounded-md border border-stone-300 p-2"
@@ -144,7 +179,7 @@ export default function DaSistemare() {
 
       {errore && (
         <p role="alert" className="testo-sala mt-3 text-b58-terracotta-dark-testo">
-          Non ho salvato: {errore}
+          {errore}
         </p>
       )}
       {salvato && (
@@ -157,7 +192,7 @@ export default function DaSistemare() {
         Aperte{voci ? ` (${voci.length})` : ""}
       </h2>
       {erroreElenco && (
-        <p className="testo-sala text-b58-terracotta-dark-testo">
+        <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
           Non sono riuscito a leggere l&apos;elenco: {erroreElenco}{" "}
           <button type="button" onClick={ricarica} className="tocco-inline underline">
             Riprova
@@ -169,12 +204,24 @@ export default function DaSistemare() {
         <ul className="space-y-2">
           {voci.map((v) => (
             <li key={v.id} className="rounded-lg border border-stone-300 p-3">
-              <p className="testo-sala text-b58-charcoal-soft">{formatDate(v.creata_il.slice(0, 10))}</p>
+              <p className="testo-sala text-b58-charcoal-soft">{formatDate(v.creata_il)}</p>
               {v.testo && <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>}
-              {v.foto_path && (
-                <button type="button" onClick={() => apriFoto(v.foto_path)} className="tocco-inline testo-sala underline">
+              {v.foto_path && !fotoAperte[v.id] && (
+                <button
+                  type="button"
+                  onClick={() => apriFoto(v)}
+                  aria-label={`Guarda la foto del ${formatDate(v.creata_il)}`}
+                  className="tocco-inline testo-sala underline"
+                >
                   Guarda la foto
                 </button>
+              )}
+              {fotoAperte[v.id] && (
+                <img
+                  src={fotoAperte[v.id]}
+                  alt={`Foto del promemoria del ${formatDate(v.creata_il)}`}
+                  className="mt-2 max-w-full rounded-md border border-stone-300"
+                />
               )}
             </li>
           ))}

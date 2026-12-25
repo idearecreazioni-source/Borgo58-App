@@ -223,7 +223,7 @@ export default function Dashboard() {
           className="tocco-azione testo-sala-lontano mb-4 flex w-full items-center justify-center gap-2 rounded-xl border border-stone-300 px-4 py-2 font-medium text-b58-charcoal md:w-auto md:inline-flex"
         >
           Da sistemare
-          {nonLetto(daSistemare) && <span className="testo-sala text-b58-terracotta-dark-testo">(numero non letto)</span>}
+          {nonLetto(daSistemare) && <span className="testo-sala text-b58-terracotta-dark-testo">(non riesco a contarle)</span>}
           {!nonLetto(daSistemare) && daSistemare > 0 && (
             <span className="testo-sala rounded-full bg-b58-inverso px-2 text-white">{daSistemare}</span>
           )}
