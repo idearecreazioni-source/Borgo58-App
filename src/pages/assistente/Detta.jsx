@@ -122,6 +122,11 @@ export default function Detta() {
   // o completare e poi da far leggere. Si manda solo col tocco.
   const promemoria = location.state?.promemoria ?? null;
   const [testoPromemoria, setTestoPromemoria] = useState(promemoria?.testo ?? "");
+  // Lo stesso testo non si rimanda: MEMO certe cose le scrive da sé, e due
+  // invii sarebbero due spese. Si ricorda anche uscendo e rientrando.
+  const chiaveMandato = promemoria ? `memo-mandato:${promemoria.id}` : null;
+  const [mandato, setMandato] = useState(() => (chiaveMandato ? sessionStorage.getItem(chiaveMandato) : null));
+  const giaMandato = mandato !== null && mandato === testoPromemoria.trim();
 
   // 🔴 UNA LETTURA IN RITARDO NON RIPORTA INDIETRO LA SCHERMATA —
   //    09/09/2026. `ricarica()` parte all'apertura e di nuovo appena
@@ -217,7 +222,7 @@ export default function Detta() {
           frasiRef.current = [];
           setStato("");
           ricarica();
-          return;
+          return false;
         }
 
         // 🔴 ERA UNA DOMANDA: non è nato nessun appunto, e non c'è niente da
@@ -273,12 +278,23 @@ export default function Detta() {
       } catch (e) {
         setErrore(e.message);
         setStato("");
+        return false;
       } finally {
         setInCorso(false);
       }
     },
     [ricarica],
   );
+
+  const mandaPromemoria = async () => {
+    // L'audio si prepara dentro il tocco, come per il microfono.
+    preparaSuoni();
+    if (parlataRef.current) sbloccaVoce();
+    const testo = testoPromemoria.trim();
+    if ((await manda(testo)) === false) return;
+    setMandato(testo);
+    sessionStorage.setItem(chiaveMandato, testo);
+  };
 
   const accendi = () => {
     setErrore("");
@@ -596,7 +612,7 @@ export default function Detta() {
         </Link>
       )}
       {promemoria && (
-        <BannerPromemoria promemoria={promemoria}>
+        <BannerPromemoria promemoria={promemoria} occupato={inCorso}>
           <label className="block">
             <span className="testo-sala text-b58-charcoal-soft">
               Correggi o aggiungi quello che serve, poi fallo leggere. Se MEMO ti chiede qualcosa,
@@ -612,11 +628,11 @@ export default function Detta() {
           </label>
           <button
             type="button"
-            onClick={() => manda(testoPromemoria.trim())}
-            disabled={inCorso || ascolto || !testoPromemoria.trim()}
+            onClick={mandaPromemoria}
+            disabled={inCorso || ascolto || giaMandato || !testoPromemoria.trim()}
             className="tocco-azione testo-sala mt-2 rounded-lg bg-b58-inverso px-4 font-medium text-white disabled:opacity-50"
           >
-            {inCorso ? "MEMO sta leggendo…" : "Fallo leggere a MEMO"}
+            {inCorso ? "MEMO sta leggendo…" : giaMandato ? "Già mandato a MEMO" : "Fallo leggere a MEMO"}
           </button>
         </BannerPromemoria>
       )}
@@ -754,7 +770,11 @@ export default function Detta() {
         <div className="mt-6 rounded-xl border border-b58-gold-dark/40 bg-b58-gold/10 p-4 md:p-6">
           <h2 className="testo-sala-lontano font-medium text-b58-charcoal">{chiede.domanda}</h2>
           <p className="testo-sala mt-1 text-b58-charcoal-soft">
-            Hai detto: «{chiede.testo}». Rispondimi col microfono: non ho segnato niente.
+            Hai detto: «{chiede.testo}».{" "}
+            {promemoria
+              ? "Aggiungi la risposta nel campo del promemoria e rimandalo"
+              : "Rispondimi col microfono"}
+            : non ho segnato niente.
           </p>
         </div>
       )}

@@ -37,6 +37,7 @@ export default function Fotografa() {
   const [fotoPromemoria, setFotoPromemoria] = useState(null);
   const [scarico, setScarico] = useState(false);
   const [erroreScarico, setErroreScarico] = useState("");
+  const [inLettura, setInLettura] = useState(false);
   const leggiFotoPromemoria = async () => {
     setScarico(true);
     setErroreScarico("");
@@ -138,15 +139,18 @@ export default function Fotografa() {
           un posto solo. Scritta a mano qui, il giorno che cambia resta
           indietro proprio la schermata per cui e' stata decisa. */}
       {promemoria && (
-        <BannerPromemoria promemoria={promemoria}>
+        <BannerPromemoria
+          promemoria={promemoria}
+          occupato={scarico || inLettura || spesaFoto?.stato === "salvo" || spesaFoto?.stato === "errore"}
+        >
           {promemoria.testo && (
             <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{promemoria.testo}</p>
           )}
-          {!fotoPromemoria && (
+          {esito?.esito !== "letta" && (
             <button
               type="button"
               onClick={leggiFotoPromemoria}
-              disabled={scarico}
+              disabled={scarico || inLettura}
               className="tocco-azione testo-sala mt-2 rounded-lg bg-b58-inverso px-4 font-medium text-white disabled:opacity-50"
             >
               {scarico ? "Riprendo la foto…" : "Fai leggere questa foto a MEMO"}
@@ -164,6 +168,7 @@ export default function Fotografa() {
         genere="qualunque"
         gestoInBasso
         fileIniziale={fotoPromemoria}
+        onInCorso={setInLettura}
         onLetto={(risposta, pronta, delPromemoria) => {
           setEsito(risposta);
           // La foto di un promemoria porta la SUA chiave: rileggerla non
@@ -226,6 +231,12 @@ export default function Fotografa() {
             <p className="mt-1 text-amber-900">Non ho letto l&apos;importo: lo scrivi tu quando la collochi.</p>
           )}
           {spesaFoto.campi.incertezza && <p className="mt-1 text-amber-900">{spesaFoto.campi.incertezza}</p>}
+          {promemoria && spesaFoto.stato === "fatto" && (
+            <p className="mt-2">
+              Se questa foto del promemoria l&apos;avevi già fatta leggere, non l&apos;ho scritta una
+              seconda volta: vale quella di prima.
+            </p>
+          )}
           {spesaFoto.stato === "salvo" && <p className="mt-2">La metto fra le spese da collocare…</p>}
           {spesaFoto.stato === "fatto" && (
             <p className="mt-2">

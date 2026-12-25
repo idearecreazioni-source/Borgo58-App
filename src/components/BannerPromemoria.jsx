@@ -5,7 +5,7 @@ import { segnaDaSistemare } from "../lib/api/daSistemare";
 // Il promemoria «Da sistemare» che si sta lavorando, in cima alla schermata
 // di MEMO. Non si segna fatto da sé: MEMO può proporre più cose o fare una
 // domanda, e quando è finita lo decide Alessio.
-export default function BannerPromemoria({ promemoria, children }) {
+export default function BannerPromemoria({ promemoria, occupato = false, children }) {
   const [stato, setStato] = useState(""); // "" | "salvo" | "fatto"
   const [errore, setErrore] = useState("");
 
@@ -34,7 +34,7 @@ export default function BannerPromemoria({ promemoria, children }) {
           <button
             type="button"
             onClick={chiudi}
-            disabled={stato === "salvo"}
+            disabled={occupato || stato === "salvo"}
             className="tocco-bottone testo-sala rounded-lg border border-b58-charcoal/20 px-4 text-b58-charcoal disabled:opacity-50"
           >
             {stato === "salvo" ? "Lo sto segnando…" : "Ho finito: segna fatto"}

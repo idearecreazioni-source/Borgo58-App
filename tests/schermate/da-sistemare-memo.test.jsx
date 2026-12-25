@@ -37,6 +37,16 @@ describe("«Sistema con MEMO»", () => {
     expect(leggiFoto).not.toHaveBeenCalled();
   });
 
+  it("con testo e foto avvisa di usarne uno solo", async () => {
+    conRouter(<DaSistemare />);
+    expect(await screen.findByText(/usa solo uno dei due/)).toBeTruthy();
+  });
+
+  it("mentre MEMO legge non si segna fatta", () => {
+    conRouter(<BannerPromemoria promemoria={voce} occupato />);
+    expect(screen.getByRole("button", { name: "Ho finito: segna fatto" }).disabled).toBe(true);
+  });
+
   it("si segna fatta solo col tocco", async () => {
     conRouter(<BannerPromemoria promemoria={voce} />);
     expect(segnaDaSistemare).not.toHaveBeenCalled();

@@ -40,6 +40,8 @@ export default function ScattaFoto({
   // Una foto già scattata (quella di un promemoria): si legge come se fosse
   // appena stata scelta, una volta sola.
   fileIniziale = null,
+  // Avvisa chi sta fuori che una lettura è in corso o è finita.
+  onInCorso,
 }) {
   const campo = useRef(null);
   const [foto, setFoto] = useState(null);
@@ -68,6 +70,7 @@ export default function ScattaFoto({
     setErrore(null);
     setAvviso(null);
     setInCorso(true);
+    onInCorso?.(true);
 
     // 🔴 LA LETTURA PRECEDENTE DECADE SUBITO, appena si sceglie una foto
     //    nuova. Trovato guardando la schermata, non rileggendo: rompendo
@@ -109,6 +112,7 @@ export default function ScattaFoto({
       //    rete, si riprova senza doverla rifare.
     } finally {
       setInCorso(false);
+      onInCorso?.(false);
     }
   };
 

@@ -306,6 +306,12 @@ export default function DaSistemare() {
                     Leggi la foto con MEMO
                   </Link>
                 )}
+                {v.testo && v.foto_path && (
+                  <p className="testo-sala w-full text-b58-charcoal-soft">
+                    Se è una spesa usa solo uno dei due, meglio la foto: con tutti e due verrebbe
+                    scritta due volte.
+                  </p>
+                )}
                 <button
                   type="button"
                   disabled={occupato}
