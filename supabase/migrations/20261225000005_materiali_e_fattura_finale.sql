@@ -85,7 +85,7 @@ begin
 
   begin  -- <<< la sotto-transazione che verrà annullata
     select count(*) into v_movimenti from cash_movements;
-    insert into suppliers (name) values ('ZZ verifica impresa') returning id into v_fornitore;
+    insert into suppliers (entity_id, name) values (v_entita, 'ZZ verifica impresa') returning id into v_fornitore;
     insert into supplier_invoices (entity_id, supplier_id, invoice_date, amount)
     values (v_entita, v_fornitore, current_date, 500) returning id into v_fattura;
     insert into supplier_invoices (entity_id, supplier_id, invoice_date, amount)
