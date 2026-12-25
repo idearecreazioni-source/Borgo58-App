@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { annotaDaSistemare, listDaSistemare, urlFotoDaSistemare } from "../../lib/api/daSistemare";
+import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
+import {
+  annotaDaSistemare,
+  eliminaDaSistemare,
+  listDaSistemare,
+  listDaSistemareChiuse,
+  segnaDaSistemare,
+  urlFotoDaSistemare,
+} from "../../lib/api/daSistemare";
 import { preparaFoto } from "../../lib/api/assistenteFoto";
 import { formatDate } from "../../lib/constants";
 
@@ -47,14 +55,28 @@ export default function DaSistemare() {
   const [salvato, setSalvato] = useState(false);
   const [voci, setVoci] = useState(null);
   const [erroreElenco, setErroreElenco] = useState("");
+  const [chiuse, setChiuse] = useState(null);
+  const [erroreChiuse, setErroreChiuse] = useState("");
+  const [erroreGesto, setErroreGesto] = useState("");
+  const [avviso, setAvviso] = useState("");
+  // Quale voce sta cambiando: un secondo tocco non parte mentre il primo è in volo.
+  const inVolo = useRef(false);
+  const [occupato, setOccupato] = useState(false);
 
   const ricarica = useCallback(() => {
     setErroreElenco("");
-    listDaSistemare()
+    const aperte = listDaSistemare()
       .then(setVoci)
       .catch((e) => setErroreElenco(e.message));
+    setErroreChiuse("");
+    const fatte = listDaSistemareChiuse()
+      .then(setChiuse)
+      .catch((e) => setErroreChiuse(e.message));
+    return Promise.all([aperte, fatte]);
   }, []);
-  useEffect(ricarica, [ricarica]);
+  useEffect(() => {
+    ricarica();
+  }, [ricarica]);
 
   const scegli = async (e) => {
     const file = e.target.files?.[0];
@@ -88,7 +110,14 @@ export default function DaSistemare() {
       setSalvato(true);
       ricarica();
     } catch (err) {
-      setErrore(`Non sono sicuro di aver salvato: ${err.message}`);
+      if (/poi chiuso/.test(err.message)) {
+        // Quello era già salvato e chiuso: il prossimo «Salva» ne fa uno nuovo.
+        chiave.current = crypto.randomUUID();
+        tentato.current = false;
+        setErrore(err.message);
+      } else {
+        setErrore(`Non sono sicuro di aver salvato: ${err.message}`);
+      }
       // Se il database l'aveva preso lo stesso, si vede nell'elenco.
       ricarica();
     } finally {
@@ -106,6 +135,54 @@ export default function DaSistemare() {
       setErroreElenco(err.message);
     }
   };
+
+  const gesto = async (fai, fatto) => {
+    if (inVolo.current) return;
+    inVolo.current = true;
+    setOccupato(true);
+    setErroreGesto("");
+    setAvviso("");
+    try {
+      const esito = await fai();
+      setAvviso(esito?.fotoRimasta ?? fatto);
+    } catch (err) {
+      setErroreGesto(err.message);
+    } finally {
+      // I pulsanti si riattivano solo con l'elenco nuovo a schermo: un secondo
+      // tocco non cade sulla scheda vecchia o su quella scivolata sotto il dito.
+      await ricarica();
+      inVolo.current = false;
+      setOccupato(false);
+    }
+  };
+
+  // Di quale promemoria si parla: data e prime parole.
+  const nome = (v) =>
+    `promemoria del ${formatDate(v.creata_il)}${v.testo ? ` «${v.testo.slice(0, 40)}»` : ""}`;
+
+  const fotoDi = (v) => (
+    <>
+      {v.foto_path && !fotoAperte[v.id] && (
+        <button
+          type="button"
+          onClick={() => apriFoto(v)}
+          aria-label={`Guarda la foto del ${formatDate(v.creata_il)}`}
+          className="tocco-inline testo-sala underline"
+        >
+          Guarda la foto
+        </button>
+      )}
+      {fotoAperte[v.id] && (
+        <img
+          src={fotoAperte[v.id]}
+          alt={`Foto del promemoria del ${formatDate(v.creata_il)}`}
+          className="mt-2 max-w-full rounded-md border border-stone-300"
+        />
+      )}
+    </>
+  );
+
+  const bottone = "tocco-bottone testo-sala rounded-lg border border-b58-charcoal/20 px-4 text-b58-charcoal disabled:opacity-50";
 
   const vuoto = !testo.trim() && !foto;
 
@@ -206,26 +283,85 @@ export default function DaSistemare() {
             <li key={v.id} className="rounded-lg border border-stone-300 p-3">
               <p className="testo-sala text-b58-charcoal-soft">{formatDate(v.creata_il)}</p>
               {v.testo && <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>}
-              {v.foto_path && !fotoAperte[v.id] && (
+              {fotoDi(v)}
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => apriFoto(v)}
-                  aria-label={`Guarda la foto del ${formatDate(v.creata_il)}`}
-                  className="tocco-inline testo-sala underline"
+                  disabled={occupato}
+                  aria-label={`Fatta: ${nome(v)}`}
+                  onClick={() => gesto(() => segnaDaSistemare(v.id, "sistemata"), "Segnata come fatta.")}
+                  className={bottone}
                 >
-                  Guarda la foto
+                  Fatta
                 </button>
-              )}
-              {fotoAperte[v.id] && (
-                <img
-                  src={fotoAperte[v.id]}
-                  alt={`Foto del promemoria del ${formatDate(v.creata_il)}`}
-                  className="mt-2 max-w-full rounded-md border border-stone-300"
-                />
-              )}
+                <button
+                  type="button"
+                  disabled={occupato}
+                  aria-label={`Ignora: ${nome(v)}`}
+                  onClick={() => gesto(() => segnaDaSistemare(v.id, "ignorata"), "Ignorata.")}
+                  className={bottone}
+                >
+                  Ignora
+                </button>
+              </div>
             </li>
           ))}
         </ul>
+      )}
+
+      {/* Fissi in basso: si vedono da qualunque punto dell'elenco. */}
+      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-20 mx-auto max-w-xl">
+        {erroreGesto && (
+          <p role="alert" className="testo-sala rounded-lg border border-stone-300 bg-white p-3 text-b58-terracotta-dark-testo">
+            {erroreGesto}
+          </p>
+        )}
+        <p role="status" className={avviso ? "testo-sala rounded-lg border border-stone-300 bg-white p-3 text-b58-charcoal" : ""}>
+          {avviso}
+        </p>
+      </div>
+
+      {erroreChiuse && (
+        <p role="alert" className="testo-sala mt-6 text-b58-terracotta-dark-testo">
+          Non sono riuscito a leggere quelle fatte e ignorate: {erroreChiuse}{" "}
+          <button type="button" onClick={ricarica} className="tocco-inline underline">
+            Riprova
+          </button>
+        </p>
+      )}
+      {chiuse && chiuse.length > 0 && (
+        <>
+          <h2 className="font-display text-xl text-b58-charcoal mt-8 mb-2">Ultime fatte e ignorate</h2>
+          <ul className="space-y-2">
+            {chiuse.map((v) => (
+              <li key={v.id} className="rounded-lg border border-stone-200 p-3">
+                <p className="testo-sala text-b58-charcoal-soft">
+                  {v.stato === "sistemata" ? "Fatta" : "Ignorata"} il {formatDate(v.chiusa_il)}
+                </p>
+                {v.testo && (
+                  <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>
+                )}
+                {fotoDi(v)}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={occupato}
+                    aria-label={`Riapri: ${nome(v)}`}
+                    onClick={() => gesto(() => segnaDaSistemare(v.id, "aperta"), "Riaperta.")}
+                    className={bottone}
+                  >
+                    Riapri
+                  </button>
+                  <ConfermaDistruttiva
+                    domanda={`Elimino il ${nome(v)}${v.foto_path ? " e la sua foto" : ""}? Non si recupera.`}
+                    disabilitato={occupato}
+                    onConferma={() => gesto(() => eliminaDaSistemare(v.id), "Eliminata.")}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

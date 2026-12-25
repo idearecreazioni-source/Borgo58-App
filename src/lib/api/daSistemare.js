@@ -21,6 +21,44 @@ export async function listDaSistemare() {
   return data ?? [];
 }
 
+/** Le ultime fatte o ignorate: per ripensarci o per toglierle. */
+export async function listDaSistemareChiuse(quante = 20) {
+  const { data, error } = await supabase
+    .from("da_sistemare")
+    .select("id, testo, foto_path, creata_il, stato, chiusa_il")
+    .neq("stato", "aperta")
+    .order("chiusa_il", { ascending: false })
+    .limit(quante);
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** `stato`: «sistemata», «ignorata», oppure «aperta» per riaprire. */
+export async function segnaDaSistemare(id, stato) {
+  const { error } = await supabase.rpc("segna_da_sistemare", { p_id: id, p_stato: stato });
+  if (error) throw error;
+}
+
+/**
+ * Elimina un promemoria già chiuso. Prima la riga, poi il file: se il
+ * secondo passo fallisce il file resta orfano e lo trova
+ * `npm run deposito:orfani`.
+ */
+export async function eliminaDaSistemare(id) {
+  const { data: path, error } = await supabase.rpc("elimina_da_sistemare", { p_id: id });
+  if (error) throw error;
+  if (path) {
+    const { error: e2 } = await supabase.storage.from(BUCKET).remove([path]);
+    if (e2) {
+      return {
+        fotoRimasta:
+          "Il promemoria è eliminato, ma la sua foto è rimasta nel deposito: non dà fastidio, e la trova il controllo dei file orfani.",
+      };
+    }
+  }
+  return {};
+}
+
 export async function contaDaSistemare() {
   const { count, error } = await supabase
     .from("da_sistemare")
