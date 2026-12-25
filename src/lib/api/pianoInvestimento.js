@@ -142,7 +142,9 @@ export async function leggiSpeso() {
  *    spesa segnata investimento, non dell'orto, non oltre il suo importo.
  */
 export async function collegaSpesa({ voceId, rataId, spesa, importo }) {
-  const origine = spesa.fonte === "anticipazione" ? { anticipazione_id: spesa.id } : { cash_movement_id: spesa.id };
+  // Una «fattura» è una fattura pagata a rate: il collegamento sta su di lei.
+  const colonna = { anticipazione: "anticipazione_id", fattura: "supplier_invoice_id" }[spesa.fonte] ?? "cash_movement_id";
+  const origine = { [colonna]: spesa.id };
   const { error } = await supabase.from("piano_collegamenti").insert({
     voce_id: voceId,
     rata_id: rataId || null,
