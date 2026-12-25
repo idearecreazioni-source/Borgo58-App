@@ -91,7 +91,7 @@ describe("materiale ritirato", () => {
       { id: "m1", da_sistemare_id: "v1", data: "2026-12-25", descrizione: "cemento", importo_ivato: 300, piano_voce_id: "p1" },
     ]);
     render(<DaSistemare />, { wrapper: MemoryRouter });
-    expect(await screen.findByText(/Lavori edili: ritirato finora/)).toBeTruthy();
+    expect(await screen.findByText(/Lavori edili: ritirato e non ancora fatturato/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Ignora:/ })).toBeNull();
   });
 });

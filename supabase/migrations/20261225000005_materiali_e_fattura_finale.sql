@@ -8,9 +8,9 @@ alter table materiali_ritirati add column if not exists fattura_id uuid;
 
 alter table materiali_ritirati drop constraint if exists materiali_ritirati_fattura_fkey;
 alter table materiali_ritirati add constraint materiali_ritirati_fattura_fkey
-  foreign key (fattura_id) references supplier_invoices(id) on delete set null;
+  foreign key (fattura_id) references supplier_invoices(id) on delete restrict;
 comment on constraint materiali_ritirati_fattura_fkey on materiali_ritirati is
-  'La fattura a cui colleghi il materiale non c''è più: ricarica la pagina.';
+  'A questa fattura è collegato del materiale ritirato: scollegalo prima, da «Da sistemare».';
 comment on column materiali_ritirati.fattura_id is
   'La fattura finale che comprende questo materiale, collegata a mano. Vuoto finché non è fatturato.';
 
@@ -130,7 +130,16 @@ begin
     select count(*) into v_n from materiali_ritirati where id = v_mat and fattura_id is null;
     if v_n <> 1 then raise exception 'VERIFICA: non si scollega.'; end if;
 
+    -- Una fattura con materiale collegato non si cancella di soppiatto.
+    perform collega_materiali_a_fattura(array[v_mat], v_altra);
     perform set_config('role', 'none', true);
+    v_respinto := false;
+    begin
+      delete from supplier_invoices where id = v_altra;
+    exception when foreign_key_violation then v_respinto := true;
+    end;
+    if not v_respinto then raise exception 'VERIFICA: cancellata una fattura con materiale.'; end if;
+
     select count(*) into v_n from cash_movements;
     if v_n <> v_movimenti then raise exception 'VERIFICA: il collegamento ha scritto in prima nota.'; end if;
 

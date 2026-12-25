@@ -76,14 +76,14 @@ export default function DaSistemare() {
   const [materiali, setMateriali] = useState(null);
   const [vociPiano, setVociPiano] = useState([]);
   const [fatture, setFatture] = useState([]);
+  const [erroreFatture, setErroreFatture] = useState("");
   const [erroreMateriali, setErroreMateriali] = useState("");
   const [aMateriale, setAMateriale] = useState(null); // id del promemoria col modulo aperto
 
   const ricarica = useCallback(() => {
     setErroreMateriali("");
-    const roba = Promise.all([listMateriali(), listVociDelPiano(), listFatturePerMateriali()])
-      .then(([m, v, f]) => {
-        setFatture(f);
+    const roba = Promise.all([listMateriali(), listVociDelPiano()])
+      .then(([m, v]) => {
         setMateriali(m);
         setVociPiano(v);
       })
@@ -96,7 +96,12 @@ export default function DaSistemare() {
     const fatte = listDaSistemareChiuse()
       .then(setChiuse)
       .catch((e) => setErroreChiuse(e.message));
-    return Promise.all([aperte, fatte, roba]);
+    // A parte: se le fatture non si leggono, il materiale si usa lo stesso.
+    setErroreFatture("");
+    const conti = listFatturePerMateriali()
+      .then(setFatture)
+      .catch((e) => setErroreFatture(e.message));
+    return Promise.all([aperte, fatte, roba, conti]);
   }, []);
   useEffect(() => {
     ricarica();
@@ -410,6 +415,14 @@ export default function DaSistemare() {
         onTogli={(id) => gesto(() => togliMateriale(id), "Tolto. Il promemoria è tornato fra le aperte.")}
       />
 
+      {erroreFatture && (
+        <p role="alert" className="testo-sala mt-6 text-b58-terracotta-dark-testo">
+          Non sono riuscito a leggere le fatture: {erroreFatture}{" "}
+          <button type="button" onClick={ricarica} className="tocco-inline underline">
+            Riprova
+          </button>
+        </p>
+      )}
       <ConfrontoFatture
         materiali={materiali}
         fatture={fatture}

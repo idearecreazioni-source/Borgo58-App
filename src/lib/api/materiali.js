@@ -26,7 +26,7 @@ export async function listVociDelPiano() {
 export async function listFatturePerMateriali() {
   const { data, error } = await supabase
     .from("supplier_invoices")
-    .select("id, invoice_number, invoice_date, amount, suppliers(name)")
+    .select("id, invoice_number, invoice_date, amount, suppliers(name), note_credito!note_credito_fattura_id_fkey(importo)")
     .order("invoice_date", { ascending: false });
   if (error) throw error;
   return data ?? [];

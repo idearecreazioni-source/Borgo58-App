@@ -96,15 +96,24 @@ export function ConfrontoFatture({ materiali, fatture, occupato, onScollega }) {
         {[...perFattura.entries()].map(([id, righe]) => {
           const f = fatture.find((x) => x.id === id);
           const t = [...materialiPerVoce(righe.map((r) => ({ ...r, piano_voce_id: null }))).values()][0];
-          const differenza = f ? Math.round((Number(f.amount) - t.totale) * 100) / 100 : null;
+          // Le note di credito che correggono la fattura si tolgono dal fatturato.
+          const note = (f?.note_credito ?? []).reduce((s, n) => s + Number(n.importo), 0);
+          const fatturato = f ? Math.round((Number(f.amount) - note) * 100) / 100 : null;
+          const differenza = f ? Math.round((fatturato - t.totale) * 100) / 100 : null;
           return (
             <li key={id} className="rounded-lg border border-stone-300 p-3">
               <p className="testo-sala font-medium text-b58-charcoal break-words">{f ? nomeFattura(f) : "Fattura non letta"}</p>
               <p className="testo-sala text-b58-charcoal">
                 Ritirato {formatEUR(t.totale)}
                 {t.senzaValore > 0 ? ` (più ${t.senzaValore} senza valore)` : ""}
-                {f ? ` · fatturato ${formatEUR(f.amount)} · differenza ${formatEUR(differenza)}` : ""}
+                {f ? ` · fatturato ${formatEUR(fatturato)}${note > 0 ? ` (tolte le note di credito: ${formatEUR(note)})` : ""}` : ""}
+                {f && t.senzaValore === 0 ? ` · differenza ${formatEUR(differenza)}` : ""}
               </p>
+              {t.senzaValore > 0 && (
+                <p className="testo-sala text-b58-charcoal-soft">
+                  La differenza non si può dire: manca il valore di qualche riga (correggila).
+                </p>
+              )}
               <ul className="mt-1 space-y-2">
                 {righe.map((m) => (
                   <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +124,7 @@ export function ConfrontoFatture({ materiali, fatture, occupato, onScollega }) {
                     <button
                       type="button"
                       disabled={occupato}
-                      aria-label={`Scollega ${m.descrizione}`}
+                      aria-label={`Scollega ${m.descrizione} del ${formatDate(m.data)}`}
                       onClick={() => onScollega(m.id)}
                       className={bottone}
                     >
@@ -149,7 +158,7 @@ export function ElencoMateriali({ materiali: tutti, voci, fatture, occupato, onT
         {[...perVoce.entries()].map(([id, t]) => (
           <li key={id ?? "senza"} className="rounded-lg border border-stone-300 p-3">
             <p className="testo-sala font-medium text-b58-charcoal">
-              {voce.has(id) ? nomeVoce(voce.get(id), voci) : "Senza voce del piano"}: ritirato finora {formatEUR(t.totale)}
+              {voce.has(id) ? nomeVoce(voce.get(id), voci) : "Senza voce del piano"}: ritirato e non ancora fatturato {formatEUR(t.totale)}
               {voce.has(id) ? ` su ${formatEUR(voce.get(id).importo_ivato)} previsti` : ""}
               {t.senzaValore > 0 ? ` (più ${t.senzaValore} senza valore)` : ""}
             </p>
@@ -230,7 +239,7 @@ export function ElencoMateriali({ materiali: tutti, voci, fatture, occupato, onT
                 disabled={occupato || !fatturaId}
                 onClick={async () => {
                   await onCollega(daCollegare, fatturaId);
-                  setScelti([]);
+                  setFatturaId("");
                 }}
                 className="tocco-azione testo-sala mt-2 rounded-lg bg-b58-inverso px-4 font-medium text-white disabled:opacity-50"
               >
