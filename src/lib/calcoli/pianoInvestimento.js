@@ -346,7 +346,7 @@ export function nomeDellaSpesa(s) {
   const [a, m, g] = String(s?.data ?? "").split("-");
   const quando = g ? `${g}/${m}/${a}` : "senza data";
   const cosa = [s?.descrizione, s?.causale, s?.nota].map((t) => String(t ?? "").trim()).find((t) => t) ?? "senza descrizione";
-  const dove = s?.fonte === "anticipazione" ? "anticipo" : "prima nota";
+  const dove = { anticipazione: "anticipo", fattura: "fattura a rate" }[s?.fonte] ?? "prima nota";
   return `${quando} · ${cosa} · ${dove}${s?.soggetto ? ` · ${s.soggetto}` : ""}`;
 }
 
