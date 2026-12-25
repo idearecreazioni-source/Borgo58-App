@@ -1,12 +1,21 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DaSistemare from "../../src/pages/assistente/DaSistemare";
-import { annotaDaSistemare, listDaSistemare } from "../../src/lib/api/daSistemare";
+import {
+  annotaDaSistemare,
+  eliminaDaSistemare,
+  listDaSistemare,
+  listDaSistemareChiuse,
+  segnaDaSistemare,
+} from "../../src/lib/api/daSistemare";
 
 vi.mock("../../src/lib/api/daSistemare", () => ({
   annotaDaSistemare: vi.fn(),
   listDaSistemare: vi.fn(),
   urlFotoDaSistemare: vi.fn(),
+  listDaSistemareChiuse: vi.fn(),
+  segnaDaSistemare: vi.fn(),
+  eliminaDaSistemare: vi.fn(),
 }));
 vi.mock("../../src/lib/api/assistenteFoto", () => ({ preparaFoto: vi.fn() }));
 
@@ -19,6 +28,9 @@ describe("«Da sistemare» dal telefono", () => {
     sessionStorage.clear();
     vi.mocked(annotaDaSistemare).mockReset().mockResolvedValue("id-1");
     vi.mocked(listDaSistemare).mockReset().mockResolvedValue([]);
+    vi.mocked(listDaSistemareChiuse).mockReset().mockResolvedValue([]);
+    vi.mocked(segnaDaSistemare).mockReset().mockResolvedValue();
+    vi.mocked(eliminaDaSistemare).mockReset().mockResolvedValue({});
   });
 
   it("senza foto e senza testo non si salva", () => {
@@ -70,6 +82,37 @@ describe("«Da sistemare» dal telefono", () => {
     prima.unmount();
     render(<DaSistemare />);
     expect(screen.getByRole("textbox").value).toBe("da non perdere");
+  });
+
+  const voce = { id: "v1", testo: "bolletta", foto_path: null, creata_il: "2026-12-25T10:00:00Z" };
+
+  it("un promemoria aperto si segna fatto o ignorato, e non si elimina", async () => {
+    vi.mocked(listDaSistemare).mockResolvedValue([voce]);
+    render(<DaSistemare />);
+    fireEvent.click(await screen.findByRole("button", { name: "Fatta" }));
+    await waitFor(() => expect(segnaDaSistemare).toHaveBeenCalledWith("v1", "sistemata"));
+    expect(screen.queryByRole("button", { name: "Elimina" })).toBeNull();
+  });
+
+  it("un promemoria chiuso si riapre, e si elimina solo dopo la conferma", async () => {
+    vi.mocked(listDaSistemareChiuse).mockResolvedValue([
+      { ...voce, stato: "ignorata", chiusa_il: "2026-12-25T11:00:00Z" },
+    ]);
+    render(<DaSistemare />);
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina" }));
+    expect(eliminaDaSistemare).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sì, elimina" }));
+    await waitFor(() => expect(eliminaDaSistemare).toHaveBeenCalledWith("v1"));
+    fireEvent.click(screen.getByRole("button", { name: "Riapri" }));
+    await waitFor(() => expect(segnaDaSistemare).toHaveBeenCalledWith("v1", "aperta"));
+  });
+
+  it("un gesto che fallisce lo dice", async () => {
+    vi.mocked(listDaSistemare).mockResolvedValue([voce]);
+    vi.mocked(segnaDaSistemare).mockRejectedValue(new Error("rete caduta"));
+    render(<DaSistemare />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ignora" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("rete caduta");
   });
 
   it("un elenco che non si legge lo dice, non finge «niente in sospeso»", async () => {

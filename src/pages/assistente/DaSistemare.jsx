@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { annotaDaSistemare, listDaSistemare, urlFotoDaSistemare } from "../../lib/api/daSistemare";
+import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
+import {
+  annotaDaSistemare,
+  eliminaDaSistemare,
+  listDaSistemare,
+  listDaSistemareChiuse,
+  segnaDaSistemare,
+  urlFotoDaSistemare,
+} from "../../lib/api/daSistemare";
 import { preparaFoto } from "../../lib/api/assistenteFoto";
 import { formatDate } from "../../lib/constants";
 
@@ -47,12 +55,23 @@ export default function DaSistemare() {
   const [salvato, setSalvato] = useState(false);
   const [voci, setVoci] = useState(null);
   const [erroreElenco, setErroreElenco] = useState("");
+  const [chiuse, setChiuse] = useState(null);
+  const [erroreChiuse, setErroreChiuse] = useState("");
+  const [erroreGesto, setErroreGesto] = useState("");
+  const [avviso, setAvviso] = useState("");
+  // Quale voce sta cambiando: un secondo tocco non parte mentre il primo è in volo.
+  const inVolo = useRef(false);
+  const [occupato, setOccupato] = useState(false);
 
   const ricarica = useCallback(() => {
     setErroreElenco("");
     listDaSistemare()
       .then(setVoci)
       .catch((e) => setErroreElenco(e.message));
+    setErroreChiuse("");
+    listDaSistemareChiuse()
+      .then(setChiuse)
+      .catch((e) => setErroreChiuse(e.message));
   }, []);
   useEffect(ricarica, [ricarica]);
 
@@ -106,6 +125,48 @@ export default function DaSistemare() {
       setErroreElenco(err.message);
     }
   };
+
+  const gesto = async (fai) => {
+    if (inVolo.current) return;
+    inVolo.current = true;
+    setOccupato(true);
+    setErroreGesto("");
+    setAvviso("");
+    try {
+      const esito = await fai();
+      if (esito?.fotoRimasta) setAvviso(esito.fotoRimasta);
+    } catch (err) {
+      setErroreGesto(err.message);
+    } finally {
+      inVolo.current = false;
+      setOccupato(false);
+      ricarica();
+    }
+  };
+
+  const fotoDi = (v) => (
+    <>
+      {v.foto_path && !fotoAperte[v.id] && (
+        <button
+          type="button"
+          onClick={() => apriFoto(v)}
+          aria-label={`Guarda la foto del ${formatDate(v.creata_il)}`}
+          className="tocco-inline testo-sala underline"
+        >
+          Guarda la foto
+        </button>
+      )}
+      {fotoAperte[v.id] && (
+        <img
+          src={fotoAperte[v.id]}
+          alt={`Foto del promemoria del ${formatDate(v.creata_il)}`}
+          className="mt-2 max-w-full rounded-md border border-stone-300"
+        />
+      )}
+    </>
+  );
+
+  const bottone = "tocco-bottone testo-sala rounded-lg border border-b58-charcoal/20 px-4 text-b58-charcoal disabled:opacity-50";
 
   const vuoto = !testo.trim() && !foto;
 
@@ -206,26 +267,78 @@ export default function DaSistemare() {
             <li key={v.id} className="rounded-lg border border-stone-300 p-3">
               <p className="testo-sala text-b58-charcoal-soft">{formatDate(v.creata_il)}</p>
               {v.testo && <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>}
-              {v.foto_path && !fotoAperte[v.id] && (
+              {fotoDi(v)}
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => apriFoto(v)}
-                  aria-label={`Guarda la foto del ${formatDate(v.creata_il)}`}
-                  className="tocco-inline testo-sala underline"
+                  disabled={occupato}
+                  onClick={() => gesto(() => segnaDaSistemare(v.id, "sistemata"))}
+                  className={bottone}
                 >
-                  Guarda la foto
+                  Fatta
                 </button>
-              )}
-              {fotoAperte[v.id] && (
-                <img
-                  src={fotoAperte[v.id]}
-                  alt={`Foto del promemoria del ${formatDate(v.creata_il)}`}
-                  className="mt-2 max-w-full rounded-md border border-stone-300"
-                />
-              )}
+                <button
+                  type="button"
+                  disabled={occupato}
+                  onClick={() => gesto(() => segnaDaSistemare(v.id, "ignorata"))}
+                  className={bottone}
+                >
+                  Ignora
+                </button>
+              </div>
             </li>
           ))}
         </ul>
+      )}
+
+      {erroreGesto && (
+        <p role="alert" className="testo-sala mt-2 text-b58-terracotta-dark-testo">
+          {erroreGesto}
+        </p>
+      )}
+      {avviso && (
+        <p role="status" className="testo-sala mt-2 text-b58-charcoal-soft">
+          {avviso}
+        </p>
+      )}
+
+      {erroreChiuse && (
+        <p role="alert" className="testo-sala mt-6 text-b58-terracotta-dark-testo">
+          Non sono riuscito a leggere quelle fatte e ignorate: {erroreChiuse}
+        </p>
+      )}
+      {chiuse && chiuse.length > 0 && (
+        <>
+          <h2 className="font-display text-xl text-b58-charcoal mt-8 mb-2">Ultime fatte e ignorate</h2>
+          <ul className="space-y-2">
+            {chiuse.map((v) => (
+              <li key={v.id} className="rounded-lg border border-stone-200 p-3">
+                <p className="testo-sala text-b58-charcoal-soft">
+                  {v.stato === "sistemata" ? "Fatta" : "Ignorata"} il {formatDate(v.chiusa_il)}
+                </p>
+                {v.testo && (
+                  <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>
+                )}
+                {fotoDi(v)}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={occupato}
+                    onClick={() => gesto(() => segnaDaSistemare(v.id, "aperta"))}
+                    className={bottone}
+                  >
+                    Riapri
+                  </button>
+                  <ConfermaDistruttiva
+                    domanda={`Elimino il promemoria del ${formatDate(v.creata_il)}${v.foto_path ? " e la sua foto" : ""}? Non si recupera.`}
+                    disabilitato={occupato}
+                    onConferma={() => gesto(() => eliminaDaSistemare(v.id))}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
