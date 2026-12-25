@@ -109,6 +109,26 @@ export function psql(sql, { atomica = true, opzioni = "", utente = "postgres" } 
 export const soloLErrore = (uscita) =>
   uscita.split(/\r?\n/).filter((l) => /^(psql:.*)?(ERROR|DETAIL|HINT|CONTEXT):/.test(l.trim())).join("\n").trim() || "(nessun dettaglio)";
 
+/**
+ * 🔴 I LAVORI PIANIFICATI DURANTE UN AGGIORNAMENTO (25/12/2026).
+ * Su Casa i lavori restano SPENTI fra un aggiornamento e l'altro. Ma alcune
+ * migrazioni nuove, nella loro verifica, controllano che il censimento dei
+ * lavori sorvegliati torni (`lavori_senza_sentinella()`, che conta solo i
+ * lavori ACCESI): con tutto spento dicono «sparito» per ogni lavoro e la
+ * migrazione si ferma (successo con la 20261115000017). Come in
+ * `casa-costruisci`, allora, i lavori si tengono accesi con un orario che
+ * non arriva mai — il 30 febbraio — mentre le migrazioni girano, e si
+ * spengono alla fine. La migrazione NON si tocca: il controllo resta
+ * intero su work e su Prova.
+ */
+export const ORARIO_CHE_NON_ARRIVA = "0 0 30 2 *";
+export const SQL_LAVORI_ACCESI_MA_FERMI = `
+do $riposo$ begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.alter_job(jobid, active := true, schedule := '${ORARIO_CHE_NON_ARRIVA}') from cron.job;
+  end if;
+end $riposo$;`;
+
 export function sql(comando, descrizione, opzioni = {}) {
   const r = psql(comando, opzioni);
   if (!r.ok) fermati(`${descrizione} non e' riuscito:`, soloLErrore(r.uscita));

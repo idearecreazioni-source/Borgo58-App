@@ -26,6 +26,7 @@ import { argomentiMigrazione, fermati, titolo } from "./comune.mjs";
 import {
   CARTELLA,
   FUNZIONI_DI_CASA,
+  SQL_LAVORI_ACCESI_MA_FERMI,
   URL_CASA,
   indirizzoDiCasa,
   pretendiCasa,
@@ -156,17 +157,28 @@ if (differenze.npmCi) {
 
 // --- 5. Le migrazioni -------------------------------------------------------
 titolo(`Applico ${daApplicare.length} migrazioni nuove`);
+// I lavori restano accesi ma fermi (orario che non arriva) finche' girano le
+// migrazioni: alcune verificano che il censimento dei lavori torni.
+sql(SQL_LAVORI_ACCESI_MA_FERMI, "L'accensione dei lavori a orario fermo");
+// Se una migrazione si ferma, i lavori tornano spenti prima di uscire (una
+// migrazione non atomica potrebbe averne programmato uno nuovo con l'orario vero).
+const spegniESciFermati = (...righe) => {
+  psql("select cron.alter_job(jobid, active := false) from cron.job where active;");
+  fermati(...righe);
+};
 for (const nome of daApplicare) {
   const percorso = path.join("supabase/migrations", nome);
   const { atomica } = argomentiMigrazione(URL_CASA, percorso);
   const r = psql(readFileSync(percorso, "utf8").replace(/\r\n/g, "\n"), { atomica });
-  if (!r.ok) fermati(`La migrazione ${nome} si e' fermata:`, soloLErrore(r.uscita), ...seSiFerma());
+  if (!r.ok) spegniESciFermati(`La migrazione ${nome} si e' fermata:`, soloLErrore(r.uscita), ...seSiFerma());
   const versione = nome.slice(0, 14);
   const registro = psql(`select count(*) from applied_migrations where version = '${versione}';`);
   if (!registro.ok || registro.stdout !== "1") {
-    fermati(`La migrazione ${nome} e' passata ma non si e' registrata.`, ...seSiFerma());
+    spegniESciFermati(`La migrazione ${nome} e' passata ma non si e' registrata.`, ...seSiFerma());
   }
   console.log(`   ok   ${nome}`);
+  // Una migrazione che programma un lavoro rimette il suo orario: si riferma.
+  sql(SQL_LAVORI_ACCESI_MA_FERMI, "Il riposo dei lavori pianificati");
 }
 // Una migrazione puo' programmare o riaccendere un lavoro: su Casa restano spenti.
 const spenti = psql("select cron.alter_job(jobid, active := false) from cron.job where active;");
