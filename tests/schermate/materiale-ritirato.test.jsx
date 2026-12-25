@@ -82,7 +82,7 @@ describe("materiale ritirato", () => {
     render(<DaSistemare />, { wrapper: MemoryRouter });
     expect((await screen.findByText(/differenza/)).textContent).toMatch(/300.*500.*200/);
     expect(screen.queryByText("Materiale ritirato, non pagato")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Scollega cemento" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Scollega cemento/ }));
     await waitFor(() => expect(collegaMateriali).toHaveBeenCalledWith(["m1"], null));
   });
 
