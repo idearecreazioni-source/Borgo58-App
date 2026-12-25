@@ -16,7 +16,7 @@ export async function listMateriali() {
 export async function listVociDelPiano() {
   const { data, error } = await supabase
     .from("piano_voci")
-    .select("id, gruppo, descrizione, importo_ivato, archiviata_il")
+    .select("id, madre_id, gruppo, descrizione, importo_ivato, archiviata_il")
     .order("gruppo")
     .order("ordine");
   if (error) throw error;

@@ -7,6 +7,12 @@ import { materialiPerVoce } from "../lib/calcoli/materiali";
 const campo = "testo-sala mt-1 w-full rounded-md border border-stone-300 p-2";
 const bottone = "tocco-bottone testo-sala rounded-lg border border-b58-charcoal/20 px-4 text-b58-charcoal disabled:opacity-50";
 
+// Il nome di una voce come si legge nel piano: «Madre › Sottovoce».
+const nomeVoce = (v, voci) => {
+  const madre = v.madre_id ? voci.find((m) => m.id === v.madre_id) : null;
+  return `${madre ? `${madre.descrizione} › ` : ""}${v.descrizione}${v.archiviata_il ? " (archiviata)" : ""}`;
+};
+
 /** Il modulo di un promemoria che è materiale ritirato e non pagato. */
 export function ModuloMateriale({ promemoria, iniziale, voci, occupato, onSalva, onAnnulla }) {
   const [data, setData] = useState(iniziale?.data ?? oggiLocale());
@@ -37,7 +43,13 @@ export function ModuloMateriale({ promemoria, iniziale, voci, occupato, onSalva,
       </label>
       <label className="block">
         <span className="testo-sala text-b58-charcoal">Ritirato il</span>
-        <input type="date" required value={data} onChange={(e) => setData(e.target.value)} className={campo} />
+        <input
+          type="date"
+          required
+          value={data}
+          onChange={(e) => setData(e.target.value)}
+          className="testo-sala mt-1 rounded-md border border-stone-300 p-2 campo-data block"
+        />
       </label>
       <label className="block">
         <span className="testo-sala text-b58-charcoal">Valore in euro, IVA compresa (se lo sai)</span>
@@ -47,9 +59,12 @@ export function ModuloMateriale({ promemoria, iniziale, voci, occupato, onSalva,
         <span className="testo-sala text-b58-charcoal">Voce del piano (se la sai)</span>
         <select value={voceId} onChange={(e) => setVoceId(e.target.value)} className={campo}>
           <option value="">Nessuna per ora</option>
-          {voci.filter((v) => !v.archiviata_il).map((v) => (
-            <option key={v.id} value={v.id}>{`${v.gruppo} · ${v.descrizione}`}</option>
-          ))}
+          {voci
+            // Quella già scelta resta nell'elenco anche se poi è stata archiviata.
+            .filter((v) => !v.archiviata_il || v.id === iniziale?.piano_voce_id)
+            .map((v) => (
+              <option key={v.id} value={v.id}>{`${v.gruppo} · ${nomeVoce(v, voci)}`}</option>
+            ))}
         </select>
       </label>
       {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
@@ -64,7 +79,8 @@ export function ModuloMateriale({ promemoria, iniziale, voci, occupato, onSalva,
 }
 
 /** Tutto il materiale ritirato, voce per voce, con quanto era previsto. */
-export function ElencoMateriali({ materiali, voci, occupato, onTogli }) {
+export function ElencoMateriali({ materiali, voci, occupato, onTogli, onSalva }) {
+  const [correggo, setCorreggo] = useState(null);
   if (!materiali?.length) return null;
   const perVoce = materialiPerVoce(materiali);
   const voce = new Map(voci.map((v) => [v.id, v]));
@@ -75,7 +91,7 @@ export function ElencoMateriali({ materiali, voci, occupato, onTogli }) {
         {[...perVoce.entries()].map(([id, t]) => (
           <li key={id ?? "senza"} className="rounded-lg border border-stone-300 p-3">
             <p className="testo-sala font-medium text-b58-charcoal">
-              {voce.get(id)?.descrizione ?? "Senza voce del piano"}: ritirato finora {formatEUR(t.totale)}
+              {voce.has(id) ? nomeVoce(voce.get(id), voci) : "Senza voce del piano"}: ritirato finora {formatEUR(t.totale)}
               {voce.has(id) ? ` su ${formatEUR(voce.get(id).importo_ivato)} previsti` : ""}
               {t.senzaValore > 0 ? ` (più ${t.senzaValore} senza valore)` : ""}
             </p>
@@ -86,13 +102,39 @@ export function ElencoMateriali({ materiali, voci, occupato, onTogli }) {
                     {formatDate(m.data)} · {m.descrizione}
                     {m.importo_ivato != null ? ` · ${formatEUR(m.importo_ivato)}` : ""}
                   </span>
+                  <button
+                    type="button"
+                    disabled={occupato}
+                    aria-expanded={correggo === m.id}
+                    aria-label={`Correggi ${m.descrizione}`}
+                    onClick={() => setCorreggo((c) => (c === m.id ? null : m.id))}
+                    className={bottone}
+                  >
+                    Correggi
+                  </button>
                   <ConfermaDistruttiva
+                    attributi={{ "aria-label": `Togli ${m.descrizione}` }}
                     etichetta="Togli"
                     etichettaConferma="Sì, togli"
                     domanda={`Tolgo «${m.descrizione}» dal materiale ritirato? Il promemoria torna fra le aperte.`}
                     disabilitato={occupato}
                     onConferma={() => onTogli(m.id)}
                   />
+                  {correggo === m.id && (
+                    <div className="w-full">
+                      <ModuloMateriale
+                        promemoria={{ id: m.da_sistemare_id }}
+                        iniziale={m}
+                        voci={voci}
+                        occupato={occupato}
+                        onAnnulla={() => setCorreggo(null)}
+                        onSalva={async (dati) => {
+                          await onSalva(dati);
+                          setCorreggo(null);
+                        }}
+                      />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

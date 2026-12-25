@@ -1041,7 +1041,11 @@ export default function PianoInvestimento() {
         />
         {(() => {
           if (!materiale.per) return null;
-          const t = sommaMateriali(materiale.per, [v.id, ...figlie.map((f) => f.id)]);
+          const t = sommaMateriali(materiale.per, [
+            v.id,
+            // Anche le sottovoci archiviate: il materiale c'è stato.
+            ...piano.voci.filter((f) => f.madre_id === v.id).map((f) => f.id),
+          ]);
           if (!t.quanti) return null;
           return (
             <p data-prova="materiale-ritirato" className="testo-sala text-b58-charcoal-soft">
@@ -1298,6 +1302,12 @@ export default function PianoInvestimento() {
           {archiviate.length > 0 && (
             <section className="rounded-xl ring-1 ring-b58-charcoal/15 p-4">
               <h2 className="font-display text-b58-charcoal-soft mb-2">Voci archiviate</h2>
+              {materiale.per && sommaMateriali(materiale.per, archiviate.map((v) => v.id)).quanti > 0 && (
+                <p data-prova="materiale-archiviate" className="testo-sala text-b58-charcoal-soft">
+                  Su queste voci c&apos;è materiale ritirato e non pagato per{" "}
+                  {formatEUR(sommaMateriali(materiale.per, archiviate.map((v) => v.id)).totale)}.
+                </p>
+              )}
               <ul className="space-y-2">
                 {archiviate.map((v) => (
                   <li key={v.id} className="flex items-center justify-between gap-3 flex-wrap">

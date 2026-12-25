@@ -302,7 +302,9 @@ export default function DaSistemare() {
               {v.testo && <p className="testo-sala whitespace-pre-wrap break-words text-b58-charcoal">{v.testo}</p>}
               {fotoDi(v)}
               <div className="mt-2 flex flex-wrap gap-2">
-                {v.testo && (
+                {/* Con del materiale segnato MEMO non si offre: lo stesso buono
+                    diventerebbe anche una spesa. */}
+                {v.testo && materiali && !materialeDi(v) && (
                   <Link
                     to="/detta"
                     state={{ da: "/da-sistemare", promemoria: { id: v.id, testo: v.testo } }}
@@ -312,7 +314,7 @@ export default function DaSistemare() {
                     Sistema con MEMO
                   </Link>
                 )}
-                {v.foto_path && (
+                {v.foto_path && materiali && !materialeDi(v) && (
                   <Link
                     to="/fotografa"
                     state={{ promemoria: { id: v.id, testo: v.testo, foto_path: v.foto_path } }}
@@ -332,7 +334,7 @@ export default function DaSistemare() {
                   type="button"
                   disabled={occupato || !materiali}
                   aria-expanded={aMateriale === v.id}
-                  aria-label={`È materiale ritirato: ${nome(v)}`}
+                  aria-label={`${materialeDi(v) ? "Correggi il materiale" : "È materiale ritirato"}: ${nome(v)}`}
                   onClick={() => setAMateriale((id) => (id === v.id ? null : v.id))}
                   className={bottone}
                 >
@@ -391,6 +393,7 @@ export default function DaSistemare() {
         materiali={materiali}
         voci={vociPiano}
         occupato={occupato}
+        onSalva={(dati) => gesto(() => registraMateriale(dati), "Materiale corretto.")}
         onTogli={(id) => gesto(() => togliMateriale(id), "Tolto. Il promemoria è tornato fra le aperte.")}
       />
 
