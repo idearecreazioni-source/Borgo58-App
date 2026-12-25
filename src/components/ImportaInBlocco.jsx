@@ -4,7 +4,12 @@ import { importaRicettaDaLink } from "../lib/api/bozzeRicetta";
 import { spesaAiDelMese } from "../lib/api/assistenteFoto";
 import { nuovoGesto } from "../lib/calcoli/bozzeRicetta";
 import { formatEUR } from "../lib/constants";
-import { COSTO_STIMATO_A_RICETTA, estraiLink, separaGiaImportati } from "../lib/calcoli/linkInBlocco";
+import {
+  COSTO_STIMATO_A_RICETTA,
+  estraiLink,
+  memoriaImport,
+  separaGiaImportati,
+} from "../lib/calcoli/linkInBlocco";
 
 const bottone = "tocco-bottone rounded border border-stone-300 px-4 text-b58-charcoal disabled:opacity-50";
 
@@ -16,8 +21,7 @@ export default function ImportaInBlocco({ bozze, onFinito }) {
   const [inCorso, setInCorso] = useState(false);
   const ferma = useRef(false);
   const occupato = useRef(false);
-  // Un gesto per link: «Riprova» sullo stesso link non fa una seconda bozza.
-  const gesti = useRef(new Map());
+  const [fermando, setFermando] = useState(false);
 
   useEffect(() => {
     ferma.current = false;
@@ -43,11 +47,13 @@ export default function ImportaInBlocco({ bozze, onFinito }) {
     if (occupato.current || daFare.length === 0) return;
     occupato.current = true;
     ferma.current = false;
+    setFermando(false);
     setInCorso(true);
     const riusciti = [];
     const falliti = [];
     let fatti = 0;
     let fermato = "";
+    let diFila = 0;
     const mostra = () =>
       setGiro({ totale: daFare.length, fatti, riusciti: [...riusciti], falliti: [...falliti], fermato });
     mostra();
@@ -66,15 +72,31 @@ export default function ImportaInBlocco({ bozze, onFinito }) {
         fermato = `Non riesco a leggere la spesa dell'assistente, quindi mi fermo: ${e.message}`;
         break;
       }
-      if (!gesti.current.has(l.chiave)) gesti.current.set(l.chiave, nuovoGesto());
+      // «Ferma» premuto mentre si leggeva la spesa: non parte un'altra lettura.
+      if (ferma.current) {
+        fermato = "Ti sei fermato.";
+        break;
+      }
+      // Un gesto per link: «Riprova» sullo stesso link non fa una seconda bozza.
+      if (!memoriaImport.gesti.has(l.chiave)) memoriaImport.gesti.set(l.chiave, nuovoGesto());
+      // Segnato subito: se si esce e si torna mentre è in volo, non riparte.
+      memoriaImport.presi.add(l.chiave);
       try {
-        const { bozzaId, avviso } = await importaRicettaDaLink(l.url, gesti.current.get(l.chiave));
+        const { bozzaId, avviso } = await importaRicettaDaLink(l.url, memoriaImport.gesti.get(l.chiave));
         riusciti.push({ ...l, bozzaId, avviso });
+        diFila = 0;
       } catch (e) {
+        memoriaImport.presi.delete(l.chiave);
         falliti.push({ ...l, motivo: e.message });
+        diFila += 1;
       }
       fatti += 1;
       mostra();
+      if (diFila >= 3 && fatti < daFare.length) {
+        // Un guasto che si ripete si pagherebbe a ogni link.
+        fermato = "Tre di fila non sono riuscite: mi fermo, controlla il motivo.";
+        break;
+      }
     }
     mostra();
     occupato.current = false;
@@ -109,11 +131,21 @@ export default function ImportaInBlocco({ bozze, onFinito }) {
       )}
       <div className="mt-2 flex flex-wrap gap-2">
         {inCorso ? (
-          <button type="button" className={bottone} onClick={() => (ferma.current = true)}>
-            Ferma dopo questa
+          <button
+            key="ferma"
+            type="button"
+            className={bottone}
+            disabled={fermando}
+            onClick={() => {
+              ferma.current = true;
+              setFermando(true);
+            }}
+          >
+            {fermando ? "Mi fermo dopo questa…" : "Ferma dopo questa"}
           </button>
         ) : (
           <button
+            key="importa"
             type="button"
             disabled={bozze === null || nuovi.length === 0}
             onClick={() => importa(nuovi)}
@@ -128,7 +160,7 @@ export default function ImportaInBlocco({ bozze, onFinito }) {
         <div className="mt-3 rounded border border-stone-300 p-3">
           <p role="status" className="text-b58-charcoal">
             {inCorso
-              ? `Sto leggendo: ${giro.fatti} di ${giro.totale}. Non chiudere la pagina.`
+              ? `Sto leggendo: ${giro.fatti} di ${giro.totale}. Resta su questa pagina: uscendo si ferma.`
               : `Finito: ${giro.riusciti.length} importate come bozze, ${giro.falliti.length} non riuscite, su ${giro.totale}.`}
           </p>
           {!inCorso && giro.fermato && (

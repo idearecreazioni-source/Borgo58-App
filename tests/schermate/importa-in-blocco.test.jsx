@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ImportaInBlocco from "../../src/components/ImportaInBlocco";
 import { importaRicettaDaLink } from "../../src/lib/api/bozzeRicetta";
 import { spesaAiDelMese } from "../../src/lib/api/assistenteFoto";
+import { memoriaImport } from "../../src/lib/calcoli/linkInBlocco";
 
 vi.mock("../../src/lib/api/bozzeRicetta", () => ({ importaRicettaDaLink: vi.fn() }));
 vi.mock("../../src/lib/api/assistenteFoto", () => ({ spesaAiDelMese: vi.fn() }));
@@ -12,6 +13,8 @@ const elenco = "clove.kitchen/recipes/a clove.kitchen/recipes/b clove.kitchen/re
 
 describe("importare tanti link", () => {
   beforeEach(() => {
+    memoriaImport.presi.clear();
+    memoriaImport.gesti.clear();
     vi.mocked(importaRicettaDaLink).mockReset().mockResolvedValue({ bozzaId: "x", avviso: null });
     vi.mocked(spesaAiDelMese).mockReset().mockResolvedValue({ blocca: false });
   });
@@ -42,6 +45,13 @@ describe("importare tanti link", () => {
     premi();
     expect((await screen.findByRole("alert")).textContent).toMatch(/tetto.*Ne restano 2/);
     expect(importaRicettaDaLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("finito il giro, gli stessi link non si possono ripagare", async () => {
+    incolla();
+    premi();
+    expect(await screen.findByText(/Finito: 3 importate/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Importa/ }).disabled).toBe(true);
   });
 
   it("senza l'elenco delle bozze non parte, per non fare doppioni", async () => {

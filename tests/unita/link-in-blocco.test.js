@@ -25,6 +25,11 @@ describe("i link di Clove incollati insieme", () => {
     expect(nuovi.map((l) => l.chiave)).toEqual(["clove.kitchen/recipes/b"]);
   });
 
+  it("parametri e http non fanno un link diverso", () => {
+    const link = estraiLink("http://clove.kitchen/recipes/a?utm_source=share clove.kitchen/recipes/a**");
+    expect(link).toEqual([{ url: "https://clove.kitchen/recipes/a?utm_source=share", chiave: "clove.kitchen/recipes/a" }]);
+  });
+
   it("un testo che non è un indirizzo non ha chiave", () => {
     expect(chiaveLink("")).toBeNull();
     expect(chiaveLink("due parole")).toBeNull();
