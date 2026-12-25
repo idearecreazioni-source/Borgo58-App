@@ -16,7 +16,7 @@ create or replace function registra_materiale_ritirato(
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = 'public', 'pg_temp'
 as $fn$
 declare
   v_id uuid;
@@ -55,7 +55,7 @@ create or replace function segna_da_sistemare(p_id uuid, p_stato text)
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = 'public', 'pg_temp'
 as $fn$
 begin
   if not is_titolare() then
