@@ -13,6 +13,14 @@ import Didascalia from "../../components/Didascalia";
 
 const annoCorrente = new Date().getFullYear();
 
+// Da dove viene una voce da classificare. Il costo extra di un pagamento a rate
+// (24/12/2026) non e' una riga di prima nota: si dice, cosi' si sa a cosa chiedere.
+function nomeOrigine(origine) {
+  if (origine === "fattura") return "fattura";
+  if (origine === "costo_rate") return "costo del pagamento a rate";
+  return "prima nota";
+}
+
 const formVuoto = {
   etichetta: "",
   percentuale_deducibile: "100",
@@ -211,7 +219,7 @@ export default function Deducibilita() {
                   <span className="testo-sala-grande text-b58-charcoal whitespace-nowrap">{formatEUR(c.importo)}</span>
                 </div>
                 <div className="testo-sala text-b58-charcoal-soft mt-0.5">
-                  {formatDate(c.data)} · {c.origine === "fattura" ? "fattura" : "prima nota"}
+                  {formatDate(c.data)} · {nomeOrigine(c.origine)}
                 </div>
                 <div className="testo-sala text-b58-charcoal-soft/80 mt-0.5">{c.motivo}</div>
               </li>
@@ -234,7 +242,7 @@ export default function Deducibilita() {
                     <td className="py-2 text-b58-charcoal">
                       {c.etichetta}
                       <span className="testo-sala text-b58-charcoal-soft">
-                        {" "}· {c.origine === "fattura" ? "fattura" : "prima nota"}
+                        {" "}· {nomeOrigine(c.origine)}
                       </span>
                     </td>
                     <td className="py-2 pr-6 text-right text-b58-charcoal-soft whitespace-nowrap">

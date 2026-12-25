@@ -25,6 +25,7 @@ const Estrapola = lazy(() => import("./pages/ricettario/Estrapola"));
 const AnteprimaDaTesto = lazy(() => import("./pages/ricettario/AnteprimaDaTesto"));
 const Fotografa = lazy(() => import("./pages/assistente/Fotografa"));
 const Detta = lazy(() => import("./pages/assistente/Detta"));
+const DaSistemare = lazy(() => import("./pages/assistente/DaSistemare"));
 const SchedaDiBorgo58 = lazy(() => import("./pages/memo/SchedaDiBorgo58"));
 const CosaHaFattoMemo = lazy(() => import("./pages/memo/CosaHaFattoMemo"));
 const IngredienteForm = lazy(() => import("./pages/ricettario/IngredienteForm"));
@@ -215,6 +216,7 @@ function AppRoutes() {
         {/* I comandi vocali (26/08/2026). Stessa ragione del limite qui
             sopra: per ora l'assistente lo usa solo Alessio. */}
         <Route path="/detta" element={<RequireTitolare><Detta /></RequireTitolare>} />
+        <Route path="/da-sistemare" element={<RequireTitolare><DaSistemare /></RequireTitolare>} />
         <Route path="/memo/scheda" element={<RequireTitolare><SchedaDiBorgo58 /></RequireTitolare>} />
         <Route path="/memo/azioni" element={<RequireTitolare><CosaHaFattoMemo /></RequireTitolare>} />
         <Route path="/segnalazioni" element={<RequireTitolare><Segnalazioni /></RequireTitolare>} />

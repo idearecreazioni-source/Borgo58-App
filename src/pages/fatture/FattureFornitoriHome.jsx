@@ -11,6 +11,7 @@ import {
   eliminaNotaCredito,
   listSupplierInvoices,
   markInvoicePaid,
+  markInvoicePaidInRate,
   registraNotaCredito,
   segnaInvestimentoFattura,
   ultimeFatturePagate,
@@ -29,6 +30,8 @@ import {
   importoDaAnticipare,
 } from "../../lib/calcoli/fatturaAnticipo";
 import { createAnticipazione, listTagAnticipazioni } from "../../lib/api/anticipazioni";
+import PagamentoARate from "../../components/PagamentoARate";
+import { SCELTA_A_RATE } from "../../lib/calcoli/pagamentoARate";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import Didascalia from "../../components/Didascalia";
 import FormNotaCredito from "../../components/FormNotaCredito";
@@ -153,6 +156,14 @@ export default function FattureFornitoriHome() {
   const [motivoId, setMotivoId] = useState("");
   const [fondi, setFondi] = useState("contanti");
   const hoPagatoIo = paymentMethod === SCELTA_HO_PAGATO_IO;
+  // «Pagata a rate» (24/12/2026): ha pagato un finanziatore (es. Klarna), la
+  // societa' lo rimborsa a rate. Fuori da PAYMENT_METHODS come «Ho pagato io»:
+  // lo scrive paga_fattura_a_rate, non il menu del pagamento secco.
+  const aRate = paymentMethod === SCELTA_A_RATE;
+  const [datiRate, setDatiRate] = useState({ rate: [], costoExtra: 0, finanziatore: "", ok: false });
+  // Il pannello «normale» (crediti, uscita unica, riferimento) non vale ne' per
+  // «Ho pagato io» ne' per «a rate».
+  const pagamentoSecco = !hoPagatoIo && !aRate;
 
   // ⚠️ Il modulo «Nuova fattura» nasce CHIUSO (piccolezza del collaudo,
   // 17/08): occupava il posto più visibile della schermata pur essendo il
@@ -310,6 +321,20 @@ export default function FattureFornitoriHome() {
   const cambiaComePaghi = async (invId, valore) => {
     setPaymentMethod(valore);
     setErroreRiga(null);
+    if (valore === SCELTA_A_RATE) {
+      // Le rate si calcolano sul netto SENZA crediti: l'anteprima torna a quella.
+      setNoteScelte([]);
+      // ⚠️ Il dovuto va a zero finche' l'anteprima senza crediti non arriva:
+      //    il pulsante resta spento, e se la ricarica fallisce non si paga
+      //    su un importo ridotto da un credito che qui non si usa.
+      setAnteprima(null);
+      try {
+        await ricaricaAnteprima(invId, () => []);
+      } catch (e) {
+        setErroreRiga({ id: invId, messaggio: e.message, dove: "pagamento" });
+      }
+      return;
+    }
     if (valore !== SCELTA_HO_PAGATO_IO || motivi !== null) return;
     try {
       const letti = await listTagAnticipazioni({ soloAttivi: true });
@@ -365,6 +390,24 @@ export default function FattureFornitoriHome() {
           await ricarica();
         } catch (e) {
           setError(`«Ho pagato io» è registrato, ma non riesco ad aggiornare l'elenco: ricarica la pagina. (${e.message})`);
+        }
+        return;
+      }
+      if (aRate) {
+        const inv = daPagare.find((r) => r.id === id);
+        if (!inv) throw new Error("La fattura non è più fra quelle da pagare: ricarica la pagina.");
+        if (!datiRate.ok) throw new Error("Le rate non tornano: correggile prima di confermare.");
+        await markInvoicePaidInRate(id, datiRate);
+        // ⚠️ Da qui il pagamento è scritto: se la ricarica fallisce non si
+        //    deve leggere «non è andata», o si registrerebbe due volte.
+        setPayingId(null);
+        setAvviso(
+          `Registrato il pagamento a rate: la fattura di ${inv.supplier?.name ?? "fornitore"} è pagata e in prima nota ci sono ${datiRate.rate.length} rate. Le future le trovi fra le uscite attese.`
+        );
+        try {
+          await ricarica();
+        } catch (e) {
+          setError(`Il pagamento a rate è registrato, ma non riesco ad aggiornare l'elenco: ricarica la pagina. (${e.message})`);
         }
         return;
       }
@@ -1172,6 +1215,7 @@ export default function FattureFornitoriHome() {
                             {(inv.entity_id === entities?.srls?.id || inv.entity_id === entities?.agricola?.id) && (
                               <option value={SCELTA_HO_PAGATO_IO}>Ho pagato io</option>
                             )}
+                            <option value={SCELTA_A_RATE}>Pagata a rate (es. Klarna)</option>
                           </select>
                         </div>
                         {hoPagatoIo && (
@@ -1206,6 +1250,7 @@ export default function FattureFornitoriHome() {
                             cui registri (17/08). Con un assegno a 30 giorni
                             le due date sono diverse, e prima la cassa
                             scendeva un mese prima del dovuto. */}
+                        {!aRate && (
                         <div>
                           <label className={labelClass}>{hoPagatoIo ? "Quando hai pagato" : "Quando escono i soldi"}</label>
                           <input
@@ -1216,7 +1261,8 @@ export default function FattureFornitoriHome() {
                             className={`${inputClass} campo-data`}
                           />
                         </div>
-                        {!hoPagatoIo && (
+                        )}
+                        {pagamentoSecco && (
                         <div className="w-44">
                           <label className={labelClass}>
                             {paymentMethod === "assegno" ? "N. assegno" : "Riferimento"}
@@ -1233,13 +1279,14 @@ export default function FattureFornitoriHome() {
                           type="button"
                           disabled={
                             paying ||
-                            !dataUscita ||
+                            (!aRate && !dataUscita) ||
+                            (aRate && !datiRate.ok) ||
                             (hoPagatoIo && (!motivoId || !(importoDaAnticipare(inv) > 0) || dataUscita > oggiLocale()))
                           }
                           onClick={() => handlePay(inv.id)}
                           className="tocco-bottone come-campo rounded-lg bg-b58-azione text-b58-sul-colore testo-sala px-4  disabled:opacity-60"
                         >
-                          {paying ? "Confermo…" : hoPagatoIo ? "Registra «Ho pagato io»" : "Conferma pagamento"}
+                          {paying ? "Confermo…" : hoPagatoIo ? "Registra «Ho pagato io»" : aRate ? "Registra il pagamento a rate" : "Conferma pagamento"}
                         </button>
                       </div>
 
@@ -1248,6 +1295,18 @@ export default function FattureFornitoriHome() {
                         messaggio={erroreRiga?.id === inv.id && erroreRiga.dove === "pagamento" ? erroreRiga.messaggio : ""}
                         className="mt-2"
                       />
+
+                      {aRate && (
+                        <PagamentoARate
+                          key={inv.id}
+                          idBase={`rate-${inv.id}`}
+                          dovuto={Number(anteprima?.netto ?? 0)}
+                          dataIniziale={dataUscita}
+                          onCambia={setDatiRate}
+                          inputClass={inputClass}
+                          labelClass={labelClass}
+                        />
+                      )}
 
                       {hoPagatoIo && (
                         <div data-prova="ho-pagato-io-fattura" className="mt-2 space-y-2">
@@ -1283,7 +1342,7 @@ export default function FattureFornitoriHome() {
                           vale quanto resta da pagare, e il credito resta lì per
                           la prossima fattura. Anche «Usciranno …» non vale: dalla
                           cassa non esce niente. */}
-                      {!hoPagatoIo && creditiFattura.length > 0 && (
+                      {pagamentoSecco && creditiFattura.length > 0 && (
                         <div className="mt-3 bg-b58-sage/15 rounded-lg p-3">
                           <p className="testo-sala text-b58-charcoal mb-1.5">
                             Hai un credito con {inv.supplier.name}: lo usi su questa fattura?
@@ -1305,7 +1364,7 @@ export default function FattureFornitoriHome() {
                         </div>
                       )}
 
-                      {!hoPagatoIo && anteprima && (
+                      {pagamentoSecco && anteprima && (
                         <p className="testo-sala text-b58-charcoal mt-2">
                           Usciranno <strong>{formatEUR(anteprima.netto)}</strong>
                           {Number(anteprima.gia_scalato) > 0 && (
@@ -1332,14 +1391,14 @@ export default function FattureFornitoriHome() {
                           acconto, dopo è un assegno postdatato. Dirlo qui
                           serve a distinguere il caso voluto dal giorno
                           digitato male. */}
-                      {!hoPagatoIo && dataUscita > oggiLocale() && (
+                      {pagamentoSecco && dataUscita > oggiLocale() && (
                         <p className="testo-sala text-b58-charcoal-soft mt-2">
                           I soldi escono il {formatDate(dataUscita)}: fino a quel giorno l&apos;uscita
                           resta in prima nota e <strong>non abbassa il saldo</strong> — la trovi fra le
                           uscite attese in «Ce la faccio?».
                         </p>
                       )}
-                      {dataUscita && dataUscita < inv.invoice_date && (
+                      {!aRate && dataUscita && dataUscita < inv.invoice_date && (
                         <p className="testo-sala text-b58-gold-dark-testo mt-2">
                           Escono <strong>prima</strong> della data della fattura
                           ({formatDate(inv.invoice_date)}): è un acconto? Se invece hai sbagliato il

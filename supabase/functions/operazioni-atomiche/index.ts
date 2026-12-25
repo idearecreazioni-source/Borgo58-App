@@ -74,6 +74,10 @@ const OPERAZIONI = new Set([
   "create_employee_document",
   "create_supplier_invoice",
   "pay_supplier_invoice",
+  // Pagare una fattura a rate (24/12/2026, es. Klarna): la fattura pagata E
+  // tutte le sue rate in prima nota, insieme. A meta' resterebbe una fattura
+  // pagata senza rate, o rate senza fattura.
+  "paga_fattura_a_rate",
   // Blocco 3 — cancellazioni con chiusura del promemoria
   "delete_document",
   "delete_fiscal_tool",

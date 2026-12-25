@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   createCashMovement,
@@ -171,8 +171,15 @@ export default function PrimaNota() {
   const [contoTasca, setContoTasca] = useState(null);
   const [searchParams] = useSearchParams();
 
+  // Cambiando date o soggetto in fretta, una lettura vecchia può arrivare dopo la nuova: si scarta.
+  // I filtri si leggono da un riferimento: una rilettura dopo un salvataggio non usa quelli del clic.
+  const letturaInCorso = useRef(0);
+  const filtri = useRef({});
+  filtri.current = { entityId, from, to, entities };
   const reload = () => {
+    const { entityId, from, to, entities } = filtri.current;
     if (!entityId) return Promise.resolve();
+    const mia = ++letturaInCorso.current;
     return Promise.all([
       listCashMovements({ entityId, from: from || undefined, to: to || undefined }),
       getCashBalance(entityId),
@@ -186,19 +193,25 @@ export default function PrimaNota() {
         idMovimentiDaCollocare((mov ?? []).map((m) => m.id)).then((nati) => [mov, bal, conto, nati]),
       )
       .then(([mov, bal, conto, nati]) => {
+        if (mia !== letturaInCorso.current) return;
         setDaCollocare(nati);
         setMovements(mov);
         setBalance(bal);
         setContoTasca(conto);
+      })
+      .catch((e) => {
+        if (mia === letturaInCorso.current) throw e;
+      })
+      // Il «Caricamento…» lo spegne solo la lettura più recente.
+      .finally(() => {
+        if (mia === letturaInCorso.current) setLoading(false);
       });
   };
 
   useEffect(() => {
     if (!entityId) return;
     setLoading(true);
-    reload()
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    reload().catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityId, from, to]);
 

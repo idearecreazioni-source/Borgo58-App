@@ -352,6 +352,9 @@ describe("9 · niente di fiscale sa cos'e' un investimento", () => {
       // MEMO libero, passo L1 (28/11/2026): NON e' fiscale, le viste di sola lettura (`memo_v_ho_pagato_io`,
       // `memo_v_fatture_fornitori`) mostrano la spunta com'e', senza usarla in nessun calcolo.
       "20261128000001_memo_legge_solo_da_viste_pulite.sql",
+      // La fattura pagata a rate (24/12/2026): la parte fiscale della migrazione NON nomina l'etichetta; la nomina
+      // solo `paga_fattura_a_rate`, per RIFIUTARE una fattura dell'investimento (le rate non ereditano ancora la spunta).
+      "20261224000001_la_fattura_pagata_a_rate.sql",
     ]);
   });
 
