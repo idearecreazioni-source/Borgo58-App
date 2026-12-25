@@ -26,6 +26,7 @@ import { argomentiMigrazione, fermati, titolo } from "./comune.mjs";
 import {
   CARTELLA,
   FUNZIONI_DI_CASA,
+  SQL_LAVORI_ACCESI_MA_FERMI,
   URL_CASA,
   indirizzoDiCasa,
   pretendiCasa,
@@ -156,6 +157,9 @@ if (differenze.npmCi) {
 
 // --- 5. Le migrazioni -------------------------------------------------------
 titolo(`Applico ${daApplicare.length} migrazioni nuove`);
+// I lavori restano accesi ma fermi (orario che non arriva) finche' girano le
+// migrazioni: alcune verificano che il censimento dei lavori torni.
+sql(SQL_LAVORI_ACCESI_MA_FERMI, "L'accensione dei lavori a orario fermo");
 for (const nome of daApplicare) {
   const percorso = path.join("supabase/migrations", nome);
   const { atomica } = argomentiMigrazione(URL_CASA, percorso);
@@ -167,6 +171,8 @@ for (const nome of daApplicare) {
     fermati(`La migrazione ${nome} e' passata ma non si e' registrata.`, ...seSiFerma());
   }
   console.log(`   ok   ${nome}`);
+  // Una migrazione che programma un lavoro rimette il suo orario: si riferma.
+  sql(SQL_LAVORI_ACCESI_MA_FERMI, "Il riposo dei lavori pianificati");
 }
 // Una migrazione puo' programmare o riaccendere un lavoro: su Casa restano spenti.
 const spenti = psql("select cron.alter_job(jobid, active := false) from cron.job where active;");
