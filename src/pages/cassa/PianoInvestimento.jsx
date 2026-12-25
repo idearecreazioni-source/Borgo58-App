@@ -829,7 +829,7 @@ export default function PianoInvestimento() {
   useEffect(() => {
     let vivo = true;
     listMateriali()
-      .then((m) => vivo && setMateriale({ per: materialiPerVoce(m), errore: "" }))
+      .then((m) => vivo && setMateriale({ per: materialiPerVoce(m.filter((r) => !r.fattura_id)), errore: "" }))
       .catch((e) => vivo && setMateriale({ per: null, errore: e.message }));
     return () => {
       vivo = false;
@@ -1049,7 +1049,7 @@ export default function PianoInvestimento() {
           if (!t.quanti) return null;
           return (
             <p data-prova="materiale-ritirato" className="testo-sala text-b58-charcoal-soft">
-              Materiale ritirato e non pagato: {formatEUR(t.totale)} su {formatEUR(v.importo_ivato)}
+              Materiale ritirato e non ancora fatturato: {formatEUR(t.totale)} su {formatEUR(v.importo_ivato)}
               {t.senzaValore > 0 ? ` (più ${t.senzaValore} senza valore)` : ""}. Non è fra le spese.
             </p>
           );

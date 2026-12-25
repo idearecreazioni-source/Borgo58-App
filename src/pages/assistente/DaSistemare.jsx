@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
-import { ElencoMateriali, ModuloMateriale } from "../../components/MaterialeRitirato";
-import { listMateriali, listVociDelPiano, registraMateriale, togliMateriale } from "../../lib/api/materiali";
+import { ConfrontoFatture, ElencoMateriali, ModuloMateriale } from "../../components/MaterialeRitirato";
+import {
+  collegaMateriali,
+  listFatturePerMateriali,
+  listMateriali,
+  listVociDelPiano,
+  registraMateriale,
+  togliMateriale,
+} from "../../lib/api/materiali";
 import {
   annotaDaSistemare,
   eliminaDaSistemare,
@@ -68,6 +75,8 @@ export default function DaSistemare() {
 
   const [materiali, setMateriali] = useState(null);
   const [vociPiano, setVociPiano] = useState([]);
+  const [fatture, setFatture] = useState([]);
+  const [erroreFatture, setErroreFatture] = useState("");
   const [erroreMateriali, setErroreMateriali] = useState("");
   const [aMateriale, setAMateriale] = useState(null); // id del promemoria col modulo aperto
 
@@ -87,7 +96,12 @@ export default function DaSistemare() {
     const fatte = listDaSistemareChiuse()
       .then(setChiuse)
       .catch((e) => setErroreChiuse(e.message));
-    return Promise.all([aperte, fatte, roba]);
+    // A parte: se le fatture non si leggono, il materiale si usa lo stesso.
+    setErroreFatture("");
+    const conti = listFatturePerMateriali()
+      .then(setFatture)
+      .catch((e) => setErroreFatture(e.message));
+    return Promise.all([aperte, fatte, roba, conti]);
   }, []);
   useEffect(() => {
     ricarica();
@@ -393,8 +407,27 @@ export default function DaSistemare() {
         materiali={materiali}
         voci={vociPiano}
         occupato={occupato}
+        fatture={fatture}
         onSalva={(dati) => gesto(() => registraMateriale(dati), "Materiale corretto.")}
+        onCollega={(ids, fatturaId) =>
+          gesto(() => collegaMateriali(ids, fatturaId), "Collegato alla fattura. La cassa non si muove.")
+        }
         onTogli={(id) => gesto(() => togliMateriale(id), "Tolto. Il promemoria è tornato fra le aperte.")}
+      />
+
+      {erroreFatture && (
+        <p role="alert" className="testo-sala mt-6 text-b58-terracotta-dark-testo">
+          Non sono riuscito a leggere le fatture: {erroreFatture}{" "}
+          <button type="button" onClick={ricarica} className="tocco-inline underline">
+            Riprova
+          </button>
+        </p>
+      )}
+      <ConfrontoFatture
+        materiali={materiali}
+        fatture={fatture}
+        occupato={occupato}
+        onScollega={(id) => gesto(() => collegaMateriali([id], null), "Scollegato dalla fattura.")}
       />
 
       {/* Fissi in basso: si vedono da qualunque punto dell'elenco. */}

@@ -7,7 +7,7 @@ import { eseguiOperazione } from "../operazioni";
 export async function listMateriali() {
   const { data, error } = await supabase
     .from("materiali_ritirati")
-    .select("id, da_sistemare_id, data, descrizione, importo_ivato, piano_voce_id")
+    .select("id, da_sistemare_id, data, descrizione, importo_ivato, piano_voce_id, fattura_id")
     .order("data", { ascending: false });
   if (error) throw error;
   return data ?? [];
@@ -21,6 +21,24 @@ export async function listVociDelPiano() {
     .order("ordine");
   if (error) throw error;
   return data ?? [];
+}
+
+export async function listFatturePerMateriali() {
+  const { data, error } = await supabase
+    .from("supplier_invoices")
+    .select("id, invoice_number, invoice_date, amount, suppliers(name), note_credito!note_credito_fattura_id_fkey(importo)")
+    .order("invoice_date", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** Collega le righe alla fattura finale; con `fatturaId` null le scollega. */
+export async function collegaMateriali(ids, fatturaId) {
+  const { error } = await supabase.rpc("collega_materiali_a_fattura", {
+    p_materiali: ids,
+    p_fattura: fatturaId,
+  });
+  if (error) throw error;
 }
 
 // Toccano due tabelle (materiale e promemoria): passano dal corridoio.

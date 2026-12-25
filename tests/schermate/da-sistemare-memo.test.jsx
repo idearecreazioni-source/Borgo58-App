@@ -9,6 +9,8 @@ import { leggiFoto, preparaFoto } from "../../src/lib/api/assistenteFoto";
 
 vi.mock("../../src/lib/api/materiali", () => ({
   listMateriali: vi.fn(() => Promise.resolve([])),
+  listFatturePerMateriali: vi.fn(() => Promise.resolve([])),
+  collegaMateriali: vi.fn(),
   listVociDelPiano: vi.fn(() => Promise.resolve([])),
   registraMateriale: vi.fn(),
   togliMateriale: vi.fn(),
