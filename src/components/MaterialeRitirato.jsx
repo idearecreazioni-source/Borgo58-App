@@ -79,9 +79,67 @@ export function ModuloMateriale({ promemoria, iniziale, voci, occupato, onSalva,
 }
 
 /** Tutto il materiale ritirato, voce per voce, con quanto era previsto. */
-export function ElencoMateriali({ materiali, voci, occupato, onTogli, onSalva }) {
+const nomeFattura = (f) =>
+  `${f.suppliers?.name ?? "Fornitore"} · ${f.invoice_number ? `n. ${f.invoice_number} · ` : ""}${formatDate(f.invoice_date)} · ${formatEUR(f.amount)}`;
+
+/** Ritirato contro fatturato, fattura per fattura. */
+export function ConfrontoFatture({ materiali, fatture, occupato, onScollega }) {
+  const collegati = (materiali ?? []).filter((m) => m.fattura_id);
+  if (!collegati.length) return null;
+  const perFattura = new Map();
+  for (const m of collegati) perFattura.set(m.fattura_id, [...(perFattura.get(m.fattura_id) ?? []), m]);
+  return (
+    <>
+      <h2 className="font-display text-xl text-b58-charcoal mt-8 mb-2">Ritirato e fatturato</h2>
+      <p className="testo-sala mb-2 text-b58-charcoal-soft">Il costo è solo la fattura: il ritirato non si somma.</p>
+      <ul className="space-y-3">
+        {[...perFattura.entries()].map(([id, righe]) => {
+          const f = fatture.find((x) => x.id === id);
+          const t = [...materialiPerVoce(righe.map((r) => ({ ...r, piano_voce_id: null }))).values()][0];
+          const differenza = f ? Math.round((Number(f.amount) - t.totale) * 100) / 100 : null;
+          return (
+            <li key={id} className="rounded-lg border border-stone-300 p-3">
+              <p className="testo-sala font-medium text-b58-charcoal break-words">{f ? nomeFattura(f) : "Fattura non letta"}</p>
+              <p className="testo-sala text-b58-charcoal">
+                Ritirato {formatEUR(t.totale)}
+                {t.senzaValore > 0 ? ` (più ${t.senzaValore} senza valore)` : ""}
+                {f ? ` · fatturato ${formatEUR(f.amount)} · differenza ${formatEUR(differenza)}` : ""}
+              </p>
+              <ul className="mt-1 space-y-2">
+                {righe.map((m) => (
+                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="testo-sala text-b58-charcoal break-words min-w-0">
+                      {formatDate(m.data)} · {m.descrizione}
+                      {m.importo_ivato != null ? ` · ${formatEUR(m.importo_ivato)}` : ""}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={occupato}
+                      aria-label={`Scollega ${m.descrizione}`}
+                      onClick={() => onScollega(m.id)}
+                      className={bottone}
+                    >
+                      Scollega
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+export function ElencoMateriali({ materiali: tutti, voci, fatture, occupato, onTogli, onSalva, onCollega }) {
   const [correggo, setCorreggo] = useState(null);
-  if (!materiali?.length) return null;
+  const [scelti, setScelti] = useState([]);
+  const [fatturaId, setFatturaId] = useState("");
+  const materiali = (tutti ?? []).filter((m) => !m.fattura_id);
+  if (!materiali.length) return null;
+  // Solo quelli ancora in elenco: una riga tolta o collegata non resta scelta.
+  const daCollegare = scelti.filter((id) => materiali.some((m) => m.id === id));
   const perVoce = materialiPerVoce(materiali);
   const voce = new Map(voci.map((v) => [v.id, v]));
   return (
@@ -98,10 +156,19 @@ export function ElencoMateriali({ materiali, voci, occupato, onTogli, onSalva })
             <ul className="mt-1 space-y-2">
               {materiali.filter((m) => (m.piano_voce_id ?? null) === id).map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="testo-sala text-b58-charcoal break-words min-w-0">
-                    {formatDate(m.data)} · {m.descrizione}
-                    {m.importo_ivato != null ? ` · ${formatEUR(m.importo_ivato)}` : ""}
-                  </span>
+                  <label className="tocco-riga testo-sala flex items-center gap-2 text-b58-charcoal break-words min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={daCollegare.includes(m.id)}
+                      onChange={(e) =>
+                        setScelti((s) => (e.target.checked ? [...s, m.id] : s.filter((x) => x !== m.id)))
+                      }
+                    />
+                    <span>
+                      {formatDate(m.data)} · {m.descrizione}
+                      {m.importo_ivato != null ? ` · ${formatEUR(m.importo_ivato)}` : ""}
+                    </span>
+                  </label>
                   <button
                     type="button"
                     disabled={occupato}
@@ -141,6 +208,38 @@ export function ElencoMateriali({ materiali, voci, occupato, onTogli, onSalva })
           </li>
         ))}
       </ul>
+      {daCollegare.length > 0 && (
+        <div className="mt-3 rounded-lg border border-stone-300 p-3">
+          {fatture.length === 0 ? (
+            <p className="testo-sala text-b58-charcoal">
+              Non c&apos;è ancora nessuna fattura fornitore: registra prima quella dell&apos;impresa.
+            </p>
+          ) : (
+            <>
+              <label className="block">
+                <span className="testo-sala text-b58-charcoal">Fattura finale che li comprende</span>
+                <select value={fatturaId} onChange={(e) => setFatturaId(e.target.value)} className={campo}>
+                  <option value="">Scegli la fattura</option>
+                  {fatture.map((f) => (
+                    <option key={f.id} value={f.id}>{nomeFattura(f)}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={occupato || !fatturaId}
+                onClick={async () => {
+                  await onCollega(daCollegare, fatturaId);
+                  setScelti([]);
+                }}
+                className="tocco-azione testo-sala mt-2 rounded-lg bg-b58-inverso px-4 font-medium text-white disabled:opacity-50"
+              >
+                Collega alla fattura
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }

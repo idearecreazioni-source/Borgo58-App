@@ -829,7 +829,7 @@ export default function PianoInvestimento() {
   useEffect(() => {
     let vivo = true;
     listMateriali()
-      .then((m) => vivo && setMateriale({ per: materialiPerVoce(m), errore: "" }))
+      .then((m) => vivo && setMateriale({ per: materialiPerVoce(m.filter((r) => !r.fattura_id)), errore: "" }))
       .catch((e) => vivo && setMateriale({ per: null, errore: e.message }));
     return () => {
       vivo = false;

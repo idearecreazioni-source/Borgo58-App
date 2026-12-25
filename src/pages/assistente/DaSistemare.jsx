@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
-import { ElencoMateriali, ModuloMateriale } from "../../components/MaterialeRitirato";
-import { listMateriali, listVociDelPiano, registraMateriale, togliMateriale } from "../../lib/api/materiali";
+import { ConfrontoFatture, ElencoMateriali, ModuloMateriale } from "../../components/MaterialeRitirato";
+import {
+  collegaMateriali,
+  listFatturePerMateriali,
+  listMateriali,
+  listVociDelPiano,
+  registraMateriale,
+  togliMateriale,
+} from "../../lib/api/materiali";
 import {
   annotaDaSistemare,
   eliminaDaSistemare,
@@ -68,13 +75,15 @@ export default function DaSistemare() {
 
   const [materiali, setMateriali] = useState(null);
   const [vociPiano, setVociPiano] = useState([]);
+  const [fatture, setFatture] = useState([]);
   const [erroreMateriali, setErroreMateriali] = useState("");
   const [aMateriale, setAMateriale] = useState(null); // id del promemoria col modulo aperto
 
   const ricarica = useCallback(() => {
     setErroreMateriali("");
-    const roba = Promise.all([listMateriali(), listVociDelPiano()])
-      .then(([m, v]) => {
+    const roba = Promise.all([listMateriali(), listVociDelPiano(), listFatturePerMateriali()])
+      .then(([m, v, f]) => {
+        setFatture(f);
         setMateriali(m);
         setVociPiano(v);
       })
@@ -393,8 +402,19 @@ export default function DaSistemare() {
         materiali={materiali}
         voci={vociPiano}
         occupato={occupato}
+        fatture={fatture}
         onSalva={(dati) => gesto(() => registraMateriale(dati), "Materiale corretto.")}
+        onCollega={(ids, fatturaId) =>
+          gesto(() => collegaMateriali(ids, fatturaId), "Collegato alla fattura. La cassa non si muove.")
+        }
         onTogli={(id) => gesto(() => togliMateriale(id), "Tolto. Il promemoria è tornato fra le aperte.")}
+      />
+
+      <ConfrontoFatture
+        materiali={materiali}
+        fatture={fatture}
+        occupato={occupato}
+        onScollega={(id) => gesto(() => collegaMateriali([id], null), "Scollegato dalla fattura.")}
       />
 
       {/* Fissi in basso: si vedono da qualunque punto dell'elenco. */}
