@@ -355,6 +355,9 @@ describe("9 · niente di fiscale sa cos'e' un investimento", () => {
       // La fattura pagata a rate (24/12/2026): la parte fiscale della migrazione NON nomina l'etichetta; la nomina
       // solo `paga_fattura_a_rate`, per RIFIUTARE una fattura dell'investimento (le rate non ereditano ancora la spunta).
       "20261224000001_la_fattura_pagata_a_rate.sql",
+      // Le rate delle fatture dell investimento (25/12/2026): NON e fiscale,
+      // legge l etichetta per contare la fattura a rate una volta sola.
+      "20261225000006_rate_delle_fatture_dell_investimento.sql",
     ]);
   });
 
