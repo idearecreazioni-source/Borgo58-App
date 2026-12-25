@@ -7,7 +7,10 @@
 -- costo del finanziamento (8,54 €) resta fuori dal costo del progetto.
 --
 -- ⚠️ rete-guardie: `paga_fattura_a_rate` perde apposta il rifiuto «questa
---    fattura è segnata come investimento».
+--    fattura è segnata come investimento». Ne restano due, più stretti: con
+--    una nota di credito (il piano parla in euro di fattura intera, e i conti
+--    non tornerebbero) e con un pagamento già registrato su quella fattura
+--    (si conterebbe due volte).
 --
 -- ⚠️ Una rata NON si segna «investimento»: la spesa è la fattura, e segnare
 --    anche la rata la conterebbe due volte. Lo rifiuta `guardia_investimento`.
@@ -42,7 +45,16 @@ begin
     if v_fine = 0 or substring(v_def from v_inizio for v_fine) not like '%raise exception%investimento%' then
       raise exception 'paga_fattura_a_rate: il rifiuto dell''investimento non ha la forma attesa.';
     end if;
-    execute substring(v_def from 1 for v_inizio - 1) || substring(v_def from v_inizio + v_fine - 1 + length('end if;'));
+    execute substring(v_def from 1 for v_inizio - 1)
+      || E'if v_inv.e_investimento and da_pagare(v_inv) <> v_inv.amount then\n'
+      || E'    raise exception ''Questa fattura dell''''investimento ha una nota di credito: per ora si paga in un colpo solo.'';\n'
+      || E'  end if;\n'
+      || E'  if v_inv.e_investimento and (\n'
+      || E'       exists (select 1 from cash_movements where supplier_invoice_id = p_invoice_id)\n'
+      || E'       or exists (select 1 from anticipazioni_socio where supplier_invoice_id = p_invoice_id)) then\n'
+      || E'    raise exception ''Su questa fattura dell''''investimento c''''è già un pagamento o un anticipo registrato: a rate si conterebbe due volte.'';\n'
+      || E'  end if;'
+      || substring(v_def from v_inizio + v_fine - 1 + length('end if;'));
   end if;
 
   -- piano_speso_per_voce: fra i «pagamenti» entra la fattura pagata a rate.
@@ -377,6 +389,17 @@ begin
     if v_speso <> 0 or v_imp <> 177.50 then
       raise exception 'VERIFICA (5): annullato il pagamento dovevano tornare 177,50 impegnati, ci sono % spesi e % impegnati.', v_speso, v_imp;
     end if;
+
+    insert into cash_movements (entity_id, direction, amount, movement_date, causale_id, mezzo, business_purpose, supplier_invoice_id)
+    values (v_srls, 'uscita', 50.00, current_date,
+            (select id from cash_causali where kind = 'uscita' and active and not di_sistema order by created_at limit 1),
+            'cassa', 'ZZ acconto della verifica', v_fat);
+    v_rifiuto := false;
+    begin
+      perform paga_fattura_a_rate(v_fat, v_rate, 8.54, 'Klarna');
+    exception when raise_exception then v_rifiuto := sqlerrm like '%due volte%';
+    end;
+    if not v_rifiuto then raise exception 'VERIFICA (6): rate accettate su una fattura dell''investimento con un acconto già registrato.'; end if;
 
     raise exception 'ZZ_ANNULLA';
   exception when others then
