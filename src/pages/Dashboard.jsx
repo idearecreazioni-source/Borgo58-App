@@ -5,6 +5,7 @@ import { FRASE_NATO_IL_SUCCESSIVO, chiudiImpegno } from "../lib/chiudiImpegno";
 import { listReservations, listRichiesteDaConfermare } from "../lib/api/reservations";
 import { contaPostaInAttesa } from "../lib/api/posta";
 import { quanteAspettano } from "../lib/api/voce";
+import { contaDaSistemare } from "../lib/api/daSistemare";
 import { listSpesaSpicciola } from "../lib/api/spesaSpicciola";
 import { daComprare } from "../lib/calcoli/spesaSpicciola";
 import AppuntiInDashboard from "../components/AppuntiInDashboard";
@@ -44,6 +45,7 @@ export default function Dashboard() {
   const [avvisi, setAvvisi] = useState([]);
   const [dettate, setDettate] = useState(null);
   const [spicciola, setSpicciola] = useState(null);
+  const [daSistemare, setDaSistemare] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -75,6 +77,9 @@ export default function Dashboard() {
   //    dopo un «Riprova» riuscito restava il riquadro «Errore: …».
   const load = () => {
     setError("");
+    // «Da sistemare»: il contatore, col segno «non letto». Fuori dal gruppo:
+    // un numero che tarda non deve tenere ferma la schermata della mattina.
+    if (!isStaff) leggi(contaDaSistemare()).then(setDaSistemare);
     return Promise.all([
       listDashboardTasks()
         .then(setTasks)
@@ -209,6 +214,21 @@ export default function Dashboard() {
           </p>
         </div>
       </div>
+
+      {/* 25/12/2026: la porta per il promemoria al volo. C'è sempre (è un
+          gesto, non un avviso), e il numero compare solo se c'è qualcosa. */}
+      {!isStaff && (
+        <Link
+          to="/da-sistemare"
+          className="tocco-azione testo-sala-lontano mb-4 flex w-full items-center justify-center gap-2 rounded-xl border border-stone-300 px-4 py-2 font-medium text-b58-charcoal md:w-auto md:inline-flex"
+        >
+          Da sistemare
+          {nonLetto(daSistemare) && <span className="testo-sala text-b58-terracotta-dark-testo">(numero non letto)</span>}
+          {!nonLetto(daSistemare) && daSistemare > 0 && (
+            <span className="testo-sala rounded-full bg-b58-inverso px-2 text-white">{daSistemare}</span>
+          )}
+        </Link>
+      )}
 
       {notice && (
         <p className="testo-sala text-b58-azione-dark-testo bg-b58-azione/10 rounded-lg px-3 py-2 mb-4">{notice}</p>

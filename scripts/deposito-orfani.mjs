@@ -88,6 +88,7 @@ const righe = interroga(
   //    `*_path` delle migrazioni sia nominata qui.
   "select storage_path from documents where storage_path is not null " +
     "union select foto_path from spese_da_collocare where foto_path is not null " +
+  "union select foto_path from da_sistemare where foto_path is not null " +
     "union select immagine_path from segnalazioni where immagine_path is not null " +
     "union select storage_path from posta_allegati where storage_path is not null;"
 )

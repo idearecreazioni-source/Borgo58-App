@@ -53,6 +53,7 @@ describe("deposito-orfani conosce ogni file nominato dal database", () => {
     // ⚠️ Se la lettura delle migrazioni si rompesse e trovasse zero colonne,
     // la prova dopo passerebbe senza controllare niente.
     expect(colonneDiPercorso()).toEqual([
+      "da_sistemare.foto_path",
       "documents.storage_path",
       "posta_allegati.storage_path",
       "segnalazioni.immagine_path",
