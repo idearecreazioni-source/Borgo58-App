@@ -35,6 +35,8 @@ const IN_ITALIANO = {
   promuovi_bozza_ricetta: "confermare la bozza",
   collega_ingrediente_ricetta: "collegare l'ingrediente",
   dividi_spesa: "dividere la spesa sulle voci",
+  registra_materiale_ritirato: "segnare il materiale ritirato",
+  togli_materiale_ritirato: "togliere il materiale ritirato",
   salva_bozza_fattura: "salvare la fattura",
   sblocca_invio_fattura: "sbloccare l'invio della fattura",
   incassa_fattura_da_movimento_banca: "incassare la fattura dal bonifico",

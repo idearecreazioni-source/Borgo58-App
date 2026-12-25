@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { leggiFoto, preparaFoto } from "../lib/api/assistenteFoto";
 import BarraDelPollice from "./BarraDelPollice";
 
@@ -37,6 +37,11 @@ export default function ScattaFoto({
   onLetto,
   disabilitato = false,
   gestoInBasso = false,
+  // Una foto già scattata (quella di un promemoria): si legge come se fosse
+  // appena stata scelta, una volta sola.
+  fileIniziale = null,
+  // Avvisa chi sta fuori che una lettura è in corso o è finita.
+  onInCorso,
 }) {
   const campo = useRef(null);
   const [foto, setFoto] = useState(null);
@@ -44,16 +49,28 @@ export default function ScattaFoto({
   const [errore, setErrore] = useState(null);
   const [avviso, setAvviso] = useState(null);
 
-  const scegli = async (e) => {
+  const scegli = (e) => {
     const file = e.target.files?.[0];
     // Il campo si svuota subito: senza, riscegliere la stessa foto non
     // farebbe scattare niente.
     e.target.value = "";
-    if (!file) return;
+    if (file) leggi(file);
+  };
+
+  const giaLetto = useRef(null);
+  useEffect(() => {
+    if (!fileIniziale || giaLetto.current === fileIniziale) return;
+    giaLetto.current = fileIniziale;
+    leggi(fileIniziale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fileIniziale]);
+
+  const leggi = async (file) => {
 
     setErrore(null);
     setAvviso(null);
     setInCorso(true);
+    onInCorso?.(true);
 
     // 🔴 LA LETTURA PRECEDENTE DECADE SUBITO, appena si sceglie una foto
     //    nuova. Trovato guardando la schermata, non rileggendo: rompendo
@@ -87,13 +104,15 @@ export default function ScattaFoto({
           "Questa sembra una spesa, non un'etichetta: per metterla fra le spese da collocare fotografala da MEMO foto."
         );
       }
-      onLetto?.(esito, pronta);
+      // Il terzo dice se è la foto passata da fuori o una scelta a mano.
+      onLetto?.(esito, pronta, file === fileIniziale);
     } catch (err) {
       setErrore(err.message);
       // ⚠️ La foto NON si butta quando la lettura fallisce: se e' caduta la
       //    rete, si riprova senza doverla rifare.
     } finally {
       setInCorso(false);
+      onInCorso?.(false);
     }
   };
 
