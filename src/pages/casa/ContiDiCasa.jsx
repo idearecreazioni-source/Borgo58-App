@@ -1,0 +1,386 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
+import { getEntities } from "../../lib/api/entities";
+import { contaSpeseDaCollocare } from "../../lib/api/speseDaCollocare";
+import { cancellaDiCasa, correggiDiCasa, listMovimentiDiCasa, registraDiCasa, sposta } from "../../lib/api/contiDiCasa";
+import {
+  CATEGORIE_ENTRATA,
+  CATEGORIE_USCITA,
+  leggiImporto,
+  riepilogoMese,
+  righeDaMostrare,
+  saldi,
+} from "../../lib/calcoli/contiDiCasa";
+import { fraseMovimentoDaCollocare } from "../../lib/calcoli/daCollocare";
+import { INDIRIZZO_MEMO } from "../../lib/calcoli/ritornoMemo";
+import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
+
+const GESTI = [
+  { id: "uscita", etichetta: "Ho speso" },
+  { id: "entrata", etichetta: "Ho incassato" },
+  { id: "sposta", etichetta: "Ho spostato" },
+];
+const RIGHE_ALL_INIZIO = 20;
+
+const campo =
+  "w-full tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal focus:outline-none focus:ring-2 focus:ring-b58-terracotta";
+const etichettaCampo = "block testo-sala font-medium text-b58-charcoal-soft mb-1";
+const scheda = "rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-4";
+const bottone = (acceso) =>
+  `tocco-bottone rounded-lg px-4 testo-sala font-medium ${
+    acceso ? "bg-b58-azione text-b58-sul-colore" : "text-b58-charcoal ring-1 ring-b58-charcoal/15"
+  }`;
+
+export default function ContiDiCasa() {
+  const [entityId, setEntityId] = useState("");
+  const [movimenti, setMovimenti] = useState(null);
+  const [errore, setErrore] = useState("");
+  const [gesto, setGesto] = useState(null);
+  const [aperta, setAperta] = useState(null);
+  const [tutte, setTutte] = useState(false);
+  // Le spese fotografate o dette a MEMO che non sono ancora nei conti.
+  const [inAttesa, setInAttesa] = useState(0);
+
+  useEffect(() => {
+    contaSpeseDaCollocare()
+      .then(setInAttesa)
+      .catch((e) => setErrore(`Non so se ci sono spese da mettere nei conti: ${e.message}`));
+  }, []);
+
+  const rileggi = useCallback(async (id) => {
+    setMovimenti(await listMovimentiDiCasa(id));
+    setErrore("");
+  }, []);
+
+  useEffect(() => {
+    getEntities()
+      .then((e) => {
+        setEntityId(e.srls.id);
+        return rileggi(e.srls.id);
+      })
+      .catch((e) => setErrore(e.message));
+  }, [rileggi]);
+
+  if (!movimenti) {
+    return (
+      <p className="testo-sala text-b58-charcoal-soft" role={errore ? "alert" : "status"}>
+        {errore || "Caricamento…"}
+      </p>
+    );
+  }
+
+  const oggi = oggiLocale();
+  const quanto = saldi(movimenti, oggi);
+  const mese = riepilogoMese(movimenti, oggi);
+  const righe = righeDaMostrare(movimenti);
+
+  // Dopo un salvataggio riuscito la rilettura può fallire da sola: non va detto
+  // come errore di salvataggio, o si registrerebbe due volte.
+  const dopoLaScrittura = async () => {
+    setGesto(null);
+    setAperta(null);
+    try {
+      await rileggi(entityId);
+    } catch (e) {
+      setErrore(`Salvato. Non riesco a rileggere i conti (${e.message}): riapri la pagina, non ripetere.`);
+    }
+  };
+
+  const cancella = async (ids) => {
+    setErrore("");
+    try {
+      await cancellaDiCasa(ids);
+    } catch (e) {
+      setErrore(fraseMovimentoDaCollocare(e) ?? e.message);
+      return;
+    }
+    await dopoLaScrittura();
+  };
+
+  return (
+    <div className="testo-sala max-w-xl mx-auto pb-16 space-y-4">
+      <h1 className="font-serif text-2xl text-b58-charcoal">Conti di casa</h1>
+
+      <section className={scheda} aria-label="Quanto ho">
+        <Voce nome="Contanti" valore={quanto.contanti} />
+        <Voce nome="Libretto" valore={quanto.libretto} />
+        <div className="mt-2 border-t border-b58-charcoal/10 pt-2 font-semibold">
+          <Voce nome="Totale" valore={quanto.totale} />
+        </div>
+      </section>
+
+      {inAttesa > 0 && (
+        <Link to="/cassa/da-collocare" className={`w-full inline-flex items-center justify-center ${bottone(false)}`}>
+          Da mettere nei conti: {inAttesa}
+        </Link>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        {GESTI.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            aria-pressed={gesto === g.id}
+            onClick={() => setGesto(gesto === g.id ? null : g.id)}
+            className={`flex-1 ${bottone(gesto === g.id)}`}
+          >
+            {g.etichetta}
+          </button>
+        ))}
+      </div>
+
+      {gesto && <Modulo key={gesto} gesto={gesto} entityId={entityId} onFatto={dopoLaScrittura} />}
+
+      <div className="flex flex-wrap gap-2">
+        <Link to={INDIRIZZO_MEMO} className={`flex-1 inline-flex items-center justify-center ${bottone(false)}`}>
+          Dillo a MEMO
+        </Link>
+        <Link to="/fotografa" className={`flex-1 inline-flex items-center justify-center ${bottone(false)}`}>
+          Fotografa uno scontrino
+        </Link>
+      </div>
+
+      {errore && (
+        <p role="alert" className="rounded-lg bg-b58-terracotta/10 px-3 py-2 text-b58-terracotta-dark-testo">
+          {errore}
+        </p>
+      )}
+
+      <section className={scheda} aria-label="Questo mese">
+        <h2 className="font-semibold text-b58-charcoal mb-2">Questo mese</h2>
+        <Voce nome="Entrate" valore={mese.entrate} />
+        <Voce nome="Uscite" valore={mese.uscite} />
+        <Voce nome="Resta" valore={mese.resta} />
+        {mese.categorie.length > 0 && (
+          <>
+            <h3 className="font-medium text-b58-charcoal-soft mt-3 mb-1">Dove vanno i soldi</h3>
+            {mese.categorie.map((c) => (
+              <Voce key={c.nome} nome={c.nome} valore={c.totale} />
+            ))}
+          </>
+        )}
+      </section>
+
+      <section className={scheda} aria-label="Ultimi movimenti">
+        <h2 className="font-semibold text-b58-charcoal mb-2">Ultimi movimenti</h2>
+        {righe.length === 0 && <p className="text-b58-charcoal-soft">Ancora nessun movimento.</p>}
+        <ul className="divide-y divide-b58-charcoal/10">
+          {(tutte ? righe : righe.slice(0, RIGHE_ALL_INIZIO)).map((r) => {
+            const m = r.movimento;
+            const segno = r.spostamento ? "" : m.direction === "entrata" ? "+ " : "− ";
+            return (
+              <li key={m.id} className="py-1">
+                <button
+                  type="button"
+                  aria-expanded={aperta === m.id}
+                  onClick={() => setAperta(aperta === m.id ? null : m.id)}
+                  className="tocco-bottone w-full flex items-center justify-between gap-3 text-left"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-b58-charcoal">{r.titolo}</span>
+                    <span className="block text-b58-charcoal-soft">
+                      {formatDate(m.movement_date)}
+                      {!r.spostamento && ` · ${m.mezzo === "banca" ? "libretto" : "contanti"}`}
+                      {r.nota ? ` · ${r.nota}` : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-medium text-b58-charcoal">
+                    {segno}
+                    {formatEUR(m.amount)}
+                  </span>
+                </button>
+                {aperta === m.id && (
+                  <div className="pb-2 space-y-2">
+                    {!r.spostamento && <Correzione movimento={m} onFatto={dopoLaScrittura} />}
+                    <ConfermaDistruttiva
+                      etichetta="Cancella"
+                      domanda={`Cancello ${r.titolo} di ${formatEUR(m.amount)}?`}
+                      cosaSparisce="Il movimento sparisce dai conti."
+                      etichettaConferma="Sì, cancella"
+                      onConferma={() => cancella(r.ids)}
+                    />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {!tutte && righe.length > RIGHE_ALL_INIZIO && (
+          <button type="button" onClick={() => setTutte(true)} className={`mt-2 w-full ${bottone(false)}`}>
+            Mostra tutti ({righe.length})
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Voce({ nome, valore }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 text-b58-charcoal">
+      <span>{nome}</span>
+      <span>{formatEUR(valore)}</span>
+    </div>
+  );
+}
+
+function Scelta({ titolo, opzioni, valore, onCambia }) {
+  return (
+    <div role="group" aria-label={titolo}>
+      <p className={etichettaCampo}>{titolo}</p>
+      <div className="flex flex-wrap gap-2">
+        {opzioni.map(([v, nome]) => (
+          <button key={String(v)} type="button" aria-pressed={valore === v} onClick={() => onCambia(v)} className={bottone(valore === v)}>
+            {nome}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const MEZZI = [
+  ["cassa", "Contanti"],
+  ["banca", "Libretto"],
+];
+
+// I campi comuni ai tre gesti e alla correzione.
+function CampiBase({ form, cambia }) {
+  return (
+    <>
+      <label className="block">
+        <span className={etichettaCampo}>Importo €</span>
+        <input type="text" inputMode="decimal" value={form.importo} onChange={(e) => cambia("importo", e.target.value)} className={campo} />
+      </label>
+      <label className="block">
+        <span className={etichettaCampo}>Giorno</span>
+        <input type="date" value={form.data} onChange={(e) => cambia("data", e.target.value)} className={`${campo} campo-data`} />
+      </label>
+      <label className="block">
+        <span className={etichettaCampo}>Nota (se serve)</span>
+        <input type="text" value={form.nota} onChange={(e) => cambia("nota", e.target.value)} className={campo} />
+      </label>
+    </>
+  );
+}
+
+function useSalvataggio(form, onFatto, scrivi) {
+  const [salvando, setSalvando] = useState(false);
+  const [errore, setErrore] = useState("");
+  const invia = async (e) => {
+    e.preventDefault();
+    if (salvando) return;
+    const importo = leggiImporto(form.importo);
+    if (!importo) return setErrore("Scrivi un importo, per esempio 12,50.");
+    if (!form.data) return setErrore("Scegli il giorno.");
+    setSalvando(true);
+    setErrore("");
+    try {
+      await scrivi(importo);
+    } catch (err) {
+      setErrore(err.message);
+      setSalvando(false);
+      return;
+    }
+    await onFatto();
+  };
+  return { salvando, errore, invia };
+}
+
+function Modulo({ gesto, entityId, onFatto }) {
+  const categorie = gesto === "uscita" ? CATEGORIE_USCITA : CATEGORIE_ENTRATA;
+  const [form, setForm] = useState({
+    importo: "",
+    data: oggiLocale(),
+    nota: "",
+    categoria: "",
+    mezzo: "cassa",
+    versoIlLibretto: false,
+  });
+  const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
+  const { salvando, errore, invia } = useSalvataggio(form, onFatto, async (importo) => {
+    if (gesto === "sposta") {
+      await sposta({ entityId, versoIlLibretto: form.versoIlLibretto, importo, data: form.data, nota: form.nota });
+      return;
+    }
+    if (!form.categoria) throw new Error(gesto === "uscita" ? "Scegli per cosa." : "Scegli da dove.");
+    await registraDiCasa({
+      entityId,
+      direction: gesto,
+      importo,
+      data: form.data,
+      mezzo: form.mezzo,
+      nota: form.nota,
+      categoria: form.categoria,
+    });
+  });
+
+  return (
+    <form onSubmit={invia} className={`${scheda} space-y-3`}>
+      <CampiBase form={form} cambia={cambia} />
+      {gesto === "sposta" ? (
+        <Scelta
+          titolo="Che cosa hai fatto"
+          valore={form.versoIlLibretto}
+          onCambia={(v) => cambia("versoIlLibretto", v)}
+          opzioni={[
+            [false, "Prelevato dal libretto"],
+            [true, "Versato sul libretto"],
+          ]}
+        />
+      ) : (
+        <>
+          <Scelta
+            titolo={gesto === "uscita" ? "Per cosa" : "Da dove"}
+            valore={form.categoria}
+            onCambia={(v) => cambia("categoria", v)}
+            opzioni={categorie.map((c) => [c, c])}
+          />
+          <Scelta titolo="Contanti o libretto" valore={form.mezzo} onCambia={(v) => cambia("mezzo", v)} opzioni={MEZZI} />
+        </>
+      )}
+      {errore && (
+        <p role="alert" className="text-b58-terracotta-dark-testo">
+          {errore}
+        </p>
+      )}
+      <button type="submit" disabled={salvando} className={`w-full disabled:opacity-50 ${bottone(true)}`}>
+        {salvando ? "Salvo…" : "Salva"}
+      </button>
+    </form>
+  );
+}
+
+function Correzione({ movimento, onFatto }) {
+  const attuale = movimento.causale?.label ?? "";
+  const note = movimento.direction === "uscita" ? CATEGORIE_USCITA : CATEGORIE_ENTRATA;
+  const categorie = attuale && !note.includes(attuale) ? [attuale, ...note] : note;
+  const [form, setForm] = useState({
+    importo: String(movimento.amount).replace(".", ","),
+    data: movimento.movement_date,
+    nota: movimento.business_purpose ?? "",
+    categoria: attuale,
+    mezzo: movimento.mezzo,
+  });
+  const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
+  const { salvando, errore, invia } = useSalvataggio(form, onFatto, (importo) =>
+    correggiDiCasa(movimento, { ...form, importo }),
+  );
+
+  return (
+    <form onSubmit={invia} className="space-y-3">
+      <CampiBase form={form} cambia={cambia} />
+      <Scelta titolo="Categoria" valore={form.categoria} onCambia={(v) => cambia("categoria", v)} opzioni={categorie.map((c) => [c, c])} />
+      <Scelta titolo="Contanti o libretto" valore={form.mezzo} onCambia={(v) => cambia("mezzo", v)} opzioni={MEZZI} />
+      {errore && (
+        <p role="alert" className="text-b58-terracotta-dark-testo">
+          {errore}
+        </p>
+      )}
+      <button type="submit" disabled={salvando} className={`w-full disabled:opacity-50 ${bottone(true)}`}>
+        {salvando ? "Salvo…" : "Salva la correzione"}
+      </button>
+    </form>
+  );
+}

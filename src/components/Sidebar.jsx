@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from "react-router-dom";
 import Logo from "./Logo";
 import Icon from "./Icon";
-import { moduliNelMenu } from "../data/modules";
+import { MODULES, VOCI_DI_CASA } from "../data/modules";
 import { ambienteCorrente } from "../lib/ambiente";
 import { useAuth } from "../context/AuthContext";
 import { INDIRIZZO_MEMO, statoVersoMemo } from "../lib/calcoli/ritornoMemo";
@@ -53,7 +53,7 @@ export default function Sidebar({ onNavigate, sopra = null }) {
   // ⚠️ Chi ha le proprie porte già in cima al menu non compare una seconda
   //    volta qui sotto: MEMO ne ha due, ed erano tre voci per lo stesso
   //    modulo (27/08).
-  const visibleModules = moduliNelMenu(ambienteCorrente().genere).filter(
+  const visibleModules = MODULES.filter(
     (m) => (isTitolare || m.staffVisible) && !m.porte
   );
   // ⚠️ I moduli messi da parte (11/10/2026: l'Agricolo, finché l'azienda
@@ -87,6 +87,21 @@ export default function Sidebar({ onNavigate, sopra = null }) {
       {sopra}
 
       <nav aria-label="Menu principale" className="flex-1 overflow-y-auto px-3 space-y-1">
+        {ambienteCorrente().genere === "casa" ? (
+          VOCI_DI_CASA.map((v) => (
+            <NavLink
+              key={v.route}
+              to={v.route}
+              state={v.route === INDIRIZZO_MEMO ? statoVersoMemo(location) : undefined}
+              onClick={onNavigate}
+              className={linkClasses}
+            >
+              <Icon name={v.icon} className="w-4 h-4" />
+              {v.nome}
+            </NavLink>
+          ))
+        ) : (
+          <>
         <NavLink to="/dashboard" end onClick={onNavigate} className={linkClasses}>
           <Icon name="box" className="w-4 h-4" />
           Dashboard
@@ -161,6 +176,8 @@ export default function Sidebar({ onNavigate, sopra = null }) {
             <span className="truncate">{m.name}</span>
           </NavLink>
         ))}
+          </>
+        )}
       </nav>
 
       <div className="px-3 py-4 border-t border-b58-charcoal/10">

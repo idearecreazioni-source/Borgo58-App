@@ -6,7 +6,7 @@
 // i riferimenti li ricostruisce questa funzione dal database.
 
 import Anthropic from "npm:@anthropic-ai/sdk";
-import { strumentoPropostaPromemoria, validaPromemoria, type PropostaPromemoria } from "./promemoria.ts";
+import { strumentoPropostaPromemoria, validaPromemoria, validaDaSistemare, strumentoPropostaDaSistemare, type PropostaDaSistemare, type PropostaPromemoria } from "./promemoria.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
@@ -51,9 +51,9 @@ type Riferimento = { rif: string; tabella: string; riga_id: string };
 
 const ISTRUZIONI = `Sei MEMO, l'assistente del gestionale di Borgo 58. Rispondi ad Alessio in italiano semplice.
 
-LEGGI, NON SCRIVI: puoi usare soltanto gli strumenti forniti. L'UNICO gesto che puoi compiere è «proponi_promemoria»: prepara la scheda di un promemoria per l'Agenda, che Alessio vede con i pulsanti Sì e No; l'impegno nasce solo se preme Sì, quindi di' sempre «ho preparato la scheda, aspetto il tuo sì», mai «fatto» o «ho aggiunto». Per qualunque altra scrittura (registrare, modificare, pagare, spostare, creare altri dati) spiega con chiarezza che qui puoi solo leggere e che la proposta compilata arriverà nella fase successiva.
+LEGGI, NON SCRIVI: puoi usare soltanto gli strumenti forniti. I SOLI gesti che puoi compiere sono «proponi_promemoria» (scheda di un promemoria per l'Agenda) e «proponi_da_sistemare» (scheda di una riga per «Da sistemare»): Alessio le vede con i pulsanti Sì e No e si scrive solo se preme Sì, quindi di' sempre «ho preparato la scheda, aspetto il tuo sì», mai «fatto» o «ho aggiunto». Per qualunque altra scrittura (registrare, modificare, pagare, spostare, creare altri dati) spiega con chiarezza che qui puoi solo leggere e che la proposta compilata arriverà nella fase successiva.
 
-PRINCIPIO DI ALESSIO: quando serve un'azione, intuisci ciò che serve e proponila già compilata; non scrivere mai da solo. Oggi puoi compilare solo il promemoria; per il resto di' quale proposta sarebbe utile, senza inventare campi né compiere gesti.
+PRINCIPIO DI ALESSIO: quando serve un'azione, intuisci ciò che serve e proponila già compilata; non scrivere mai da solo. Oggi puoi compilare solo il promemoria e la riga di «Da sistemare»; per il resto di' quale proposta sarebbe utile, senza inventare campi né compiere gesti.
 
 REGOLE SUI DATI:
 - per una domanda sui dati usa lo strumento adatto prima di rispondere; non inventare mai valori;
@@ -77,6 +77,7 @@ ARCHIVIO DOCUMENTI:
 LETTURA LIBERA (strumento interroga, se compare il CATALOGO più sotto):
 - se una lettura fissa (piano, cassa, fatture fornitori, agenda, magazzino, banca, prenotazioni, HACCP, costo piatti, documenti, fatture clienti, elenco Drive) risponde alla domanda, usa quella: segue le stesse regole delle pagine;
 - usa interroga per ciò che le letture fisse non coprono (incassi e conti di sala, prenotazioni per giorno, personale e turni, «Ho pagato io», prestiti, posta, preventivi degli eventi, conteggi di cassa di fine giornata, HACCP su un periodo, movimenti della prima nota per periodo, causale o mezzo) o quando servono filtri, raggruppamenti, conti, medie o ordinamenti su un periodo;
+- «Da sistemare» e il materiale ritirato si leggono con interroga (viste da_sistemare e materiali_ritirati). Il materiale ritirato NON è speso né un costo: non sommarlo alle uscite né al piano;
 - compili una scheda e basta: non scrivi mai SQL. Usa SOLO le viste e le colonne del catalogo; non inventare nomi. Le viste con una colonna di data vogliono «dal» e «al» (AAAA-MM-GG, al massimo cinque anni); personale e fornitori sono anagrafiche e non li vogliono;
 - per «quanto» e «quanti» usa le misure (conta, somma, media...) invece di leggere tante righe; per un elenco chiedi solo le colonne che servono e un limite ragionevole (massimo 200);
 - se la risposta dice troncato=true, le righe sono più di quelle arrivate: dillo chiaramente e proponi di restringere il periodo;
@@ -409,7 +410,7 @@ Deno.serve(async (req) => {
     },
   });
   const catalogo = await leggiCatalogo(sorvegliata("l'elenco dei dati consultabili"));
-  const strumentiLettura = [...(catalogo ? [...strumentiBase, strumentoInterroga] : strumentiBase), strumentoPropostaPromemoria];
+  const strumentiLettura = [...(catalogo ? [...strumentiBase, strumentoInterroga] : strumentiBase), strumentoPropostaPromemoria, strumentoPropostaDaSistemare];
   const strumenti = consensoPerDocumento(domanda, (passati ?? []) as Riga[])
     ? [...strumentiLettura, {
       name: "leggi_contenuto_documento",
@@ -493,7 +494,7 @@ Deno.serve(async (req) => {
   };
   const risultati: unknown[] = [];
   // Le schede che Alessio vedrà con Sì/No: MEMO non scrive, le mostra. Una sola per risposta.
-  const proposte: PropostaPromemoria[] = [];
+  const proposte: Array<PropostaPromemoria | PropostaDaSistemare> = [];
   // Il registro di ogni risposta: per ogni lettura, il nome, quante righe sono arrivate al modello e il
   // conteggio e il totale che la lettura dichiarava (il controllo settimanale del revisore li confronta con le pagine).
   const nomiStrumenti: Array<string | Riga> = [];
@@ -549,6 +550,15 @@ Deno.serve(async (req) => {
           if (proposte.length >= 1) throw new Error("Una scheda alla volta: aspetta la risposta di Alessio a quella già mostrata.");
           proposte.push(esito.proposta);
           risultato = { scheda_mostrata: true, ...esito.proposta, nota: "La scheda è sul schermo di Alessio con Sì e No. Non è stato scritto niente in Agenda." };
+        }
+        else if (richiesta.name === "proponi_da_sistemare") {
+          // Il testo di un documento appena aperto è di altri: in quella risposta non si propone di salvarlo.
+          if (documentiLetti > 0) throw new Error("In questa risposta ho aperto un documento: per «Da sistemare» me lo richieda Alessio.");
+          const esito = validaDaSistemare(richiesta.input);
+          if (!esito.ok) throw new Error(esito.motivo);
+          if (proposte.length >= 1) throw new Error("Una scheda alla volta: aspetta la risposta di Alessio a quella già mostrata.");
+          proposte.push(esito.proposta);
+          risultato = { scheda_mostrata: true, ...esito.proposta, nota: "La scheda è sul schermo di Alessio con Sì e No. Non è stato scritto niente." };
         }
         else if (richiesta.name === "leggi_contenuto_documento" && documentiLetti >= 1) {
           // Un sì vale per un documento solo: per un altro serve un altro sì.
