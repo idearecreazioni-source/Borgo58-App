@@ -1,6 +1,7 @@
 import { RECIPE_CATEGORIES, STEP_PHASES, labelFor } from "../../lib/constants";
 import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, soloQuantoBasta, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
+import TastoQb from "../../components/TastoQb";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 
 // LA SCHEDA DI UNA BOZZA — una schermata sola, per leggerla e per correggerla.
@@ -56,6 +57,7 @@ const numeroNelCampo = (n) => Number(n).toLocaleString("it-IT", { maximumFractio
 
 /** «6 g», «0,5 l», «q.b.», oppure null se la quantità non c'è. */
 function quantitaLeggibile(r) {
+  if (r.quanto_basta) return "q.b.";
   if (r.quantita != null) return [numero(r.quantita), r.unita].filter(Boolean).join(" ");
   if (soloQuantoBasta(r)) return "q.b.";
   return null;
@@ -328,10 +330,15 @@ export default function SchedaBozza({
                 <div className="col-span-2 flex flex-wrap items-center gap-2">
                   <CampoAutosalvato
                     value={r.quantita == null ? "" : numeroNelCampo(r.quantita)}
-                    etichetta={`Quantità di ${r.nome}`}
-                    placeholder="quanto"
+                    etichetta={r.quanto_basta ? `Stima per il costo di ${r.nome}` : `Quantità di ${r.nome}`}
+                    placeholder={r.quanto_basta ? "stima" : "quanto"}
                     className={`${piccolo} w-24 text-right tabular-nums`}
                     onSave={(t) => azioni.ingrediente(r, { quantita: quantitaDalCampo(t) })}
+                  />
+                  <TastoQb
+                    attivo={Boolean(r.quanto_basta)}
+                    nome={r.nome}
+                    onCambia={(v) => azioni.ingrediente(r, { quanto_basta: v })}
                   />
                   <select
                     value={r.unita ?? ""}

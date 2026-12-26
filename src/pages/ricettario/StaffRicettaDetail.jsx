@@ -50,13 +50,14 @@ export default function StaffRicettaDetail() {
         // magazzino (25/10/2026): quelli ancora scritti a parole stanno
         // nella stessa tabella, dopo gli altri.
         setIngredients([
-          ...ing,
+          // Sui «q.b.» la stima serve solo al costo: in cucina si legge «q.b.».
+          ...ing.map((r) => (r.quanto_basta ? { ...r, quantity: "q.b.", unit: "" } : r)),
           ...dc.map((r) => ({
             recipe_ingredient_id: `dc-${r.id}`,
             ingredient_name: r.nome,
             prep_note: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
-            quantity: r.quantita ?? (soloQuantoBasta(r) ? "q.b." : "da completare"),
-            unit: r.quantita == null ? "" : (r.unita ?? ""),
+            quantity: r.quanto_basta ? "q.b." : (r.quantita ?? (soloQuantoBasta(r) ? "q.b." : "da completare")),
+            unit: r.quanto_basta || r.quantita == null ? "" : (r.unita ?? ""),
           })),
         ]);
         setSteps(st);

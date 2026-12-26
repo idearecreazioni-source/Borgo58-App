@@ -57,6 +57,17 @@ export async function listRecipeIngredientsDisplay(recipeId) {
   return data;
 }
 
+// Le ricette il cui costo lascia fuori qualche «q.b.» senza stima.
+export async function getCostoParziale(recipeId) {
+  const { data, error } = await supabase
+    .from("v_ricette_costo_parziale")
+    .select("senza_stima")
+    .eq("recipe_id", recipeId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.senza_stima ?? [];
+}
+
 // ⚠️ CODICE MORTO DAL 20/08/2026: l'unico chiamante era il calcolo del
 // fabbisogno di un evento, che si faceva nel browser ed e' stato tolto
 // (blocco 0 del mandato dei preventivi). Non e' stata cancellata perche' il

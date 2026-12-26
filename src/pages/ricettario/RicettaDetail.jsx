@@ -16,6 +16,7 @@ import {
 import {
   addRecipeIngredient,
   getRecipeRowCosts,
+  getCostoParziale,
   listRecipeIngredients,
   removeRecipeIngredient,
   updateRecipeIngredient,
@@ -72,6 +73,7 @@ import {
   resaPercento,
 } from "../../lib/calcoli/resa";
 import Didascalia from "../../components/Didascalia";
+import TastoQb from "../../components/TastoQb";
 import IngredientiDaCollegare from "../../components/IngredientiDaCollegare";
 import LetturaRicetta from "./LetturaRicetta";
 import { tagDellArchivio } from "../../lib/api/recipes";
@@ -82,6 +84,7 @@ const emptyIngredientForm = {
   ingredient_id: "",
   component_recipe_id: "",
   quantity: "",
+  quanto_basta: false,
   unit: "",
   // 🔴 LA RESA SI SCRIVE IN LORDO E NETTO (R12, 22/09/2026): «1,5 kg di
   //    cozze danno 400 g». Lo scarto in percentuale non si scrive piu' —
@@ -195,6 +198,9 @@ export default function RicettaDetail() {
   const passoDaQui = (nome) => ({ percorso: percorsoEntrando(percorso, { id, nome }) });
   const [preparationUsage, setPreparationUsage] = useState([]);
   const [rowCosts, setRowCosts] = useState({});
+  const [senzaStima, setSenzaStima] = useState([]);
+  // La riga su cui «q.b.» non si può togliere: il perché si legge lì accanto.
+  const [qbDaCompletare, setQbDaCompletare] = useState(null);
 
   const [savingHeader, setSavingHeader] = useState(false);
   const [ingredientMode, setIngredientMode] = useState("ingredient");
@@ -225,13 +231,15 @@ export default function RicettaDetail() {
   // una lettura in più; un numero vecchio accanto a uno nuovo no.
   const ricaricaRighe = async (elencoComponenti = preparations) => {
     const idFinger = elencoComponenti.filter((p) => p.recipe_type === "finger").map((p) => p.id);
-    const [ri, costi, c, cf, dc] = await Promise.all([
+    const [ri, costi, c, cf, dc, ss] = await Promise.all([
       listRecipeIngredients(id),
       getRecipeRowCosts(id),
       getRecipeCost(id),
       listRecipeCostsFor(idFinger),
       listDaCollegare(id),
+      getCostoParziale(id),
     ]);
+    setSenzaStima(ss);
     setRecipeIngredients(ri);
     setDaCollegare(dc);
     setRowCosts(costi);
@@ -707,13 +715,15 @@ export default function RicettaDetail() {
     // spuntando il finger nel pannello sopra — non due regole diverse per
     // due strade che aggiungono la stessa cosa.
     const suSelezione = eSelezione(recipe);
-    const quanti = suSelezione ? 1 : Number(ingredientForm.quantity);
+    const quantoBasta = !componentMode && !suSelezione && ingredientForm.quanto_basta;
+    // «q.b.» senza stima resta senza numero: mai zero al posto di «non lo so».
+    const quanti = suSelezione ? 1 : quantoBasta && !ingredientForm.quantity ? null : Number(ingredientForm.quantity);
     const unita = suSelezione
       ? (preparations.find((p) => p.id === ingredientForm.component_recipe_id)?.yield_unit ?? "pz")
       : ingredientForm.unit;
     if (componentMode && !ingredientForm.component_recipe_id) return;
     if (!componentMode && !ingredientForm.ingredient_id) return;
-    if (!suSelezione && !ingredientForm.quantity) return;
+    if (!suSelezione && !quantoBasta && !ingredientForm.quantity) return;
     setAddingIngredient(true);
     setError("");
     try {
@@ -721,6 +731,7 @@ export default function RicettaDetail() {
         ingredient_id: componentMode ? null : ingredientForm.ingredient_id,
         component_recipe_id: componentMode ? ingredientForm.component_recipe_id : null,
         quantity: quanti,
+        quanto_basta: quantoBasta,
         unit: unita,
         // 🔴 SI MANDA IL LORDO, NON LO SCARTO. Il database rifiuta lo
         //    scarto scritto a mano: e' il riflesso dei due numeri.
@@ -742,9 +753,27 @@ export default function RicettaDetail() {
   };
 
   const handleQuantityChange = async (ri, newQuantity) => {
-    if (Number(newQuantity) === Number(ri.quantity)) return;
+    const vuota = String(newQuantity).trim() === "";
+    const nuova = ri.quanto_basta && vuota ? null : Number(newQuantity) || 0;
+    if (nuova === (ri.quantity == null ? null : Number(ri.quantity))) return;
+    setQbDaCompletare(null);
     try {
-      await updateRecipeIngredient(ri.id, { quantity: Number(newQuantity) || 0 });
+      await updateRecipeIngredient(ri.id, { quantity: nuova });
+      await ricaricaRighe();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const handleQuantoBasta = async (ri, attivo) => {
+    if (!attivo && ri.quantity == null) {
+      setQbDaCompletare(ri.id);
+      return;
+    }
+    setQbDaCompletare(null);
+    try {
+      await updateRecipeIngredient(ri.id, { quanto_basta: attivo });
+      setError("");
       await ricaricaRighe();
     } catch (e) {
       setError(e.message);
@@ -947,6 +976,7 @@ export default function RicettaDetail() {
 
       {!modifica ? (
         <LetturaRicetta
+          senzaStima={senzaStima}
           recipe={recipe}
           righe={recipeIngredients}
           daCollegare={daCollegare}
@@ -1009,6 +1039,11 @@ export default function RicettaDetail() {
             {/* ⚠️ UN COSTO A META' SI DICE A META' (25/10/2026): gli
                 ingredienti non ancora collegati non hanno un prezzo, e un
                 totale che li ignora in silenzio sembra il costo vero. */}
+            {senzaStima.length > 0 && (
+              <div className="testo-sala text-b58-terracotta-testo mt-1 max-w-[16rem]">
+                Parziale · q.b. senza stima: {senzaStima.join(", ")}
+              </div>
+            )}
             {daCollegare.length > 0 && (
               <div className="testo-sala text-b58-terracotta-testo mt-1 max-w-[16rem]">
                 Parziale · {daCollegare.length} da collegare
@@ -1723,7 +1758,9 @@ export default function RicettaDetail() {
                         <CampoAutosalvato
                           type="number"
                           step="0.01"
-                          value={ri.quantity}
+                          value={ri.quantity ?? ""}
+                          placeholder={ri.quanto_basta ? "stima" : undefined}
+                          svuotabile={Boolean(ri.quanto_basta)}
                           onSave={(v) => handleQuantityChange(ri, v)}
                           className="w-20 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala-grande"
                         />
@@ -1731,6 +1768,18 @@ export default function RicettaDetail() {
                             perché la colonna era più stretta della somma di
                             campo e unità. */}
                         <span className="text-b58-charcoal-soft">{ri.unit}</span>
+                        {!ri.component && (
+                          <TastoQb
+                            attivo={Boolean(ri.quanto_basta)}
+                            nome={ri.ingredient?.name}
+                            onCambia={(v) => handleQuantoBasta(ri, v)}
+                          />
+                        )}
+                        {qbDaCompletare === ri.id && (
+                          <span role="alert" className="testo-sala text-b58-terracotta-testo">
+                            Per togliere «q.b.» scrivi prima una quantità.
+                          </span>
+                        )}
                       </span>
                     ),
                     forte: true,
@@ -1756,7 +1805,7 @@ export default function RicettaDetail() {
                   /* ⚠️ Il costo della riga arriva dal database, non si
                      ricalcola qui: era la stessa moltiplicazione che
                      `v_recipe_costs` faceva già, scritta una seconda volta. */
-                  valore: formatEUR(rowCosts[ri.id]),
+                  valore: ri.quantity == null ? "senza stima" : formatEUR(rowCosts[ri.id]),
                   forte: true,
                 });
                 return campi;
@@ -1923,8 +1972,14 @@ export default function RicettaDetail() {
                     };
                   })
                 }
-                placeholder="Quantità"
+                placeholder={ingredientForm.quanto_basta && modoRighe !== "preparation" ? "stima (facoltativa)" : "Quantità"}
                 className={inputClass}
+              />
+            )}
+            {!isSelezione && modoRighe !== "preparation" && (
+              <TastoQb
+                attivo={ingredientForm.quanto_basta}
+                onCambia={(v) => setIngredientForm((f) => ({ ...f, quanto_basta: v }))}
               />
             )}
             {!isSelezione && (
@@ -2004,8 +2059,9 @@ export default function RicettaDetail() {
               disabled={
                 addingIngredient ||
                 (modoRighe !== "preparation" &&
+                  !(ingredientForm.quanto_basta && !ingredientForm.quantity) &&
                   Boolean(ragioneNonSalvabile(ingredientForm.quantita_lorda, ingredientForm.quantity))) ||
-                (!isSelezione && !ingredientForm.quantity) ||
+                (!isSelezione && !ingredientForm.quantity && !(ingredientForm.quanto_basta && modoRighe !== "preparation")) ||
                 (modoRighe === "preparation"
                   ? !ingredientForm.component_recipe_id
                   : !ingredientForm.ingredient_id)

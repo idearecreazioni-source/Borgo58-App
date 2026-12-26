@@ -119,7 +119,7 @@ export async function aggiungiIngredienteBozza(bozzaId, posizione) {
 export async function aggiornaIngredienteBozza(id, dati) {
   const { data, error } = await supabase
     .from("bozze_ricetta_ingredienti")
-    .update(solo(dati, ["nome", "quantita", "unita", "ingredient_id", "nota", "posizione"]))
+    .update(solo(dati, ["nome", "quantita", "unita", "ingredient_id", "nota", "posizione", "quanto_basta"]))
     .eq("id", id)
     .select("*, ingrediente:ingredient_id(id, name, unit)")
     .single();
