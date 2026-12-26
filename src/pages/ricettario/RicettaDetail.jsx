@@ -598,6 +598,8 @@ export default function RicettaDetail() {
         allergeni_archivio_origine: "confermati",
       });
       setRecipe((r) => ({ ...r, ...aggiornata }));
+      // Il riquadro rosso e le etichette vengono dalla vista: si rileggono.
+      setAllergens(await getRecipeAllergens(id));
     } catch (e) {
       setError(e.message);
     }
@@ -1775,8 +1777,10 @@ export default function RicettaDetail() {
               unita={UNITS}
               modificabile={isTitolare}
               onCambiato={async () => {
-                const [, al] = await Promise.all([ricaricaRighe(), getRecipeAllergens(id)]);
+                // La ricetta si rilegge: una riga cambiata rimette gli allergeni a «proposti».
+                const [, al, rec] = await Promise.all([ricaricaRighe(), getRecipeAllergens(id), getRecipe(id)]);
                 setAllergens(al);
+                setRecipe((prima) => ({ ...prima, ...rec }));
               }}
             />
           </div>
@@ -2374,6 +2378,7 @@ export default function RicettaDetail() {
           )}
 
           <AllergeniDelPiatto
+            key={`${id}-${(recipe.allergeni_archivio ?? []).join()}`}
             incompleto={daCollegare.length > 0}
             recipeId={id}
             eFinger={isSelezione}

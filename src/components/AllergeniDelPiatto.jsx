@@ -184,7 +184,15 @@ export default function AllergeniDelPiatto({
         </p>
       ) : (
         <div className="space-y-2">
-          {righe.map((r) => (
+          {righe.map((r) =>
+            // Con ingredienti scritti a parole un allergene può venire dall'elenco della
+            // ricetta e da nessun prodotto: non c'è niente da aprire né da sostituire.
+            incompleto && (catena[r.allergene] ?? []).length === 0 ? (
+              <p key={r.allergene} className="rounded-lg bg-b58-campo ring-1 ring-b58-charcoal/10 px-3 py-2.5 testo-sala-grande text-b58-charcoal">
+                <strong>{etichetta(r.allergene)}</strong> — dall&apos;elenco della ricetta (ingredienti scritti a
+                parole). Per decidere se si può togliere, collega prima gli ingredienti.
+              </p>
+            ) : (
             <div
               key={r.allergene}
               className="rounded-lg bg-b58-campo ring-1 ring-b58-charcoal/10 overflow-hidden"
@@ -266,7 +274,8 @@ export default function AllergeniDelPiatto({
                 </div>
               )}
             </div>
-          ))}
+            ),
+          )}
         </div>
       )}
 
