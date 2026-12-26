@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { mandaMessaggioAMemo } from "../lib/api/chatMemo";
+import SchedaDaSistemare from "./SchedaDaSistemare";
 import SchedaPromemoria from "./SchedaPromemoria";
 import { dataDellaConversazione, partiDellaRisposta, titoloDellaConversazione } from "../lib/calcoli/chatMemo";
 import { leggiConversazioniMemo, leggiMessaggiDellaConversazione } from "../lib/api/conversazioniMemo";
@@ -41,6 +42,9 @@ function Risposta({ messaggio }) {
       </p>
       {Array.isArray(messaggio.proposte) && messaggio.proposte.filter((x) => x?.tipo === "promemoria").map((proposta, i) => (
         <SchedaPromemoria key={i} proposta={proposta} />
+      ))}
+      {Array.isArray(messaggio.proposte) && messaggio.proposte.filter((x) => x?.tipo === "da_sistemare").map((proposta, i) => (
+        <SchedaDaSistemare key={i} proposta={proposta} />
       ))}
       {controllalo && (
         <p role="note" className="mt-2 rounded-lg bg-b58-gold/15 px-2 py-2 testo-sala text-b58-charcoal">
