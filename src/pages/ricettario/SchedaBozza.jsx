@@ -1,5 +1,5 @@
 import { RECIPE_CATEGORIES, STEP_PHASES, labelFor } from "../../lib/constants";
-import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
+import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, soloQuantoBasta, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 
@@ -57,7 +57,7 @@ const numeroNelCampo = (n) => Number(n).toLocaleString("it-IT", { maximumFractio
 /** «6 g», «0,5 l», «q.b.», oppure null se la quantità non c'è. */
 function quantitaLeggibile(r) {
   if (r.quantita != null) return [numero(r.quantita), r.unita].filter(Boolean).join(" ");
-  if (/\bq\.b\./i.test(r.nota ?? "")) return "q.b.";
+  if (soloQuantoBasta(r)) return "q.b.";
   return null;
 }
 

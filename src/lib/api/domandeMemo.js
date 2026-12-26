@@ -49,6 +49,7 @@ import {
 import { getRecipeAllergens, listRecipes } from "./recipes";
 import { listRecipeIngredientsDisplay } from "./recipeIngredients";
 import { listDaCollegare } from "./ricettaDaCollegare";
+import { rigaOriginale, soloQuantoBasta } from "../calcoli/bozzeRicetta";
 import { listStockLevels } from "./stock";
 import { listPartiteInGiacenza, listPartiteInScadenza } from "./scadenze";
 import { agendaCorsie } from "./tasks";
@@ -231,6 +232,11 @@ export async function letturePerDomanda(domanda) {
             ingredient_name: r.nome,
             quantity: r.quantita,
             unit: r.unita ?? "",
+            // Una quantità che manca si dice, non si tace.
+            nota:
+              r.quantita == null && soloQuantoBasta(r)
+                ? "q.b."
+                : [r.quantita == null ? "quantità da completare" : null, rigaOriginale(r)].filter(Boolean).join(". ") || null,
           })),
         ],
       };
