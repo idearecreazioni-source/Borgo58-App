@@ -2,7 +2,7 @@ import { useState } from "react";
 import CampoAutosalvato from "./CampoAutosalvato";
 import Didascalia from "./Didascalia";
 import { aggiornaDaCollegare, collegaIngrediente, togliDaCollegare } from "../lib/api/ricettaDaCollegare";
-import { quantitaDalCampo } from "../lib/calcoli/bozzeRicetta";
+import { quantitaDalCampo, rigaOriginale } from "../lib/calcoli/bozzeRicetta";
 
 // GLI INGREDIENTI CHE NON SONO ANCORA PRODOTTI DEL MAGAZZINO — 25/10/2026.
 //
@@ -163,6 +163,7 @@ export default function IngredientiDaCollegare({ righe, prodotti, unita, modific
                 {r.unita && ` ${r.unita}`}
               </p>
             )}
+            {rigaOriginale(r) && <p className="testo-sala text-b58-ambra-dark-testo mt-1">{rigaOriginale(r)}</p>}
             {r.nota && <p className="testo-sala text-b58-charcoal-soft mt-1">{r.nota}</p>}
             {esiti[r.id] && <p className="testo-sala text-b58-terracotta-testo mt-1">{esiti[r.id]}</p>}
           </li>

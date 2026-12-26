@@ -365,7 +365,9 @@ export function bozzaDaTesto(testo) {
     buchi.push("non trovo le intestazioni «Ingredienti» e «Procedimento»: le righe vanno smistate a mano");
   }
   if (nonClassificate.length > 0) {
-    buchi.push(`${nonClassificate.length} righe fuori da ogni sezione, da rivedere`);
+    // Si scrive QUALI: chi conferma deve sapere che cosa resta fuori.
+    const quali = nonClassificate.map((x) => `«${x.length > 80 ? `${x.slice(0, 80)}…` : x}»`).join(", ");
+    buchi.push(`${nonClassificate.length} righe fuori da ogni sezione, da rivedere: ${quali}`);
   }
 
   return {

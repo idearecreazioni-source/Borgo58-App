@@ -16,6 +16,7 @@ import {
   labelFor,
 } from "../../lib/constants";
 import { stagioniNormalizzate } from "../../lib/calcoli/stagionalita";
+import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 
 // Scheda ricetta in SOLA LETTURA per lo staff (§3.5): ingredienti, quantità,
 // fasi, HACCP, allergeni — nessun prezzo né food cost. Gli ingredienti arrivano
@@ -53,9 +54,9 @@ export default function StaffRicettaDetail() {
           ...dc.map((r) => ({
             recipe_ingredient_id: `dc-${r.id}`,
             ingredient_name: r.nome,
-            prep_note: r.nota,
-            quantity: r.quantita ?? "",
-            unit: r.unita ?? "",
+            prep_note: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+            quantity: r.quantita ?? (soloQuantoBasta(r) ? "q.b." : "da completare"),
+            unit: r.quantita == null ? "" : (r.unita ?? ""),
           })),
         ]);
         setSteps(st);

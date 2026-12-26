@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   buchiDellaBozza,
+  daCompletare,
+  rigaOriginale,
   nuovoGesto,
   quantitaDalCampo,
   statoLeggibile,
@@ -90,7 +92,6 @@ describe("i buchi di una bozza", () => {
     expect(buchi).toEqual([
       "manca la categoria",
       "mancano le porzioni",
-      "segnalazioni ancora aperte: unità non capita al passo 2",
       "nessun ingrediente",
       "passaggio 1: manca la fase",
       "passaggio 1: manca la descrizione",
@@ -153,7 +154,6 @@ describe("🔴 le due definizioni dei buchi dicono le stesse frasi", () => {
     "manca la resa (quanto ne viene da una dose di questa ",
     "ricetta di finger",
     "preparazione",
-    "segnalazioni ancora aperte: ",
     "nessun ingrediente",
     "»: quantita' mancante",
     "»: unita' mancante",
@@ -305,5 +305,28 @@ describe("la schermata è nel Ricettario, e solo per il titolare", () => {
   it("la rotta resta protetta dal titolare", () => {
     const app = readFileSync("src/App.jsx", "utf8");
     expect(app).toMatch(/path="\/ricettario\/bozze" element=\{<RequireTitolare>/);
+  });
+});
+
+describe("le segnalazioni non bloccano, ma le quantità mancanti si vedono (26/12)", () => {
+  const riga = (altro) => ({ nome: "farina", quantita: null, unita: null, ingredient_id: null, nota: null, testo_originale: "- farina 00", ...altro });
+
+  it("una segnalazione aperta non è più un buco", () => {
+    const bozza = { categoria: "primo", porzioni: 2, buchi_dichiarati: ["da rivedere"] };
+    expect(buchiDellaBozza(bozza, [riga()], [], ["g"])).toEqual([]);
+  });
+
+  it("senza quantità è «da completare», «q.b.» no; «più q.b.» con un numero sì", () => {
+    expect(daCompletare([riga()])).toEqual(["farina"]);
+    expect(daCompletare([riga({ nota: "q.b.", testo_originale: "farina q.b." })])).toEqual([]);
+    expect(daCompletare([riga({ nota: "q.b.", testo_originale: "100 g di farina più q.b." })])).toEqual(["farina"]);
+  });
+
+  it("l'originale si mostra senza trattino, e non per «2 uova»", () => {
+    expect(rigaOriginale(riga())).toBe("Nell'originale: farina 00");
+    expect(rigaOriginale({ nome: "uova", quantita: 2, unita: null, testo_originale: "2 uova" })).toBeNull();
+    expect(rigaOriginale({ nome: "olio", quantita: 4, unita: null, testo_originale: "4 cucchiai di olio" })).toBe(
+      "Nell'originale: 4 cucchiai di olio",
+    );
   });
 });
