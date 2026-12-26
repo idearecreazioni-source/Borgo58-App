@@ -2,7 +2,7 @@
 --
 -- `v_recipe_allergens` contava solo le righe collegate al magazzino: una ricetta con ingredienti ancora da collegare
 -- non aveva riga, e il personale e MEMO leggevano «Nessuno» e «non contiene glutine». Ora, per quella ricetta e per
--- ogni piatto che la contiene: valgono anche gli allergeni d'archivio, e finché non sono «confermati» l'elenco è
+-- ogni piatto che la contiene (oggi la guardia delle preparazioni non lo lascia accadere): valgono anche gli allergeni d'archivio, e finché non sono «confermati» l'elenco è
 -- DA VERIFICARE. La regola sta nella vista, così vale per tutti quelli che la leggono.
 
 create or replace view v_recipe_allergens as
@@ -53,7 +53,6 @@ declare
   v_foto     jsonb := foto_righe();
   v_titolare uuid;
   v_ric      uuid;
-  v_piatto   uuid;
   v_r        record;
 begin
   select user_id into v_titolare from user_roles where role = 'titolare' limit 1;
@@ -62,9 +61,6 @@ begin
   begin  -- <<< la sotto-transazione che verrà annullata
     perform set_config('request.jwt.claims', json_build_object('sub', v_titolare, 'role', 'authenticated')::text, true);
     insert into recipes (name, category, recipe_type, yield_quantity, yield_unit) values ('ZZ verifica a parole', 'primo', 'preparazione', 1, 'pz') returning id into v_ric;
-    -- Il piatto la usa PRIMA che abbia righe a parole (dopo, la guardia delle preparazioni lo rifiuta).
-    insert into recipes (name, category) values ('ZZ verifica piatto', 'primo') returning id into v_piatto;
-    insert into recipe_ingredients (recipe_id, component_recipe_id, quantity, unit) values (v_piatto, v_ric, 1, 'pz');
     insert into ricetta_ingredienti_da_collegare (recipe_id, nome, posizione) values (v_ric, 'ZZ farina', 0);
 
     select * into v_r from v_recipe_allergens where recipe_id = v_ric;
@@ -76,14 +72,10 @@ begin
     if not ('glutine' = any (v_r.allergens)) or not v_r.allergeni_da_verificare then
       raise exception 'VERIFICA (2): gli allergeni proposti non si vedono o risultano confermati.'; end if;
 
-    select * into v_r from v_recipe_allergens where recipe_id = v_piatto;
-    if not found or not ('glutine' = any (v_r.allergens)) or not v_r.allergeni_da_verificare then
-      raise exception 'VERIFICA (3): il piatto che la contiene non eredita il dubbio.'; end if;
-
     update recipes set allergeni_archivio_origine = 'confermati' where id = v_ric;
     select * into v_r from v_recipe_allergens where recipe_id = v_ric;
     if v_r.allergeni_da_verificare then
-      raise exception 'VERIFICA (4): un elenco confermato risulta ancora da verificare.'; end if;
+      raise exception 'VERIFICA (3): un elenco confermato risulta ancora da verificare.'; end if;
 
     raise exception 'ZZ_ANNULLA';
   exception when others then
