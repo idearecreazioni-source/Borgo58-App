@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import { ConfrontoFatture, ElencoMateriali, ModuloMateriale } from "../../components/MaterialeRitirato";
+import { EVENTO_DA_SISTEMARE } from "../../components/SchedaDaSistemare";
 import {
   collegaMateriali,
   listFatturePerMateriali,
@@ -105,6 +106,8 @@ export default function DaSistemare() {
   }, []);
   useEffect(() => {
     ricarica();
+    window.addEventListener(EVENTO_DA_SISTEMARE, ricarica);
+    return () => window.removeEventListener(EVENTO_DA_SISTEMARE, ricarica);
   }, [ricarica]);
 
   const scegli = async (e) => {
