@@ -9,7 +9,9 @@ const PROPOSTA = { tipo: "da_sistemare", testo: "Cemento ritirato, da segnare" }
 const si = () => screen.getByRole("button", { name: "Sì, mettilo" });
 
 describe("scheda «Da sistemare» di MEMO", () => {
-  beforeEach(() => annota.mockReset());
+  beforeEach(() => {
+    annota.mockReset();
+  });
 
   it("non scrive finché non si preme Sì; due tocchi scrivono una volta", async () => {
     annota.mockResolvedValue("id");
