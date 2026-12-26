@@ -192,3 +192,24 @@ export const MODULES = [
 ];
 
 export const getModule = (id) => MODULES.find((m) => m.id === id);
+
+// ⚠️ SOLO SU CASA (25/12/2026, scelta di Alessio): la copia di casa serve ai
+// soldi, ai documenti e a MEMO. Questi moduli si NASCONDONO dal menu, non si
+// tolgono: le pagine e i dati restano, e per riaverne uno basta toglierlo
+// da questo elenco.
+export const NASCOSTI_A_CASA = [
+  "ricettario",
+  "magazzino",
+  "comande",
+  "calendario-eventi",
+  "haccp",
+  "fatture-fornitori",
+  "fatture-clienti",
+  "proiezione-fiscale",
+  "personale",
+  "editor-menu",
+  "agricolo",
+];
+
+export const moduliNelMenu = (genere) =>
+  genere === "casa" ? MODULES.filter((m) => !NASCOSTI_A_CASA.includes(m.id)) : MODULES;

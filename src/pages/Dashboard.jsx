@@ -14,6 +14,7 @@ import { listAvvisi, rimandaAvviso, riprendiAvviso } from "../lib/api/avvisi";
 import { TASK_CATEGORIES, formatDate, labelFor, oggiLocale } from "../lib/constants";
 import { useAuth } from "../context/AuthContext";
 import Didascalia from "../components/Didascalia";
+import { ambienteCorrente } from "../lib/ambiente";
 
 const PRIORITY_BADGE = {
   alta: "bg-b58-terracotta",
@@ -363,11 +364,14 @@ export default function Dashboard() {
             />
           )}
 
-          <PrenotazioniDiOggi
-            prenotazioni={prenotazioni}
-            onRiprova={caricaPrenotazioni}
-            onApri={(id) => navigate(`/calendario-eventi/${id}`)}
-          />
+          {/* Su Casa il Calendario Eventi è nascosto dal menu, e il suo riquadro con lui. */}
+          {ambienteCorrente().genere !== "casa" && (
+            <PrenotazioniDiOggi
+              prenotazioni={prenotazioni}
+              onRiprova={caricaPrenotazioni}
+              onApri={(id) => navigate(`/calendario-eventi/${id}`)}
+            />
+          )}
         </div>
 
         <div className="space-y-6 mt-6 2xl:mt-0">

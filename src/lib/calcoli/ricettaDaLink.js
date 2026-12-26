@@ -118,14 +118,20 @@ export function bozzaDaRicettaLetta(ricetta, url, proposte = null) {
   if (ricetta.porzioni && letta.bozza.porzioni == null) {
     buchi.push(`porzioni scritte come «${ricetta.porzioni}»: vanno indicate a mano`);
   }
+  // Il titolo dichiarato dalla pagina è il titolo, anche quando è lungo: il
+  // lettore di testo scarta una prima riga oltre 80 caratteri perché lì non
+  // sa se sia un titolo, qui invece lo si sa.
+  const titolo = letta.bozza.titolo ?? (ricetta.titolo || null);
+  const buchiVeri = titolo ? buchi.filter((b) => !b.startsWith("manca il titolo")) : buchi;
   return {
     ...letta,
     bozza: {
       ...letta.bozza,
+      titolo,
       origine_tipo: "link",
       origine_riferimento: url,
       sunto: ricetta.video ? `Video originale: ${ricetta.video}` : null,
-      buchi_dichiarati: buchi,
+      buchi_dichiarati: buchiVeri,
       proposte_assistente: letta.proposte,
     },
   };
