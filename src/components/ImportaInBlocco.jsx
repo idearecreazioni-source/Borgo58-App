@@ -120,7 +120,8 @@ export default function ImportaInBlocco({ bozze, onFinito }) {
           className="rounded border border-stone-300 p-3"
         />
       </label>
-      {testo.trim() && (
+      {/* Mentre importa conta il riquadro sotto: questa riga cambierebbe a ogni ricetta. */}
+      {testo.trim() && !inCorso && (
         <p className="mt-2 text-b58-charcoal">
           {trovati.length === 0
             ? "Non ho trovato nessun link di Clove."
