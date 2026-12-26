@@ -31,6 +31,8 @@ export default function CampoAutosalvato({
   // Un numero di righe fa del campo un testo su più righe: un passaggio di
   // ricetta in un campo da una riga si legge a pezzi.
   righe,
+  // Un campo numerico che si può lasciare vuoto (la stima di un «q.b.»).
+  svuotabile = false,
 }) {
   const [text, setText] = useState(value ?? "");
   // Ultimo valore che risulta scritto nel database: evita di risalvare
@@ -71,7 +73,7 @@ export default function CampoAutosalvato({
     if (testo === salvato.current.trim()) return;
     // Un campo numerico svuotato non e' "zero": e' una modifica a meta'.
     // Salvarlo scriverebbe 0 su un prezzo o una quantita' vera.
-    if (type === "number" && testo === "") return;
+    if (type === "number" && testo === "" && !svuotabile) return;
     salvato.current = testo;
     onSave(testo);
   };

@@ -329,3 +329,29 @@ describe("🔴 gli ingredienti da collegare si vedono, e il costo si dice parzia
     expect(container.textContent).not.toMatch(/Parziale/);
   });
 });
+
+describe("«q.b.» nella scheda della ricetta (26/12/2026)", () => {
+  it("si aggiunge senza stima: il tasto «+ Aggiungi» si accende", async () => {
+    const { container } = await apri();
+    const select = [...container.querySelectorAll("select")].find((s) =>
+      [...s.options].some((o) => o.value === "i1")
+    );
+    fireEvent.change(select, { target: { value: "i1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Quanto basta" }));
+    expect(bottoneAggiungi().disabled).toBe(false);
+  });
+
+  it("la stima di una riga «q.b.» si può cancellare", async () => {
+    finto.righe = [riga({ quanto_basta: true })];
+    const { container } = await apri();
+    const campoStima = await waitFor(() => {
+      const c = container.querySelector('input[placeholder="stima"]');
+      expect(c).toBeTruthy();
+      return c;
+    });
+    fireEvent.change(campoStima, { target: { value: "" } });
+    fireEvent.blur(campoStima);
+    const { updateRecipeIngredient } = await import("../../src/lib/api/recipeIngredients");
+    await waitFor(() => expect(updateRecipeIngredient).toHaveBeenCalledWith("ri1", { quantity: null }));
+  });
+});

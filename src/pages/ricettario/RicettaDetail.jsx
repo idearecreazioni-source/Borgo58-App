@@ -199,6 +199,8 @@ export default function RicettaDetail() {
   const [preparationUsage, setPreparationUsage] = useState([]);
   const [rowCosts, setRowCosts] = useState({});
   const [senzaStima, setSenzaStima] = useState([]);
+  // La riga su cui «q.b.» non si può togliere: il perché si legge lì accanto.
+  const [qbDaCompletare, setQbDaCompletare] = useState(null);
 
   const [savingHeader, setSavingHeader] = useState(false);
   const [ingredientMode, setIngredientMode] = useState("ingredient");
@@ -754,6 +756,7 @@ export default function RicettaDetail() {
     const vuota = String(newQuantity).trim() === "";
     const nuova = ri.quanto_basta && vuota ? null : Number(newQuantity) || 0;
     if (nuova === (ri.quantity == null ? null : Number(ri.quantity))) return;
+    setQbDaCompletare(null);
     try {
       await updateRecipeIngredient(ri.id, { quantity: nuova });
       await ricaricaRighe();
@@ -764,9 +767,10 @@ export default function RicettaDetail() {
 
   const handleQuantoBasta = async (ri, attivo) => {
     if (!attivo && ri.quantity == null) {
-      setError("Per togliere «q.b.» scrivi prima una quantità.");
+      setQbDaCompletare(ri.id);
       return;
     }
+    setQbDaCompletare(null);
     try {
       await updateRecipeIngredient(ri.id, { quanto_basta: attivo });
       setError("");
@@ -1756,6 +1760,7 @@ export default function RicettaDetail() {
                           step="0.01"
                           value={ri.quantity ?? ""}
                           placeholder={ri.quanto_basta ? "stima" : undefined}
+                          svuotabile={Boolean(ri.quanto_basta)}
                           onSave={(v) => handleQuantityChange(ri, v)}
                           className="w-20 tocco-campo rounded border border-b58-charcoal/15 px-2 py-1 testo-sala-grande"
                         />
@@ -1769,6 +1774,11 @@ export default function RicettaDetail() {
                             nome={ri.ingredient?.name}
                             onCambia={(v) => handleQuantoBasta(ri, v)}
                           />
+                        )}
+                        {qbDaCompletare === ri.id && (
+                          <span role="alert" className="testo-sala text-b58-terracotta-testo">
+                            Per togliere «q.b.» scrivi prima una quantità.
+                          </span>
                         )}
                       </span>
                     ),
@@ -2049,6 +2059,7 @@ export default function RicettaDetail() {
               disabled={
                 addingIngredient ||
                 (modoRighe !== "preparation" &&
+                  !(ingredientForm.quanto_basta && !ingredientForm.quantity) &&
                   Boolean(ragioneNonSalvabile(ingredientForm.quantita_lorda, ingredientForm.quantity))) ||
                 (!isSelezione && !ingredientForm.quantity && !(ingredientForm.quanto_basta && modoRighe !== "preparation")) ||
                 (modoRighe === "preparation"
