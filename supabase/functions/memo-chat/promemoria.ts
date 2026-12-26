@@ -60,3 +60,29 @@ export const strumentoPropostaPromemoria = {
     additionalProperties: false,
   },
 };
+
+// «Mettilo in Da sistemare»: stessa regola del promemoria. MEMO prepara la scheda, scrive solo il «Sì» di Alessio.
+export type PropostaDaSistemare = { tipo: "da_sistemare"; testo: string };
+
+export const TESTO_DA_SISTEMARE_MASSIMO = 500;
+
+export function validaDaSistemare(
+  input: { testo?: unknown } | null | undefined,
+): { ok: true; proposta: PropostaDaSistemare } | { ok: false; motivo: string } {
+  const testo = typeof input?.testo === "string" ? input.testo.replace(INVISIBILI, " ").replace(/\s+/g, " ").trim() : "";
+  if (!testo) return { ok: false, motivo: "Manca cosa scrivere in «Da sistemare»: chiedilo ad Alessio." };
+  if (testo.length > TESTO_DA_SISTEMARE_MASSIMO) return { ok: false, motivo: "Il testo è troppo lungo: accorcialo." };
+  return { ok: true, proposta: { tipo: "da_sistemare", testo } };
+}
+
+export const strumentoPropostaDaSistemare = {
+  name: "proponi_da_sistemare",
+  description:
+    "Prepara la SCHEDA di una riga per «Da sistemare» (cose prese al volo da sistemare più avanti) e la mostra ad Alessio con Sì e No. NON scrive niente. Usalo quando chiede di metterlo o segnarlo «in Da sistemare» o «tra le cose da sistemare». Nel testo metti le SUE parole, con nomi e cifre che ha detto lui, senza aggiungerne. Se invece vuole essere ricordato in un giorno, usa proponi_promemoria.",
+  input_schema: {
+    type: "object",
+    properties: { testo: { type: "string", maxLength: TESTO_DA_SISTEMARE_MASSIMO } },
+    required: ["testo"],
+    additionalProperties: false,
+  },
+};

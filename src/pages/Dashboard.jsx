@@ -8,6 +8,7 @@ import { quanteAspettano } from "../lib/api/voce";
 import { contaDaSistemare } from "../lib/api/daSistemare";
 import { listSpesaSpicciola } from "../lib/api/spesaSpicciola";
 import { daComprare } from "../lib/calcoli/spesaSpicciola";
+import { EVENTO_DA_SISTEMARE } from "../components/SchedaDaSistemare";
 import AppuntiInDashboard from "../components/AppuntiInDashboard";
 import { leggi, nonLetto } from "../lib/calcoli/letture";
 import { listAvvisi, rimandaAvviso, riprendiAvviso } from "../lib/api/avvisi";
@@ -76,6 +77,13 @@ export default function Dashboard() {
 
   // ⚠️ L'errore di prima si toglie a ogni nuova lettura (notte del 28/10):
   //    dopo un «Riprova» riuscito restava il riquadro «Errore: …».
+  useEffect(() => {
+    if (isStaff) return undefined;
+    const rileggi = () => leggi(contaDaSistemare()).then(setDaSistemare);
+    window.addEventListener(EVENTO_DA_SISTEMARE, rileggi);
+    return () => window.removeEventListener(EVENTO_DA_SISTEMARE, rileggi);
+  }, [isStaff]);
+
   const load = () => {
     setError("");
     // «Da sistemare»: il contatore, col segno «non letto». Fuori dal gruppo:
