@@ -149,6 +149,8 @@ export const RECIPE_CATEGORIES = [
   { value: "primo", label: "Primo" },
   { value: "secondo", label: "Secondo" },
   { value: "dolce", label: "Dolce" },
+  // 26/12/2026: vive nel Ricettario; non ha una sezione nel menu.
+  { value: "pani_derivati", label: "Pani e derivati" },
   // 🔴 IL FINGER FOOD È UNA CATEGORIA, non più un'etichetta accanto al
   // nome (24/08/2026, decisione di Alessio). ⚠️ La differenza non è di
   // forma: un piatto di questa categoria ha un **formato diverso** — al
