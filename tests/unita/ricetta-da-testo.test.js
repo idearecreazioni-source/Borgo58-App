@@ -172,7 +172,7 @@ describe("🔴 l'ambiguo diventa un buco", () => {
     const e = bozzaDaTesto("Prova\nIngredienti\nPer la crema:\n100 g zucchero");
     expect(e.ingredienti.map((r) => r.nome)).toEqual(["zucchero"]);
     expect(e.non_classificate).toEqual(["Per la crema:"]);
-    expect(e.bozza.buchi_dichiarati).toContain("1 righe fuori da ogni sezione, da rivedere");
+    expect(e.bozza.buchi_dichiarati).toContainEqual(expect.stringMatching(/^1 righe fuori da ogni sezione, da rivedere: «/));
   });
 });
 

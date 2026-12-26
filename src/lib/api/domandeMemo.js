@@ -48,6 +48,7 @@ import {
 } from "../calcoli/domande";
 import { getRecipeAllergens, listRecipes } from "./recipes";
 import { listRecipeIngredientsDisplay } from "./recipeIngredients";
+import { listDaCollegare } from "./ricettaDaCollegare";
 import { listStockLevels } from "./stock";
 import { listPartiteInGiacenza, listPartiteInScadenza } from "./scadenze";
 import { agendaCorsie } from "./tasks";
@@ -214,9 +215,24 @@ export async function letturePerDomanda(domanda) {
       const { scelte } = candidatiRicetta(ricette, soggetto);
       const ristrette = fraICandidati(scelte, domanda?.scelto ?? null, "id");
       if (ristrette.length !== 1) return { ricette };
+      // Anche quelli ancora scritti a parole: senza, MEMO direbbe che non ce ne sono.
+      const [collegati, aParole] = await Promise.all([
+        leggi(listRecipeIngredientsDisplay(ristrette[0].id)),
+        leggi(listDaCollegare(ristrette[0].id)),
+      ]);
+      if (nonLetto(collegati)) return { ricette, ingredienti: collegati };
+      if (nonLetto(aParole)) return { ricette, ingredienti: aParole };
       return {
         ricette,
-        ingredienti: await leggi(listRecipeIngredientsDisplay(ristrette[0].id)),
+        ingredienti: [
+          ...(collegati ?? []),
+          ...(aParole ?? []).map((r) => ({
+            recipe_ingredient_id: `dc-${r.id}`,
+            ingredient_name: r.nome,
+            quantity: r.quantita,
+            unit: r.unita ?? "",
+          })),
+        ],
       };
     }
 

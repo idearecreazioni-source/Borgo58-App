@@ -1,5 +1,5 @@
 import { RECIPE_CATEGORIES, STEP_PHASES, labelFor } from "../../lib/constants";
-import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
+import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 
@@ -291,7 +291,8 @@ export default function SchedaBozza({
             const nota = notaSenzaQb(r.nota);
             if (!modifica) {
               const q = quantitaLeggibile(r);
-              const nonDetta = !q && vienDaFuori(bozza);
+              const originale = rigaOriginale(r);
+              const nonDetta = !q && !originale && vienDaFuori(bozza);
               return (
                 <li key={r.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2">
                   <span className={`text-right tabular-nums ${q ? "font-medium text-b58-charcoal" : "text-b58-charcoal-soft/50"}`}>
@@ -300,6 +301,7 @@ export default function SchedaBozza({
                   <span>
                     <span className="text-b58-charcoal">{r.nome}</span>
                     {nonDetta && <span className="block testo-sala text-b58-ambra-dark-testo">{SENZA_QUANTITA}</span>}
+                    {originale && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
                     {nota && <span className="block testo-sala text-b58-charcoal-soft/80">{nota}</span>}
                   </span>
                 </li>
@@ -346,8 +348,13 @@ export default function SchedaBozza({
                     ))}
                   </select>
                   {nota && <span className="testo-sala text-b58-charcoal-soft/80">{nota}</span>}
-                  {quantitaLeggibile(r) === null && vienDaFuori(bozza) && (
-                    <span className="basis-full testo-sala text-b58-ambra-dark-testo">{SENZA_QUANTITA}</span>
+                  {rigaOriginale(r) ? (
+                    <span className="basis-full testo-sala text-b58-ambra-dark-testo">{rigaOriginale(r)}</span>
+                  ) : (
+                    quantitaLeggibile(r) === null &&
+                    vienDaFuori(bozza) && (
+                      <span className="basis-full testo-sala text-b58-ambra-dark-testo">{SENZA_QUANTITA}</span>
+                    )
                   )}
                 </div>
                 {cucina && (
