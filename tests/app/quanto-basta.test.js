@@ -145,4 +145,13 @@ describe.skipIf(!APPLICATA)("le righe «q.b.»", () => {
     const nata = await titolare.from("recipe_ingredients").select("quantity, quanto_basta").eq("id", r.dati.riga_id).single();
     expect(nata.data).toEqual({ quantity: null, quanto_basta: true });
   });
+
+  it("in «Estrapola» resta in elenco, senza numero e detto", async () => {
+    const r = await titolare.rpc("estrapola_ricette", {
+      p_scelte: [{ tipo: "ricetta", id: ricetta, porzioni: 2 }],
+    });
+    expect(r.error).toBeNull();
+    const sua = r.data.find((v) => v.ingredient_id === ingrediente.id);
+    expect(sua?.problema).toContain("q.b. senza stima");
+  });
 });

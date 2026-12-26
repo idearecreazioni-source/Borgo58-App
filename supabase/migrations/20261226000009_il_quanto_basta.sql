@@ -19,6 +19,9 @@ alter table recipe_ingredients add constraint riga_senza_quantita_solo_se_quanto
   or (quanto_basta and ingredient_id is not null and quantity is null and quantita_lorda is null)
 );
 
+comment on constraint riga_senza_quantita_solo_se_quanto_basta on recipe_ingredients is
+  'Manca la quantità: si può lasciare vuota solo su un ingrediente segnato «q.b.».';
+
 -- ---- le funzioni che vanno corrette ----------------------------------------
 -- Si parte dalla definizione viva e si sostituisce il pezzo: se il pezzo non
 -- c'è più, la migrazione si ferma invece di lasciare le cose a metà.
@@ -130,6 +133,39 @@ select pg_temp.sostituisci('public.promuovi_bozza_ricetta(uuid, text, uuid)'::re
       end if;
       insert into recipe_ingredients (recipe_id, ingredient_id, quantity, unit, prep_note, quanto_basta)
       values (v_ricetta, v_riga.ingredient_id, v_riga.quantita, v_unita, v_riga.nota, v_riga.quanto_basta);');
+
+-- Magazzino: una riga senza numero non è «un pizzico troppo piccolo».
+select pg_temp.sostituisci('public.prodotti_troppo_piccoli()'::regprocedure,
+  'where e.ingredient_id is not null
+  )',
+  'where e.ingredient_id is not null and e.mult is not null
+  )');
+
+-- Estrapola: i «q.b.» senza stima non spariscono dalla proposta, si dicono.
+select pg_temp.sostituisci('public.estrapola_ricette(jsonb)'::regprocedure,
+  '  ),
+  insieme as (',
+  '    union all
+    select q.ingredient_id, i.name::text, i.unit::text, null::numeric, r.titolo,
+           ''q.b. senza stima''
+      from ric r
+      cross join lateral (
+        with recursive albero as (
+          select ri.ingredient_id, ri.component_recipe_id, ri.quantity, 1 as profondita
+            from recipe_ingredients ri where ri.recipe_id = r.id
+          union all
+          select ri.ingredient_id, ri.component_recipe_id, ri.quantity, a.profondita + 1
+            from albero a
+            join recipe_ingredients ri on ri.recipe_id = a.component_recipe_id
+           where a.profondita < 10
+        )
+        select distinct a.ingredient_id from albero a
+         where a.quantity is null and a.ingredient_id is not null
+      ) q
+      join ingredients i on i.id = q.ingredient_id
+     where coalesce(r.resa, 0) > 0
+  ),
+  insieme as (');
 
 -- ---- viste -----------------------------------------------------------------
 create or replace view recipe_ingredients_display as
