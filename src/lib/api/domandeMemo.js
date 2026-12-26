@@ -226,15 +226,15 @@ export async function letturePerDomanda(domanda) {
       return {
         ricette,
         ingredienti: [
-          ...(collegati ?? []),
+          ...(collegati ?? []).map((r) => (r.quanto_basta ? { ...r, quantity: null, nota: "q.b." } : r)),
           ...(aParole ?? []).map((r) => ({
             recipe_ingredient_id: `dc-${r.id}`,
             ingredient_name: r.nome,
-            quantity: r.quantita,
+            quantity: r.quanto_basta ? null : r.quantita,
             unit: r.unita ?? "",
             // Una quantità che manca si dice, non si tace.
             nota:
-              r.quantita == null && soloQuantoBasta(r)
+              r.quanto_basta || (r.quantita == null && soloQuantoBasta(r))
                 ? "q.b."
                 : [r.quantita == null ? "quantità da completare" : null, rigaOriginale(r)].filter(Boolean).join(". ") || null,
           })),

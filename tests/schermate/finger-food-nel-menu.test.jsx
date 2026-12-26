@@ -64,6 +64,7 @@ vi.mock("../../src/lib/api/recipes", () => ({
 vi.mock("../../src/lib/api/recipeIngredients", () => ({
   addRecipeIngredient: vi.fn(),
   getRecipeRowCosts: () => Promise.resolve({}),
+  getCostoParziale: () => Promise.resolve([]),
   listRecipeIngredients: vuoto,
   removeRecipeIngredient: vi.fn(),
   updateRecipeIngredient: vi.fn(),

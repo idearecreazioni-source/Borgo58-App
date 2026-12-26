@@ -330,3 +330,21 @@ describe("le segnalazioni non bloccano, ma le quantità mancanti si vedono (26/1
     );
   });
 });
+
+describe("«q.b.» col tasto (26/12/2026)", () => {
+  const bozza = { categoria: "primo", porzioni: 4, tipo: "piatto_finito" };
+
+  it("una riga collegata «q.b.» senza stima non è un buco", () => {
+    const righe = [{ nome: "Sale", ingredient_id: "x", quantita: null, unita: null, quanto_basta: true }];
+    expect(buchiDellaBozza(bozza, righe, [], ["g"])).toEqual([]);
+  });
+
+  it("senza il tasto la quantità resta pretesa", () => {
+    const righe = [{ nome: "Sale", ingredient_id: "x", quantita: null, unita: "g" }];
+    expect(buchiDellaBozza(bozza, righe, [], ["g"])).toContain("«Sale»: quantita' mancante");
+  });
+
+  it("col tasto acceso non è «da completare»", () => {
+    expect(daCompletare([{ nome: "Pepe", quantita: null, quanto_basta: true }])).toEqual([]);
+  });
+});
