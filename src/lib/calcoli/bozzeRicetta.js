@@ -77,9 +77,6 @@ export function buchiDellaBozza(bozza, ingredienti = [], passaggi = [], unitaNot
       `manca la resa (quanto ne viene da una dose di questa ${tipo === "finger" ? "ricetta di finger" : "preparazione"})`
     );
   }
-  const segnalazioni = bozza?.buchi_dichiarati ?? [];
-  if (segnalazioni.length > 0)
-    buchi.push(`segnalazioni ancora aperte: ${segnalazioni.join("; ")}`);
   if (ingredienti.length === 0) buchi.push("nessun ingrediente");
 
   for (const r of ingredienti) {
@@ -100,6 +97,42 @@ export function buchiDellaBozza(bozza, ingredienti = [], passaggi = [], unitaNot
   });
 
   return buchi;
+}
+
+// Le segnalazioni non bloccano (26/12/2026): ma nessuna quantità mancante deve passare inosservata.
+
+/** La riga com'era scritta nell'originale, senza il trattino o il numero d'elenco. */
+export function testoOriginale(r) {
+  return String(r?.testo_originale ?? "").replace(/^\s*(?:[-–—•*·]|\d+[.)](?=\s))\s*/, "").trim();
+}
+
+/** «q.b.» soltanto: «100 g di farina più q.b.» senza quantità NON lo è. */
+export function soloQuantoBasta(r) {
+  return /(^|·)\s*q\.\s?b\.\s*(·|$)/i.test(r?.nota ?? "") && !/\d/.test(testoOriginale(r));
+}
+
+const senzaQuantita = (r) => vuoto(r?.quantita) && !soloQuantoBasta(r);
+
+/** I nomi degli ingredienti non collegati a cui manca la quantità. */
+export function daCompletare(ingredienti = []) {
+  return ingredienti.filter((r) => vuoto(r.ingredient_id) && senzaQuantita(r)).map((r) => r.nome);
+}
+
+/** La frase «Nell'originale: …», o null se non aggiunge niente. */
+export function rigaOriginale(r) {
+  const testo = testoOriginale(r);
+  if (!testo) return null;
+  if (!senzaQuantita(r)) {
+    if (!vuoto(r.unita) || vuoto(r.quantita)) return null;
+    // Per «2 uova» non serve: serve se l'originale dice una misura che qui non c'è.
+    const resto = testo
+      .toLowerCase()
+      .replace(String(r.nome ?? "").toLowerCase(), "")
+      .replace(/[\d.,/½¼¾]+/g, "")
+      .replace(/[^\p{L}]/gu, "");
+    if (!resto) return null;
+  }
+  return `Nell'originale: ${testo}`;
 }
 
 /**

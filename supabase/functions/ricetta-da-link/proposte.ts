@@ -28,7 +28,7 @@
 // =====================================================================
 
 /** Le categorie che una bozza puo' prendere (il finger food no: lo rifiuta la promozione). */
-export const CATEGORIE_PROPONIBILI: readonly string[] = Object.freeze(["antipasto", "primo", "secondo", "dolce"]);
+export const CATEGORIE_PROPONIBILI: readonly string[] = Object.freeze(["antipasto", "primo", "secondo", "dolce", "pani_derivati"]);
 
 /** Le fasi di un passaggio, come nel database (`step_phase`). */
 export const FASI_PROPONIBILI: readonly string[] = Object.freeze([
@@ -94,7 +94,7 @@ export const ISTRUZIONI = `Sei l'assistente di Borgo 58, un'osteria siciliana. T
 Rispondi SOLO con un oggetto JSON, senza testo attorno e senza blocchi di codice:
 
 {
-  "categoria": "antipasto" | "primo" | "secondo" | "dolce" | null,
+  "categoria": "antipasto" | "primo" | "secondo" | "dolce" | "pani_derivati" | null,
   "tipo": "piatto_finito" | "preparazione" | "finger" | null,
   "stagioni": [ zero o più fra "primavera", "estate", "autunno", "inverno", "tutto_anno" ],
   "tags": [ da zero a ${TAG_MASSIMI} etichette brevi ],

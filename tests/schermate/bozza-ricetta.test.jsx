@@ -104,7 +104,9 @@ describe("i buchi si vedono prima della conferma", () => {
     });
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: "Mettila nel Ricettario" }));
-    expect(await screen.findByText("Non manca niente: può diventare una ricetta.")).toBeTruthy();
+    expect(await screen.findByText("Può diventare una ricetta.")).toBeTruthy();
+    // 26/12: la quantità mancante si vede, col nome, anche se non blocca.
+    expect(screen.getByText(/Quantità da completare dopo:/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Crea la ricetta" }).disabled).toBe(false);
   });
 

@@ -16,7 +16,7 @@ import {
 } from "../../lib/api/bozzeRicetta";
 import { listIngredients } from "../../lib/api/ingredients";
 import { tagDellArchivio } from "../../lib/api/recipes";
-import { buchiDellaBozza, nuovoGesto } from "../../lib/calcoli/bozzeRicetta";
+import { buchiDellaBozza, daCompletare, nuovoGesto } from "../../lib/calcoli/bozzeRicetta";
 import { unaVoltaSola } from "../../lib/calcoli/voce";
 import { useUnita } from "../../lib/unita";
 import DatoNonLetto from "../../components/DatoNonLetto";
@@ -120,6 +120,8 @@ export default function BozzaDetail() {
   const mostraCucina = inCucina || promossa || ingredienti.some((r) => r.ingredient_id);
   const proposte = bozza.proposte_assistente ?? [];
   const daCollegare = ingredienti.filter((r) => !r.ingredient_id).length;
+  const senzaQuantita = daCompletare(ingredienti);
+  const segnalazioni = bozza.buchi_dichiarati ?? [];
   // Una schermata sola (11/10/2026): la scheda si LEGGE, e «Modifica» — o
   // portarla in cucina — trasforma in posto ogni dato nel suo campo.
   const inModifica = !ferma && (modifica || mostraCucina);
@@ -310,7 +312,9 @@ export default function BozzaDetail() {
         <section className="mb-6 rounded border border-stone-300 p-4" data-buchi={buchi.length}>
           <h2 className="mb-2 font-semibold">
             {buchi.length === 0
-              ? "Non manca niente: può diventare una ricetta."
+              ? senzaQuantita.length === 0 && segnalazioni.length === 0
+                ? "Non manca niente: può diventare una ricetta."
+                : "Può diventare una ricetta."
               : `Cosa manca per diventare una ricetta (${buchi.length})`}
           </h2>
           {buchi.length > 0 && (
@@ -319,6 +323,12 @@ export default function BozzaDetail() {
                 <li key={b}>{b}</li>
               ))}
             </ul>
+          )}
+
+          {buchi.length === 0 && senzaQuantita.length > 0 && (
+            <p className="mb-3 rounded bg-amber-50 p-3 text-amber-900">
+              Quantità da completare dopo: {senzaQuantita.join(", ")}.
+            </p>
           )}
 
           {bozza.stato === "scartata" ? (
@@ -338,6 +348,14 @@ export default function BozzaDetail() {
                     } e ${passaggi.length} passaggi.`
                   : "Stai per salvarla come ispirazione: titolo, sunto e link restano qui, e nel Ricettario non cambia niente."}
               </p>
+              {conferma.esito === "ricetta" && (senzaQuantita.length > 0 || segnalazioni.length > 0) && (
+                <ul className="mb-2 list-disc rounded bg-amber-50 p-3 pl-8 text-amber-900">
+                  {senzaQuantita.length > 0 && <li>Senza quantità: {senzaQuantita.join(", ")}.</li>}
+                  {segnalazioni.map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              )}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"

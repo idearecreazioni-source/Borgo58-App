@@ -1,3 +1,4 @@
+import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 import { Link } from "react-router-dom";
 import { ALLERGENS, RECIPE_CATEGORIES, STEP_PHASES, labelFor, formatEUR } from "../../lib/constants";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
@@ -140,14 +141,16 @@ export default function LetturaRicetta({
             );
           })}
           {daCollegare.map((r) => {
-            const q = quanto(r.quantita, r.unita);
+            const q = quanto(r.quantita, r.unita) ?? (soloQuantoBasta(r) ? "q.b." : null);
+            const originale = rigaOriginale(r);
             return (
               <li key={r.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2">
                 <span className={`text-right tabular-nums ${q ? "font-medium text-b58-charcoal" : "text-b58-charcoal-soft/50"}`}>
-                  {q ?? "—"}
+                  {q ?? "da completare"}
                 </span>
                 <span>
                   <span className="text-b58-charcoal">{r.nome}</span>
+                  {originale && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
                   {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
                 </span>
               </li>

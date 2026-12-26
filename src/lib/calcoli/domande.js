@@ -1527,7 +1527,7 @@ function ingredientiRicetta(soggetto, ricette, ingredienti, scelto) {
       chiave: i.recipe_ingredient_id ?? i.ingredient_name,
       testo: `${i.ingredient_name}${
         i.quantity ? ` — ${qtaConUnita(i.quantity, i.unit)}` : ""
-      }${i.is_preparation ? " (preparazione)" : ""}`,
+      }${i.is_preparation ? " (preparazione)" : ""}${i.nota ? ` — ${i.nota}` : ""}`,
     })),
     { ...apri, limite: scremate },
   );
