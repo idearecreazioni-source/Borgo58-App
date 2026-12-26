@@ -1,3 +1,4 @@
+import { senzaInglese } from "../../lib/calcoli/erroriDiRete";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -128,7 +129,7 @@ export default function BozzaDetail() {
     try {
       await fn();
     } catch (e) {
-      setErrore(e.message);
+      setErrore(senzaInglese(e, "salvare la modifica: non è stata registrata"));
     }
   };
 
@@ -242,7 +243,7 @@ export default function BozzaDetail() {
           Salvata come ispirazione: nel Ricettario non è cambiato niente.
         </p>
       )}
-      {errore && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{errore}</p>}
+      {errore && <p role="alert" className="sticky top-2 z-20 mb-4 rounded bg-red-50 p-3 text-red-700 shadow">{errore}</p>}
       {avvisoAssistente && <p className="mb-4 rounded bg-amber-50 p-3 text-amber-900">{avvisoAssistente}</p>}
       {proposte.length > 0 && !ferma && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-b58-olive/10 p-3 text-b58-olive-dark-testo ring-1 ring-b58-olive/20">
