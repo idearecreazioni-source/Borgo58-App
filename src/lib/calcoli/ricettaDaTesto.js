@@ -175,12 +175,63 @@ function numeroDa(testo) {
 
 const senzaDi = (nome) => nome.replace(/^(?:di|d['’])\s*/i, "").replace(/^[:,\s-]+|[:,\s-]+$/g, "").trim();
 
+// 26/12/2026 (misurato su Clove): «500 g mandarini, circa, o 7-8 frutti» è
+// UNA quantità seguita da un modo diverso di dirla. Il secondo numero faceva
+// perdere anche il primo. La coda va in nota; l'originale resta com'è.
+// Vale solo se la riga COMINCIA con numero e unità del gestionale, e la coda
+// comincia con «circa», «o», «oppure», «pari a»: «200 g farina e 100 g
+// zucchero» resta da scegliere.
+const INIZIO_CODA = String.raw`(?:circa|ca\.|o|oppure|ovvero|pari a|corrispondenti a)(?=\s|,|$)`;
+const CODA_ALTERNATIVA = new RegExp(String.raw`\s*(?:,\s*(${INIZIO_CODA}.*)|\((\s*${INIZIO_CODA}[^()]*)\))$`, "i");
+
+/**
+ * «cucchiais», «pizzicos»: il plurale in più che Clove aggiunge alle misure
+ * di cucina. ⚠️ Solo a quelle: «chilis» sono peperoncini, non chili.
+ */
+function misuraConosciuta(parola) {
+  const senza = parola.slice(0, -1);
+  return !MISURE_NON_CODIFICATE.has(parola) && parola.endsWith("s") && MISURE_NON_CODIFICATE.has(senza)
+    ? senza
+    : parola;
+}
+
+// La coda NON è solo un altro modo di dirlo se aggiunge qualcosa («più 30 g»,
+// «e 2 uova») o dà un altro peso («o meglio 350 g»): lì si sceglie a mano.
+const CODA_CHE_AGGIUNGE = /(?:\+|(?<![\p{L}])(?:più|piu'|e)\s+(?=\d|un|due|tre))/iu;
+function haUnAltroPeso(coda) {
+  return [...coda.matchAll(/\d\s*([a-zàèéìòù]+)/gi)].some((m) => {
+    const parola = m[1].toLowerCase();
+    return CONVERSIONI_ESATTE[parola] || SINONIMI_UNITA[parola];
+  });
+}
+const parentesiPari = (t) => t.split("(").length === t.split(")").length;
+
+function senzaCodaAlternativa(riga) {
+  const coda = riga.match(CODA_ALTERNATIVA);
+  if (!coda) return null;
+  const testo = (coda[1] ?? coda[2]).trim();
+  if (!/\d/.test(testo) || CODA_CHE_AGGIUNGE.test(testo) || haUnAltroPeso(testo)) return null;
+  const principale = riga.slice(0, coda.index).trim();
+  if (!parentesiPari(principale) || !parentesiPari(testo)) return null;
+  const inizio = principale.match(new RegExp(String.raw`^${NUMERO}\s*([a-zàèéìòù]+)`, "i"));
+  const parola = inizio ? misuraConosciuta(inizio[1].toLowerCase()) : "";
+  return CONVERSIONI_ESATTE[parola] || SINONIMI_UNITA[parola] ? { principale, testo } : null;
+}
+
 /**
  * Una riga d'ingrediente. Ritorna la riga candidata e gli eventuali buchi
  * che la riguardano.
  */
 function leggiIngrediente(originale) {
-  const riga = frazioniNormalizzate(senzaSegno(originale));
+  const intera = frazioniNormalizzate(senzaSegno(originale));
+  const alternativa = senzaCodaAlternativa(intera);
+  if (alternativa) {
+    const letta = leggiIngrediente(alternativa.principale);
+    if (letta.riga.quantita !== null) {
+      return { riga: { ...letta.riga, testo_originale: originale, nota: [letta.riga.nota, alternativa.testo].filter(Boolean).join(" · ") }, buchi: letta.buchi };
+    }
+  }
+  const riga = intera;
   const buchi = [];
   const base = { testo_originale: originale, nome: riga, quantita: null, unita: null, ingredient_id: null, nota: null };
 
@@ -227,6 +278,7 @@ function leggiIngrediente(originale) {
   const quantita = numeroDa(m[2]);
   let parola = (m[3] ?? "").toLowerCase().replace(/\.$/, "");
   let dopo = m[4] ?? "";
+  if (parola) parola = misuraConosciuta(parola);
 
   let unita = null;
   let quantitaFinale = quantita;
