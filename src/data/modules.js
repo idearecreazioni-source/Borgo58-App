@@ -193,23 +193,12 @@ export const MODULES = [
 
 export const getModule = (id) => MODULES.find((m) => m.id === id);
 
-// ⚠️ SOLO SU CASA (25/12/2026, scelta di Alessio): la copia di casa serve ai
-// soldi, ai documenti e a MEMO. Questi moduli si NASCONDONO dal menu, non si
-// tolgono: le pagine e i dati restano, e per riaverne uno basta toglierlo
-// da questo elenco.
-export const NASCOSTI_A_CASA = [
-  "ricettario",
-  "magazzino",
-  "comande",
-  "calendario-eventi",
-  "haccp",
-  "fatture-fornitori",
-  "fatture-clienti",
-  "proiezione-fiscale",
-  "personale",
-  "editor-menu",
-  "agricolo",
+// CASA (26/12/2026, disegno approvato da Alessio): la copia sul suo PC è un'app
+// per l'economia domestica, non il gestionale del ristorante. Il menu è di
+// quattro voci; le altre pagine restano raggiungibili ma non compaiono.
+export const VOCI_DI_CASA = [
+  { nome: "Conti", route: "/cassa", icon: "receipt" },
+  { nome: "MEMO", route: "/detta", icon: "box" },
+  { nome: "Scadenze", route: "/agenda", icon: "calendar" },
+  { nome: "Documenti", route: "/documenti", icon: "box" },
 ];
-
-export const moduliNelMenu = (genere) =>
-  genere === "casa" ? MODULES.filter((m) => !NASCOSTI_A_CASA.includes(m.id)) : MODULES;

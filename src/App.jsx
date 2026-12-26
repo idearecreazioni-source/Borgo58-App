@@ -8,6 +8,7 @@ import FasciaCasa from "./components/FasciaCasa";
 import SegnaleDatabase from "./components/SegnaleDatabase";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import { ambienteCorrente } from "./lib/ambiente";
 import ModulePlaceholder from "./pages/ModulePlaceholder";
 // IL GESTIONALE SI CARICA A PEZZI — 27/10/2026
 //
@@ -121,6 +122,7 @@ const Cessioni = lazy(() => import("./pages/agricolo/Cessioni"));
 // Arrivate dopo il 27/10: anche loro si scaricano quando si aprono.
 const Stampanti = lazy(() => import("./pages/comande/Stampanti"));
 const CodaCasa = lazy(() => import("./pages/casa/CodaCasa"));
+const ContiDiCasa = lazy(() => import("./pages/casa/ContiDiCasa"));
 const Impostazioni = lazy(() => import("./pages/Impostazioni"));
 import { getModule } from "./data/modules";
 
@@ -156,6 +158,10 @@ function RecipeDetailByRole() {
   return isTitolare ? <RicettaDetail /> : <StaffRicettaDetail />;
 }
 
+// Casa parte dai conti, non dalla Dashboard del ristorante.
+const CASA = ambienteCorrente().genere === "casa";
+const INIZIO = CASA ? "/cassa" : "/dashboard";
+
 function AppRoutes() {
   const { isAuthenticated, loading } = useAuth();
 
@@ -167,7 +173,7 @@ function AppRoutes() {
         path="/"
         element={
           loading ? null : isAuthenticated ? (
-            <Navigate to="/dashboard" replace />
+            <Navigate to={INIZIO} replace />
           ) : (
             <Login />
           )
@@ -182,7 +188,7 @@ function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={CASA ? <Navigate to={INIZIO} replace /> : <Dashboard />} />
         {/* Le impostazioni di questo apparecchio: per tutti, perché i tablet
             della sala li usa lo staff (29/10/2026). */}
         <Route
@@ -330,7 +336,7 @@ function AppRoutes() {
         <Route path="/fatture-fornitori/da-file" element={<RequireTitolare><Suspense fallback={<Caricamento />}><ImportaFatturaElettronica /></Suspense></RequireTitolare>} />
 
         {/* Cassa, Banca e Prima Nota (solo titolare — §3.5) */}
-        <Route path="/cassa" element={<RequireTitolare><CassaHome /></RequireTitolare>} />
+        <Route path="/cassa" element={<RequireTitolare>{CASA ? <ContiDiCasa /> : <CassaHome />}</RequireTitolare>} />
         <Route path="/cassa/prima-nota" element={<RequireTitolare><PrimaNota /></RequireTitolare>} />
         <Route path="/cassa/sconti-omaggi" element={<RequireTitolare><ScontiOmaggi /></RequireTitolare>} />
         <Route path="/cassa/causali" element={<RequireTitolare><Causali /></RequireTitolare>} />

@@ -18,6 +18,7 @@ import PannelloChatMemo from "./PannelloChatMemo";
 import { PulsanteSegnala, RiquadroSegnala } from "./Segnala";
 import { useSegnala } from "./useSegnala";
 import { percorsoComande } from "../lib/schermo";
+import { ambienteCorrente } from "../lib/ambiente";
 import { avvisoAccesso } from "../lib/calcoli/avvisoAccesso";
 import { contestoDellaChat } from "../lib/calcoli/chatMemo";
 import { MODULES } from "../data/modules";
@@ -46,7 +47,8 @@ export default function Layout() {
     window.setTimeout(() => ultimoApriChat.current?.focus?.(), 0);
   };
   // Sulla Dashboard il ritorno alla Dashboard non serve.
-  const inCasa = pathname === "/" || pathname === "/dashboard";
+  const inizio = ambienteCorrente().genere === "casa" ? "/cassa" : "/dashboard";
+  const inCasa = pathname === "/" || pathname === inizio;
   // Le Comande sono una postazione touch a sé (§3.2.1 del brief): le
   // larghezze lì dentro sono calibrate sul tablet di sala (vedi il
   // commento su `max-w-3xl` in Sala.jsx), non su un monitor da ufficio.
@@ -227,7 +229,7 @@ export default function Layout() {
             <Logo size="sm" />
           ) : (
             <Link
-              to="/dashboard"
+              to={inizio}
               aria-label="Torna alla schermata iniziale"
               className="tocco-bottone inline-flex items-center gap-1 rounded-lg pr-2 text-b58-charcoal hover:bg-b58-cream-dark"
             >
