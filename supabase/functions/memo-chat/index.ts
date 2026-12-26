@@ -552,6 +552,8 @@ Deno.serve(async (req) => {
           risultato = { scheda_mostrata: true, ...esito.proposta, nota: "La scheda è sul schermo di Alessio con Sì e No. Non è stato scritto niente in Agenda." };
         }
         else if (richiesta.name === "proponi_da_sistemare") {
+          // Il testo di un documento appena aperto è di altri: in quella risposta non si propone di salvarlo.
+          if (documentiLetti > 0) throw new Error("In questa risposta ho aperto un documento: per «Da sistemare» me lo richieda Alessio.");
           const esito = validaDaSistemare(richiesta.input);
           if (!esito.ok) throw new Error(esito.motivo);
           if (proposte.length >= 1) throw new Error("Una scheda alla volta: aspetta la risposta di Alessio a quella già mostrata.");
