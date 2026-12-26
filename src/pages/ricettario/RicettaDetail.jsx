@@ -2378,7 +2378,9 @@ export default function RicettaDetail() {
           )}
 
           <AllergeniDelPiatto
-            key={`${id}-${(recipe.allergeni_archivio ?? []).join()}`}
+            // Si rimonta (e rilegge) quando cambiano gli ingredienti o gli allergeni.
+            key={`${id}-${JSON.stringify([allergens, daCollegare.length, recipeIngredients.map((r) => r.id)])}`}
+            daVerificare={allergens.daVerificare}
             incompleto={daCollegare.length > 0}
             recipeId={id}
             eFinger={isSelezione}

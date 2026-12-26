@@ -69,6 +69,8 @@ export default function AllergeniDelPiatto({
   // allergene risulta» è FALSO — mancano proprio quelli non collegati — e
   // l'elenco della ricetta intera lo dice il blocco d'archivio accanto.
   incompleto = false,
+  // Se la vista dice «da verificare», «nessun allergene» non si scrive: parla il riquadro rosso.
+  daVerificare = false,
 }) {
   const [righe, setRighe] = useState(null);
   // Da dove viene ogni allergene, raggruppato per allergene.
@@ -178,7 +180,7 @@ export default function AllergeniDelPiatto({
           nonVuolDire="Non vuol dire che non ne ha: vuol dire che non lo so."
           onRiprova={ricarica}
         />
-      ) : righe.length === 0 && incompleto ? null : righe.length === 0 ? (
+      ) : righe.length === 0 && (incompleto || daVerificare) ? null : righe.length === 0 ? (
         <p className="testo-sala-grande text-b58-charcoal-soft/60">
           Nessun allergene risulta dagli ingredienti di questo piatto.
         </p>
