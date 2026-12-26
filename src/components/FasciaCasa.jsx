@@ -52,13 +52,15 @@ export default function FasciaCasa() {
 function SpiaDellaCoda() {
   const { voci } = useCoda(true);
   const { inCoda, conErrore } = riassunto(voci);
+  // Senza foto in attesa non c'è niente da dire: si fotografa dai Conti (26/12/2026).
+  if (!inCoda) return null;
   return (
     <Link
       to="/casa/coda"
       className="flex items-center h-full px-2 -mr-2 normal-case tracking-normal text-[11px] underline-offset-2 hover:underline"
-      aria-label={inCoda ? `${inCoda} scontrini in coda` : "Fotografa uno scontrino"}
+      aria-label={`${inCoda} scontrini in coda`}
     >
-      {inCoda ? `📷 ${inCoda} in coda${conErrore ? " ⚠" : ""}` : "📷 Scontrini"}
+      {`📷 ${inCoda} in coda${conErrore ? " ⚠" : ""}`}
     </Link>
   );
 }
