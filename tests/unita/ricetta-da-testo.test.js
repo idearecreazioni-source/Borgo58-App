@@ -655,11 +655,21 @@ describe("la quantità non si perde per la coda «o 7-8 frutti»", () => {
     expect(riga("2 cucchiais Amido di mais")).toMatchObject({ quantita: 2, unita: "cucchiai", nome: "Amido di mais" });
   });
 
+  it("«chilis» sono peperoncini, non chili", () => {
+    expect(riga("3 chilis rossi")).toMatchObject({ quantita: 3, unita: null, nome: "chilis rossi" });
+  });
+
   it.each([
     "200 g farina e 100 g zucchero",
     "100 g o 150 g di zucchero",
     "2 uova, circa 120 g",
     "300-400 g di zucca",
+    "250 g farina, circa, più 30 g per la spianatoia",
+    "100 g burro, circa, e 2 uova",
+    "300 g farina, o meglio 350 g",
+    "1 kg patate, o 2 kg se con la buccia",
+    "200 g ceci (secchi, o 500 g in scatola)",
+    "1 l brodo (vegetale, o di carne, circa 1 cubetto)",
   ])("resta da scegliere: %s", (testo) => {
     expect(riga(testo).quantita).toBeNull();
   });
