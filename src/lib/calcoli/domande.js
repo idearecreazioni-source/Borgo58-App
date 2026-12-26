@@ -761,7 +761,9 @@ function allergeniDi(soggetto, allergeneChiesto, ricette, allergeni, scelto) {
     if (tracce.some(combaciaAllergene)) {
       return risposta(
         "ricettario",
-        `«${nomeRicetta(r)}» non contiene ${nome}, ma può contenerne tracce.`,
+        daVerificare
+          ? `«${nomeRicetta(r)}» può contenere tracce di ${nome}, e non so garantire che non lo contenga.`
+          : `«${nomeRicetta(r)}» non contiene ${nome}, ma può contenerne tracce.`,
         [],
         { ...apri, limite },
       );

@@ -61,6 +61,26 @@ async function promuovi(client, bozzaId, esito, gesto) {
   return { dati: null, errore: corpo?.errore ?? { messaggio: r.error.message } };
 }
 
+// Il difetto del 26/12: sette campi si vedevano e non si salvavano, perché mancava il permesso di modifica.
+describe.skipIf(!registro.data.some((r) => r.version === "20261226000003"))("il titolare salva ogni campo della bozza", () => {
+  it("scrive e rilegge tipo, resa, tag, stagioni e allergeni", async () => {
+    const client = await clientAutenticato(credenziali().titolare);
+    const titolo = marchio("TEST-AUTO bozza campi");
+    const nata = await client.from("bozze_ricetta").insert({ titolo }).select("id").single();
+    expect(nata.error).toBeNull();
+    const campi = {
+      tipo: "preparazione", resa_quantita: 2, resa_unita: "kg", tags: ["zz"], stagioni: [],
+      allergeni: ["glutine"], allergeni_origine: "proposti", sunto: "s", porzioni: 2,
+    };
+    const scritta = await client.from("bozze_ricetta").update(campi).eq("id", nata.data.id);
+    const letta = await client.from("bozze_ricetta").select("*").eq("id", nata.data.id).single();
+    await client.from("bozze_ricetta").delete().eq("id", nata.data.id);
+    await client.auth.signOut({ scope: "local" });
+    expect(scritta.error).toBeNull();
+    expect(letta.data).toMatchObject(campi);
+  });
+});
+
 describe.skipIf(!APPLICATA)("le bozze di ricetta, coi permessi veri", () => {
   let titolare;
   let staff;
