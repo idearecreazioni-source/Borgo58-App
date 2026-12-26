@@ -61,7 +61,7 @@ begin
 
   begin  -- <<< la sotto-transazione che verrà annullata
     perform set_config('request.jwt.claims', json_build_object('sub', v_titolare, 'role', 'authenticated')::text, true);
-    insert into recipes (name, category, recipe_type) values ('ZZ verifica a parole', 'primo', 'preparazione') returning id into v_ric;
+    insert into recipes (name, category, recipe_type, yield_quantity, yield_unit) values ('ZZ verifica a parole', 'primo', 'preparazione', 1, 'pz') returning id into v_ric;
     -- Il piatto la usa PRIMA che abbia righe a parole (dopo, la guardia delle preparazioni lo rifiuta).
     insert into recipes (name, category) values ('ZZ verifica piatto', 'primo') returning id into v_piatto;
     insert into recipe_ingredients (recipe_id, component_recipe_id, quantity, unit) values (v_piatto, v_ric, 1, 'pz');
