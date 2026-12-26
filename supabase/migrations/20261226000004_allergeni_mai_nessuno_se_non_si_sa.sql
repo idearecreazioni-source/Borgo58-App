@@ -62,6 +62,9 @@ begin
   begin  -- <<< la sotto-transazione che verrà annullata
     perform set_config('request.jwt.claims', json_build_object('sub', v_titolare, 'role', 'authenticated')::text, true);
     insert into recipes (name, category) values ('ZZ verifica a parole', 'primo') returning id into v_ric;
+    -- Il piatto la usa PRIMA che abbia righe a parole (dopo, la guardia delle preparazioni lo rifiuta).
+    insert into recipes (name, category) values ('ZZ verifica piatto', 'primo') returning id into v_piatto;
+    insert into recipe_ingredients (recipe_id, component_recipe_id, quantity, unit) values (v_piatto, v_ric, 1, 'pz');
     insert into ricetta_ingredienti_da_collegare (recipe_id, nome, posizione) values (v_ric, 'ZZ farina', 0);
 
     select * into v_r from v_recipe_allergens where recipe_id = v_ric;
@@ -73,8 +76,6 @@ begin
     if not ('glutine' = any (v_r.allergens)) or not v_r.allergeni_da_verificare then
       raise exception 'VERIFICA (2): gli allergeni proposti non si vedono o risultano confermati.'; end if;
 
-    insert into recipes (name, category) values ('ZZ verifica piatto', 'primo') returning id into v_piatto;
-    insert into recipe_ingredients (recipe_id, component_recipe_id, quantity, unit) values (v_piatto, v_ric, 1, 'porzione');
     select * into v_r from v_recipe_allergens where recipe_id = v_piatto;
     if not found or not ('glutine' = any (v_r.allergens)) or not v_r.allergeni_da_verificare then
       raise exception 'VERIFICA (3): il piatto che la contiene non eredita il dubbio.'; end if;
