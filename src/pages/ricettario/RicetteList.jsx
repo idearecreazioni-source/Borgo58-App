@@ -204,6 +204,15 @@ export default function RicetteList() {
   // al primo tag nuovo.
   const tuttiITag = useMemo(() => tagUsati(recipes), [recipes]);
 
+  // 26/12: nel filtro «senza …» le ricette non ancora confermate restano
+  // visibili (scelta di Alessio), ma si dice quali sono.
+  const daConfermare = (r) => Boolean(senzaAllergene && allergeni[r.id]?.allergeni_da_verificare);
+  const scrittaDaConfermare = (
+    <span className="inline-flex items-center rounded-full bg-b58-gold/20 text-b58-gold-dark-testo ring-1 ring-b58-gold-dark/30 testo-sala font-medium px-2.5 py-1">
+      allergeni da confermare
+    </span>
+  );
+
   const filtroAttivo = search || category || statusFilter || stagione || tag || senzaAllergene;
   const selectClass =
     "tocco-riga rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 testo-sala text-b58-charcoal focus:outline-none focus:ring-2 focus:ring-b58-terracotta";
@@ -365,6 +374,7 @@ export default function RicetteList() {
                       cartellino va a capo invece di spingere fuori la riga. */}
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-1">
                     <span className="text-b58-charcoal font-medium testo-sala-grande">{r.name}</span>
+                    {daConfermare(r) && scrittaDaConfermare}
                     <span
                       className={`inline-flex items-center rounded-full ${statusInfo.colorClass} text-b58-sul-colore testo-sala font-medium px-2.5 py-1 shrink-0`}
                     >
@@ -411,7 +421,10 @@ export default function RicetteList() {
                       onClick={() => navigate(`/ricettario/ricette/${r.id}`)}
                       className="tocco-riga border-b border-b58-charcoal/5 last:border-0 hover:bg-b58-cream-dark/40 cursor-pointer"
                     >
-                      <td className="px-4 py-3 text-b58-charcoal font-medium">{r.name}</td>
+                      <td className="px-4 py-3 text-b58-charcoal font-medium">
+                        {r.name}
+                        {daConfermare(r) && <div className="mt-1">{scrittaDaConfermare}</div>}
+                      </td>
                       {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id] }).map((c) => (
                         <td
                           key={c.chiave}
