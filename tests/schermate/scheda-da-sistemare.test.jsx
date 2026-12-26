@@ -31,6 +31,25 @@ describe("scheda «Da sistemare» di MEMO", () => {
     expect(annota.mock.calls[0][0].chiave).toBe(annota.mock.calls[1][0].chiave);
   });
 
+  it("avvisa le pagine aperte dopo il salvataggio", async () => {
+    annota.mockResolvedValue("id");
+    const avviso = vi.fn();
+    window.addEventListener("b58:da-sistemare-cambiato", avviso);
+    render(<SchedaDaSistemare proposta={PROPOSTA} />);
+    fireEvent.click(si());
+    await screen.findByText("Messo in «Da sistemare».");
+    expect(avviso).toHaveBeenCalledTimes(1);
+    window.removeEventListener("b58:da-sistemare-cambiato", avviso);
+  });
+
+  it("se era già stato salvato e poi chiuso non invita a riprovare", async () => {
+    annota.mockRejectedValue(new Error("Questo promemoria era già stato salvato e poi chiuso."));
+    render(<SchedaDaSistemare proposta={PROPOSTA} />);
+    fireEvent.click(si());
+    expect(await screen.findByText(/poi chiuso/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("con No non scrive niente", () => {
     render(<SchedaDaSistemare proposta={PROPOSTA} />);
     fireEvent.click(screen.getByRole("button", { name: "No" }));

@@ -4,13 +4,16 @@ import { annotaDaSistemare } from "../lib/api/daSistemare";
 // «Mettilo in Da sistemare»: MEMO propone, scrive solo il «Sì» di Alessio, con la stessa funzione della pagina.
 // La chiave è una sola per scheda: un doppio tocco o un «Riprova» non scrivono due righe.
 
+// La pagina «Da sistemare» e il contatore in Dashboard, se aperti, si rileggono.
+export const EVENTO_DA_SISTEMARE = "b58:da-sistemare-cambiato";
+
 const bottone =
   "tocco-bottone rounded-lg border border-b58-charcoal/15 px-3 testo-sala text-b58-charcoal hover:bg-b58-cream-dark disabled:opacity-50";
 const bottonePrimario =
   "tocco-bottone rounded-lg bg-b58-azione px-4 testo-sala font-medium text-white hover:opacity-90 disabled:opacity-50";
 
 export default function SchedaDaSistemare({ proposta }) {
-  const [stato, setStato] = useState("scelta"); // scelta | scritto | scartato
+  const [stato, setStato] = useState("scelta"); // scelta | scritto | scartato | chiuso
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState("");
   const chiave = useRef(null);
@@ -30,7 +33,10 @@ export default function SchedaDaSistemare({ proposta }) {
       chiave.current ??= crypto.randomUUID();
       await annotaDaSistemare({ chiave: chiave.current, testo: proposta.testo });
       setStato("scritto");
-    } catch {
+      window.dispatchEvent(new Event(EVENTO_DA_SISTEMARE));
+    } catch (e) {
+      // Era già entrato e poi è stato chiuso dalla pagina: riprovare non serve.
+      if (/poi chiuso/.test(e?.message ?? "")) return setStato("chiuso");
       bloccoSincrono.current = false;
       setErrore("Non sono riuscito a confermare il salvataggio. Riprova: non si scrive due volte.");
     } finally {
@@ -60,7 +66,7 @@ export default function SchedaDaSistemare({ proposta }) {
         </div>
       )}
       <p ref={esitoRef} tabIndex={-1} role="status" className="testo-sala text-b58-charcoal outline-none">
-        {stato === "scritto" ? "Messo in «Da sistemare»." : stato === "scartato" ? "Non scritto: scheda scartata." : ""}
+        {stato === "scritto" ? "Messo in «Da sistemare»." : stato === "scartato" ? "Non scritto: scheda scartata." : stato === "chiuso" ? "Era già stato salvato e poi chiuso: lo trovi in «Da sistemare»." : ""}
       </p>
       {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
     </section>
