@@ -15,7 +15,7 @@ const bottone = "tocco-bottone rounded border border-stone-300 px-4 text-b58-cha
 
 // Importa i link uno alla volta, con la stessa strada di un link solo. Al
 // tetto di spesa si ferma (scelta di Alessio del 25/12/2026).
-export default function ImportaInBlocco({ bozze, onFinito }) {
+export default function ImportaInBlocco({ bozze, onFinito, onInCorso }) {
   const [testo, setTesto] = useState("");
   const [giro, setGiro] = useState(null); // { totale, fatti, riusciti, falliti, fermato }
   const [inCorso, setInCorso] = useState(false);
@@ -29,6 +29,11 @@ export default function ImportaInBlocco({ bozze, onFinito }) {
       ferma.current = true; // uscendo dalla pagina non se ne leggono altri
     };
   }, []);
+
+  // Chi ci ospita non deve poter nascondere un'importazione in corso.
+  useEffect(() => {
+    onInCorso?.(inCorso);
+  }, [inCorso, onInCorso]);
 
   useEffect(() => {
     if (!inCorso) return undefined;

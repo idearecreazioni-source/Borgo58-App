@@ -35,6 +35,13 @@ export default function BozzeList() {
   const gruppi = useMemo(() => raggruppaPerCategoria(mostrate, RECIPE_CATEGORIES), [mostrate]);
   const [apriFiltri, setApriFiltri] = useState(false);
   const [aggiungi, setAggiungi] = useState(false);
+  const [inBlocco, setInBlocco] = useState(false);
+  const pannelloAperto = aggiungi || inBlocco;
+  const [erroreCrea, setErroreCrea] = useState("");
+  const segnaBlocco = useCallback((v) => {
+    setInBlocco(v);
+    if (v) setAggiungi(true);
+  }, []);
   // Quanti filtri sono scelti oltre alla ricerca: chiusi, non si devono scordare.
   const altriFiltri = [filtri.categoria, filtri.tipo, filtri.stato, filtri.tag].filter(Boolean).length;
 
@@ -56,12 +63,12 @@ export default function BozzeList() {
     e.preventDefault();
     if (!titolo.trim() || creando) return;
     setCreando(true);
-    setErrore("");
+    setErroreCrea("");
     try {
       const id = await creaBozzaManuale(titolo.trim());
       navigate(`/ricettario/bozze/${id}`);
     } catch (err) {
-      setErrore(err.message);
+      setErroreCrea(err.message);
       setCreando(false);
     }
   };
@@ -155,14 +162,15 @@ export default function BozzeList() {
 
       <button
         type="button"
-        aria-expanded={aggiungi}
+        aria-expanded={pannelloAperto}
+        disabled={inBlocco}
         onClick={() => setAggiungi((v) => !v)}
         className="tocco-bottone mb-4 rounded border border-stone-300 px-4 text-b58-charcoal"
       >
-        Aggiungi ricette
+        {inBlocco ? "Importazione in corso…" : "Aggiungi ricette"}
       </button>
       {/* Nascosti, non smontati: un'importazione avviata continua e il suo esito resta. */}
-      <div hidden={!aggiungi}>
+      <div hidden={!pannelloAperto}>
         <form onSubmit={importa} className="mb-2 flex flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-1 flex-col">
             <span className="text-stone-600">Importa da un link (Clove)</span>
@@ -187,7 +195,7 @@ export default function BozzeList() {
           </button>
         </form>
         {erroreLink && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">{erroreLink}</p>}
-        <ImportaInBlocco bozze={bozze} onFinito={carica} />
+        <ImportaInBlocco bozze={bozze} onFinito={carica} onInCorso={segnaBlocco} />
 
         <form onSubmit={crea} className="mb-6 mt-4 flex flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-1 flex-col">
@@ -207,6 +215,7 @@ export default function BozzeList() {
             {creando ? "Sto creando…" : "Crea la bozza"}
           </button>
         </form>
+        {erroreCrea && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">{erroreCrea}</p>}
       </div>
 
       {bozze !== null &&
@@ -219,8 +228,8 @@ export default function BozzeList() {
               <ul>
                 {g.bozze.map((b) => (
                   <li key={b.id} className="border-b border-stone-200 last:border-0">
-                    <Link to={`/ricettario/bozze/${b.id}`} className="tocco-riga flex items-center py-2 font-medium break-words">
-                      {b.titolo}
+                    <Link to={`/ricettario/bozze/${b.id}`} className="tocco-riga flex items-center py-2 font-medium">
+                      <span className="min-w-0 break-words">{b.titolo}</span>
                     </Link>
                   </li>
                 ))}
