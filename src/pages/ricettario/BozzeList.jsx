@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { creaBozzaManuale, importaRicettaDaLink, listBozzeRicetta } from "../../lib/api/bozzeRicetta";
 import ImportaInBlocco from "../../components/ImportaInBlocco";
-import { ORIGINI_BOZZA, STATI_BOZZA, TIPI_BOZZA, nuovoGesto, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
-import { filtraBozze, tagUsati } from "../../lib/calcoli/archivioRicette";
-import { RECIPE_CATEGORIES, labelFor } from "../../lib/constants";
+import { STATI_BOZZA, TIPI_BOZZA, nuovoGesto } from "../../lib/calcoli/bozzeRicetta";
+import { filtraBozze, raggruppaPerCategoria, tagUsati } from "../../lib/calcoli/archivioRicette";
+import { RECIPE_CATEGORIES } from "../../lib/constants";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import Didascalia from "../../components/Didascalia";
 
@@ -32,6 +32,11 @@ export default function BozzeList() {
   const tuttiITag = useMemo(() => tagUsati(bozze ?? []), [bozze]);
   const mostrate = useMemo(() => filtraBozze(bozze ?? [], filtri), [bozze, filtri]);
   const filtroAttivo = Object.values(filtri).some(Boolean);
+  const gruppi = useMemo(() => raggruppaPerCategoria(mostrate, RECIPE_CATEGORIES), [mostrate]);
+  const [apriFiltri, setApriFiltri] = useState(false);
+  const [aggiungi, setAggiungi] = useState(false);
+  // Quanti filtri sono scelti oltre alla ricerca: chiusi, non si devono scordare.
+  const altriFiltri = [filtri.categoria, filtri.tipo, filtri.stato, filtri.tag].filter(Boolean).length;
 
   const carica = useCallback(async () => {
     setErrore("");
@@ -87,51 +92,6 @@ export default function BozzeList() {
         </Didascalia>
       </h1>
 
-      <form onSubmit={importa} className="mb-2 flex flex-wrap items-end gap-2">
-        <label className="flex min-w-0 flex-1 flex-col">
-          <span className="text-stone-600">Importa da un link (Clove)</span>
-          <input
-            value={link}
-            onChange={(e) => {
-              setLink(e.target.value);
-              setGestoLink(nuovoGesto());
-              setErroreLink("");
-            }}
-            inputMode="url"
-            placeholder="https://clove.kitchen/recipes/…"
-            className="tocco-riga rounded border border-stone-300 px-3"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={!link.trim() || importando}
-          className="tocco-bottone rounded bg-b58-azione px-5 text-b58-sul-colore disabled:opacity-50"
-        >
-          {importando ? "Sto leggendo la ricetta e la sistemo…" : "Importa"}
-        </button>
-      </form>
-      {erroreLink && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">{erroreLink}</p>}
-      <ImportaInBlocco bozze={bozze} onFinito={carica} />
-
-      <form onSubmit={crea} className="mb-6 mt-4 flex flex-wrap items-end gap-2">
-        <label className="flex min-w-0 flex-1 flex-col">
-          <span className="text-stone-600">Nuova bozza vuota</span>
-          <input
-            value={titolo}
-            onChange={(e) => setTitolo(e.target.value)}
-            placeholder="Titolo, anche provvisorio"
-            className="tocco-riga rounded border border-stone-300 px-3"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={!titolo.trim() || creando}
-          className="tocco-bottone rounded bg-b58-azione px-5 text-b58-sul-colore disabled:opacity-50"
-        >
-          {creando ? "Sto creando…" : "Crea la bozza"}
-        </button>
-      </form>
-
       {errore && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{errore}</p>}
 
       {bozze === null && !errore && <p>Caricamento…</p>}
@@ -140,66 +100,133 @@ export default function BozzeList() {
       )}
 
       {bozze !== null && bozze.length > 0 && (
-        <div className="mb-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap [&>select]:w-full sm:[&>select]:w-auto">
-          <input
-            value={filtri.testo}
-            onChange={filtra("testo")}
-            placeholder="Cerca per titolo…"
-            aria-label="Cerca per titolo"
-            className="tocco-riga rounded border border-stone-300 px-3 sm:min-w-[200px] sm:flex-1"
-          />
-          <select value={filtri.categoria} onChange={filtra("categoria")} aria-label="Categoria" className="tocco-riga rounded border border-stone-300 px-3">
-            <option value="">Tutte le categorie</option>
-            {RECIPE_CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>{c.label}</option>
-            ))}
-          </select>
-          <select value={filtri.tipo} onChange={filtra("tipo")} aria-label="Tipo" className="tocco-riga rounded border border-stone-300 px-3">
-            <option value="">Tutti i tipi</option>
-            {TIPI_BOZZA.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </select>
-          <select value={filtri.stato} onChange={filtra("stato")} aria-label="Stato" className="tocco-riga rounded border border-stone-300 px-3">
-            <option value="">Tutti gli stati</option>
-            {STATI_BOZZA.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
-            ))}
-            <option value="diventata">Diventata ricetta</option>
-          </select>
-          {(tuttiITag.length > 0 || filtri.tag) && (
-            <select value={filtri.tag} onChange={filtra("tag")} aria-label="Tag" className="tocco-riga rounded border border-stone-300 px-3">
-              <option value="">Tutti i tag</option>
-              {tuttiITag.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
+        <div className="mb-3">
+          <div className="flex gap-2">
+            <input
+              type="search"
+              value={filtri.testo}
+              onChange={filtra("testo")}
+              placeholder="Cerca per titolo…"
+              aria-label="Cerca per titolo"
+              className="tocco-riga min-w-0 flex-1 rounded border border-stone-300 px-3"
+            />
+            <button
+              type="button"
+              aria-expanded={apriFiltri}
+              onClick={() => setApriFiltri((v) => !v)}
+              className="tocco-bottone rounded border border-stone-300 px-4 text-b58-charcoal"
+            >
+              Filtri{altriFiltri ? ` (${altriFiltri})` : ""}
+            </button>
+          </div>
+          {apriFiltri && (
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap [&>select]:w-full sm:[&>select]:w-auto">
+              <select value={filtri.categoria} onChange={filtra("categoria")} aria-label="Categoria" className="tocco-riga rounded border border-stone-300 px-3">
+                <option value="">Tutte le categorie</option>
+                {RECIPE_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+              <select value={filtri.tipo} onChange={filtra("tipo")} aria-label="Tipo" className="tocco-riga rounded border border-stone-300 px-3">
+                <option value="">Tutti i tipi</option>
+                {TIPI_BOZZA.map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </select>
+              <select value={filtri.stato} onChange={filtra("stato")} aria-label="Stato" className="tocco-riga rounded border border-stone-300 px-3">
+                <option value="">Tutti gli stati</option>
+                {STATI_BOZZA.map((s) => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+                <option value="diventata">Diventata ricetta</option>
+              </select>
+              {(tuttiITag.length > 0 || filtri.tag) && (
+                <select value={filtri.tag} onChange={filtra("tag")} aria-label="Tag" className="tocco-riga rounded border border-stone-300 px-3">
+                  <option value="">Tutti i tag</option>
+                  {tuttiITag.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              )}
+            </div>
           )}
         </div>
       )}
+
+      <button
+        type="button"
+        aria-expanded={aggiungi}
+        onClick={() => setAggiungi((v) => !v)}
+        className="tocco-bottone mb-4 rounded border border-stone-300 px-4 text-b58-charcoal"
+      >
+        Aggiungi ricette
+      </button>
+      {/* Nascosti, non smontati: un'importazione avviata continua e il suo esito resta. */}
+      <div hidden={!aggiungi}>
+        <form onSubmit={importa} className="mb-2 flex flex-wrap items-end gap-2">
+          <label className="flex min-w-0 flex-1 flex-col">
+            <span className="text-stone-600">Importa da un link (Clove)</span>
+            <input
+              value={link}
+              onChange={(e) => {
+                setLink(e.target.value);
+                setGestoLink(nuovoGesto());
+                setErroreLink("");
+              }}
+              inputMode="url"
+              placeholder="https://clove.kitchen/recipes/…"
+              className="tocco-riga rounded border border-stone-300 px-3"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!link.trim() || importando}
+            className="tocco-bottone rounded bg-b58-azione px-5 text-b58-sul-colore disabled:opacity-50"
+          >
+            {importando ? "Sto leggendo la ricetta e la sistemo…" : "Importa"}
+          </button>
+        </form>
+        {erroreLink && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">{erroreLink}</p>}
+        <ImportaInBlocco bozze={bozze} onFinito={carica} />
+
+        <form onSubmit={crea} className="mb-6 mt-4 flex flex-wrap items-end gap-2">
+          <label className="flex min-w-0 flex-1 flex-col">
+            <span className="text-stone-600">Nuova bozza vuota</span>
+            <input
+              value={titolo}
+              onChange={(e) => setTitolo(e.target.value)}
+              placeholder="Titolo, anche provvisorio"
+              className="tocco-riga rounded border border-stone-300 px-3"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!titolo.trim() || creando}
+            className="tocco-bottone rounded bg-b58-azione px-5 text-b58-sul-colore disabled:opacity-50"
+          >
+            {creando ? "Sto creando…" : "Crea la bozza"}
+          </button>
+        </form>
+      </div>
 
       {bozze !== null &&
         (mostrate.length === 0 ? (
           <p className="text-stone-600">{filtroAttivo && bozze.length > 0 ? "Nessuna bozza corrisponde ai filtri." : "Nessuna bozza."}</p>
         ) : (
-          <ul>
-            {mostrate.map((b) => (
-              <li key={b.id} className="border-b border-stone-200 last:border-0">
-                <Link
-                  to={`/ricettario/bozze/${b.id}`}
-                  className="tocco-riga flex flex-wrap items-baseline gap-x-2 gap-y-1 py-2"
-                >
-                  <span className="font-medium">{b.titolo}</span>
-                  <span className="text-stone-600">
-                    — {statoLeggibile(b)} · {labelFor(ORIGINI_BOZZA, b.origine_tipo)}
-                  </span>
-                  {(b.tags ?? []).map((t) => (
-                    <span key={t} className="testo-sala text-stone-500">#{t}</span>
-                  ))}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          gruppi.map((g) => (
+            <section key={g.value} className="mb-5">
+              <h2 className="font-display text-xl text-b58-charcoal">{g.label}</h2>
+              <ul>
+                {g.bozze.map((b) => (
+                  <li key={b.id} className="border-b border-stone-200 last:border-0">
+                    <Link to={`/ricettario/bozze/${b.id}`} className="tocco-riga flex items-center py-2 font-medium break-words">
+                      {b.titolo}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
         ))}
     </div>
   );
