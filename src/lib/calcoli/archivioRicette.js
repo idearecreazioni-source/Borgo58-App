@@ -98,6 +98,21 @@ export function filtraBozze(bozze, { testo = "", categoria = "", tipo = "", stat
 }
 
 /**
+ * Le bozze a gruppi, uno per categoria nell'ordine dato, coi titoli in ordine
+ * alfabetico. Chi non ha una categoria (o ne ha una sconosciuta) sta in fondo.
+ */
+export function raggruppaPerCategoria(bozze, categorie) {
+  const note = new Set(categorie.map((c) => c.value));
+  const gruppi = [...categorie, { value: "", label: "Senza categoria" }].map((c) => ({
+    ...c,
+    bozze: (bozze ?? [])
+      .filter((b) => (note.has(b.categoria) ? b.categoria : "") === c.value)
+      .sort((a, b) => (a.titolo ?? "").localeCompare(b.titolo ?? "", "it", { sensitivity: "base" })),
+  }));
+  return gruppi.filter((g) => g.bozze.length > 0);
+}
+
+/**
  * Accende o spegne un allergene. ⚠️ Toccare un allergene vuol dire averli
  * guardati: chi parte da «non l'ha detto nessuno» (null) arriva a un elenco.
  */
