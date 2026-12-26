@@ -85,6 +85,8 @@ export function buchiDellaBozza(bozza, ingredienti = [], passaggi = [], unitaNot
     //    Quantità e unità si pretendono solo sulle righe collegate, le sole
     //    che entrano nel costo.
     if (vuoto(r.ingredient_id)) continue;
+    // «q.b.» senza stima: niente numero da pretendere, l'unità la dà il magazzino.
+    if (r.quanto_basta && vuoto(r.quantita)) continue;
     if (vuoto(r.quantita)) buchi.push(`«${r.nome}»: quantita' mancante`);
     if (vuoto(r.unita)) buchi.push(`«${r.nome}»: unita' mancante`);
     else if (!unitaNote.includes(r.unita))
@@ -108,6 +110,7 @@ export function testoOriginale(r) {
 
 /** «q.b.» soltanto: «100 g di farina più q.b.» senza quantità NON lo è. */
 export function soloQuantoBasta(r) {
+  if (r?.quanto_basta) return true;
   return /(^|·)\s*q\.\s?b\.\s*(·|$)/i.test(r?.nota ?? "") && !/\d/.test(testoOriginale(r));
 }
 

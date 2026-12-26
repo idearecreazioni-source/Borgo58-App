@@ -39,6 +39,7 @@ export default function LetturaRicetta({
   recipe,
   righe,
   daCollegare,
+  senzaStima = [],
   steps,
   videos,
   allergens,
@@ -97,6 +98,9 @@ export default function LetturaRicetta({
           <p className="mt-3 testo-sala text-b58-charcoal-soft">
             Food cost {cost ? formatEUR(isComponente ? cost.food_cost_base : perPorzione) : "—"}
             {isComponente ? " la dose" : isSelezione ? " in tutto" : " a porzione"}
+            {senzaStima.length > 0 && (
+              <span className="text-b58-terracotta-dark-testo"> · Parziale · q.b. senza stima: {senzaStima.join(", ")}</span>
+            )}
             {parziale && (
               <span className="text-b58-terracotta-dark-testo">
                 {" "}
@@ -119,7 +123,7 @@ export default function LetturaRicetta({
         )}
         <ul className="divide-y divide-b58-charcoal/10">
           {righe.map((ri) => {
-            const q = isSelezione ? null : quanto(ri.quantity, ri.unit);
+            const q = isSelezione ? null : ri.quanto_basta ? "q.b." : quanto(ri.quantity, ri.unit);
             return (
               <li key={ri.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2">
                 <span className="text-right tabular-nums font-medium text-b58-charcoal">{q ?? ""}</span>
@@ -141,7 +145,7 @@ export default function LetturaRicetta({
             );
           })}
           {daCollegare.map((r) => {
-            const q = quanto(r.quantita, r.unita) ?? (soloQuantoBasta(r) ? "q.b." : null);
+            const q = r.quanto_basta ? "q.b." : (quanto(r.quantita, r.unita) ?? (soloQuantoBasta(r) ? "q.b." : null));
             const originale = rigaOriginale(r);
             return (
               <li key={r.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2">

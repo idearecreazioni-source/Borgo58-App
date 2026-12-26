@@ -1,6 +1,7 @@
 import { useState } from "react";
 import CampoAutosalvato from "./CampoAutosalvato";
 import Didascalia from "./Didascalia";
+import TastoQb from "./TastoQb";
 import { aggiornaDaCollegare, collegaIngrediente, togliDaCollegare } from "../lib/api/ricettaDaCollegare";
 import { quantitaDalCampo, rigaOriginale } from "../lib/calcoli/bozzeRicetta";
 
@@ -100,8 +101,8 @@ export default function IngredientiDaCollegare({ righe, prodotti, unita, modific
                 <CampoAutosalvato
                   value={r.quantita ?? ""}
                   type="text"
-                  etichetta="Quantità"
-                  placeholder="Quantità"
+                  etichetta={r.quanto_basta ? "Stima per il costo" : "Quantità"}
+                  placeholder={r.quanto_basta ? "stima" : "Quantità"}
                   onSave={(t) => salva(r.id, { quantita: quantitaDalCampo(t) })}
                   className={campo}
                 />
@@ -117,6 +118,11 @@ export default function IngredientiDaCollegare({ righe, prodotti, unita, modific
                   ))}
                 </select>
                 <div className="col-span-2 sm:col-span-3 flex flex-wrap gap-2">
+                  <TastoQb
+                    attivo={Boolean(r.quanto_basta)}
+                    nome={r.nome}
+                    onCambia={(v) => salva(r.id, { quanto_basta: v })}
+                  />
                   {prodotti.length > 0 && (
                   <select
                     aria-label={`Collega «${r.nome}» a un prodotto`}
@@ -159,8 +165,14 @@ export default function IngredientiDaCollegare({ righe, prodotti, unita, modific
             ) : (
               <p className="testo-sala text-b58-charcoal">
                 {r.nome}
-                {r.quantita != null && ` · ${Number(r.quantita).toLocaleString("it-IT")}`}
-                {r.unita && ` ${r.unita}`}
+                {r.quanto_basta ? (
+                  " · q.b."
+                ) : (
+                  <>
+                    {r.quantita != null && ` · ${Number(r.quantita).toLocaleString("it-IT")}`}
+                    {r.unita && ` ${r.unita}`}
+                  </>
+                )}
               </p>
             )}
             {rigaOriginale(r) && <p className="testo-sala text-b58-ambra-dark-testo mt-1">{rigaOriginale(r)}</p>}
