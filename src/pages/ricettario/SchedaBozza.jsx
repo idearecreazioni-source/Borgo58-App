@@ -281,7 +281,7 @@ export default function SchedaBozza({
                 )}
               </div>
             )}
-            {sunto && <p className="mt-2 text-b58-charcoal-soft">{sunto}</p>}
+            {sunto && <p className="mt-2 whitespace-pre-line text-b58-charcoal-soft">{sunto}</p>}
           </>
         )}
       </header>
@@ -354,7 +354,16 @@ export default function SchedaBozza({
                       </option>
                     ))}
                   </select>
-                  {nota && <span className="testo-sala text-b58-charcoal-soft/80">{nota}</span>}
+                  {/* 27/12/2026: la nota si legge E si scrive. */}
+                  <div className="basis-full">
+                    <CampoAutosalvato
+                      value={nota ?? ""}
+                      etichetta={`Nota di ${r.nome}`}
+                      placeholder="nota"
+                      className={campo}
+                      onSave={(t) => azioni.ingrediente(r, { nota: t || null })}
+                    />
+                  </div>
                   {rigaOriginale(r) ? (
                     <span className="basis-full testo-sala text-b58-ambra-dark-testo">{rigaOriginale(r)}</span>
                   ) : (

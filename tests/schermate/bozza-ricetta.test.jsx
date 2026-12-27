@@ -13,13 +13,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   getBozzaRicetta: vi.fn(),
   promuoviBozza: vi.fn(),
+  aggiornaIngredienteBozza: vi.fn(),
 }));
 
 vi.mock("../../src/lib/api/bozzeRicetta", () => ({
   getBozzaRicetta: api.getBozzaRicetta,
   promuoviBozza: api.promuoviBozza,
   aggiornaBozza: vi.fn(),
-  aggiornaIngredienteBozza: vi.fn(),
+  aggiornaIngredienteBozza: api.aggiornaIngredienteBozza,
   aggiornaPassaggioBozza: vi.fn(),
   aggiungiIngredienteBozza: vi.fn(),
   aggiungiPassaggioBozza: vi.fn(),
@@ -176,6 +177,22 @@ describe("una schermata sola: si legge e si corregge in posto (11/10/2026)", () 
 
     fireEvent.click(screen.getByRole("button", { name: "Fine modifiche" }));
     expect(screen.queryByLabelText("Titolo")).toBeNull();
+  });
+
+  it("la nota dell'ingrediente si scrive, e il sunto va a capo (27/12/2026)", async () => {
+    api.getBozzaRicetta.mockResolvedValue({
+      ...completa(),
+      bozza: { ...BOZZA, sunto: "Primo.\nSecondo." },
+      ingredienti: [{ ...RIGA, ingredient_id: null }],
+    });
+    api.aggiornaIngredienteBozza.mockResolvedValue({});
+    mostra();
+    expect((await screen.findByText(/Primo\./)).className).toContain("whitespace-pre-line");
+    fireEvent.click(screen.getByRole("button", { name: "Modifica" }));
+    const nota = screen.getByRole("textbox", { name: "Nota di guanciale" });
+    fireEvent.change(nota, { target: { value: "a dadini" } });
+    fireEvent.blur(nota);
+    await waitFor(() => expect(api.aggiornaIngredienteBozza).toHaveBeenCalledWith("r1", { nota: "a dadini" }));
   });
 
   it("in cucina ogni ingrediente offre il collegamento al magazzino", async () => {
