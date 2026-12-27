@@ -20,7 +20,7 @@ import { RECIPE_CATEGORIES, eComponente, labelFor, formatEUR } from "../constant
 // ⚠️ L'ETICHETTA DELLE PORZIONI SEGUE LA PORTA — un finger e una preparazione
 // hanno una RESA, un piatto ha delle porzioni. Una colonna che si chiama
 // sempre allo stesso modo racconterebbe una cosa falsa in due elenchi su tre.
-export function campiRicetta(r, { porta, isTitolare, costo } = {}) {
+export function campiRicetta(r, { porta, isTitolare, costo, incompleto } = {}) {
   if (!r) return [];
   const campi = [
     {
@@ -40,7 +40,8 @@ export function campiRicetta(r, { porta, isTitolare, costo } = {}) {
     campi.push({
       chiave: "costo",
       etichetta: "Food cost / porzione",
-      valore: costo ? formatEUR(costo.food_cost_portion) : "",
+      // Magazzino non collegato: la somma c'è ma non dice tutto.
+      valore: incompleto ? "incompleto" : costo ? formatEUR(costo.food_cost_portion) : "",
       vuoto: "non calcolabile",
       forte: true,
     });

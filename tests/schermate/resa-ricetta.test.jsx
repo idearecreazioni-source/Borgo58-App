@@ -111,6 +111,7 @@ vi.mock("../../src/lib/api/menus", () => ({
   menuDellaRicetta: vuoto,
   getMenu: vi.fn(),
   listMenuItemsFull: vuoto,
+  listRicetteIncomplete: vi.fn().mockResolvedValue(new Set()),
   listIngredientiDelMenu: vuoto,
   simulaPrezzoIngrediente: vuoto,
   setActiveMenu: vi.fn(),

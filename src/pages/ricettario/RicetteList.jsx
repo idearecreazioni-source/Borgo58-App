@@ -381,7 +381,7 @@ export default function RicetteList() {
                       {statusInfo.label}
                     </span>
                   </div>
-                  {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id] }).map((c) => (
+                  {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id], incompleto: daCollegare.has(r.id) }).map((c) => (
                     <p key={c.chiave} className="testo-sala-grande">
                       <span className="text-b58-charcoal-soft">{c.etichetta}: </span>
                       {c.valore ? (
@@ -425,7 +425,7 @@ export default function RicetteList() {
                         {r.name}
                         {daConfermare(r) && <div className="mt-1">{scrittaDaConfermare}</div>}
                       </td>
-                      {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id] }).map((c) => (
+                      {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id], incompleto: daCollegare.has(r.id) }).map((c) => (
                         <td
                           key={c.chiave}
                           className={`px-4 py-3 ${c.forte ? "text-b58-charcoal" : "text-b58-charcoal-soft"}`}

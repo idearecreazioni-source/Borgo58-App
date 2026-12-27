@@ -55,6 +55,23 @@ export async function listMenuItemsFull(menuId) {
 //    e sparirebbe, dalla scheda del menu e dal foglio stampato. Il divieto sta
 //    qui perché è il punto da cui passano tutte le schermate che scrivono una
 //    voce di menu; la ragione è in `src/lib/calcoli/sezioniMenu.js`.
+/** Gli id delle ricette il cui costo non dice tutto (magazzino non collegato). */
+export async function listRicetteIncomplete() {
+  const { data, error } = await supabase.from("v_ricette_incomplete").select("recipe_id");
+  if (error) throw error;
+  return new Set(data.map((r) => r.recipe_id));
+}
+
+/** I nomi dei piatti di un menu che hanno il costo (e il fabbisogno) incompleto. */
+export async function piattiIncompletiDelMenu(menuId) {
+  const [incomplete, { data, error }] = await Promise.all([
+    listRicetteIncomplete(),
+    supabase.from("menu_items").select("recipe_id, recipe:recipe_id(name)").eq("menu_id", menuId),
+  ]);
+  if (error) throw error;
+  return data.filter((i) => incomplete.has(i.recipe_id)).map((i) => i.recipe?.name);
+}
+
 export async function addMenuItem(menuId, payload) {
   const senzaPosto = percheNonEntraNelMenu(payload?.category);
   if (senzaPosto) throw new Error(senzaPosto);
