@@ -75,6 +75,7 @@ import {
 import Didascalia from "../../components/Didascalia";
 import TastoQb from "../../components/TastoQb";
 import IngredientiDaCollegare from "../../components/IngredientiDaCollegare";
+import CollegaPreparazioni from "../../components/CollegaPreparazioni";
 import LetturaRicetta from "./LetturaRicetta";
 import { tagDellArchivio } from "../../lib/api/recipes";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
@@ -1838,6 +1839,10 @@ export default function RicettaDetail() {
               }}
             />
           </div>
+        )}
+
+        {!isSelezione && isTitolare && (
+          <CollegaPreparazioni recipeId={id} preparazioni={preparations} unita={UNITS} />
         )}
 
         <div className="print:hidden bg-b58-campo rounded-lg border border-b58-charcoal/10 p-3">

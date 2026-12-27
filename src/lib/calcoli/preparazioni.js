@@ -1,0 +1,50 @@
+import { rigaOriginale, soloQuantoBasta } from "./bozzeRicetta";
+
+const numero = (n) => Number(n).toLocaleString("it-IT", { maximumFractionDigits: 3 });
+export const quantoServe = (q, u) => (q == null ? null : [numero(q), u].filter(Boolean).join(" "));
+
+/**
+ * Una voce per preparazione, anche se compare due volte («per mantecare» e
+ * «filo finale») o sia come ingrediente sia come collegamento. Gli usi scritti
+ * a mano vincono sul totale dell'ingrediente: dicono di più.
+ */
+export function raggruppaPreparazioni(componenti = [], collegate = []) {
+  const voci = new Map();
+  for (const c of collegate) {
+    const p = c.preparazione;
+    if (!p) continue;
+    const voce = voci.get(p.id) ?? { id: p.id, nome: p.name, usi: [] };
+    const testo = [quantoServe(c.quantita, c.unita), c.uso].filter(Boolean).join(" ");
+    if (testo) voce.usi.push(testo);
+    voci.set(p.id, voce);
+  }
+  for (const r of componenti) {
+    const p = r.component;
+    if (!p || voci.has(p.id)) continue;
+    const testo = quantoServe(r.quantity, r.unit);
+    voci.set(p.id, { id: p.id, nome: p.name, usi: testo ? [testo] : [] });
+  }
+  return [...voci.values()];
+}
+
+/** Gli ingredienti di una preparazione come si leggono in cucina. */
+export function ingredientiDiCucina(collegati = [], daCollegare = []) {
+  return [
+    ...collegati
+      .filter((r) => !r.is_preparation)
+      .map((r) => ({
+        chiave: r.recipe_ingredient_id,
+        nome: r.ingredient_name,
+        quanto: r.quanto_basta ? "q.b." : quantoServe(r.quantity, r.unit),
+        nota: r.prep_note,
+      })),
+    ...daCollegare.map((r) => ({
+      chiave: `dc-${r.id}`,
+      nome: r.nome,
+      quanto: r.quanto_basta
+        ? "q.b."
+        : (quantoServe(r.quantita, r.unita) ?? (soloQuantoBasta(r) ? "q.b." : "da completare")),
+      nota: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+    })),
+  ];
+}
