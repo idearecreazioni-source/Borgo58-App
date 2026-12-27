@@ -20,9 +20,13 @@ export function raggruppaPreparazioni(componenti = [], collegate = []) {
   }
   for (const r of componenti) {
     const p = r.component;
-    if (!p || voci.has(p.id)) continue;
-    const testo = quantoServe(r.quantity, r.unit);
-    voci.set(p.id, { id: p.id, nome: p.name, usi: testo ? [testo] : [] });
+    if (!p) continue;
+    const voce = voci.get(p.id) ?? { id: p.id, nome: p.name, usi: [] };
+    // Se gli usi scritti a mano non dicono niente, resta la dose vera.
+    const dose = quantoServe(r.quantity, r.unit);
+    if (voce.usi.length === 0 && dose) voce.usi.push(dose);
+    if (r.prep_note) voce.nota = r.prep_note;
+    voci.set(p.id, voce);
   }
   return [...voci.values()];
 }

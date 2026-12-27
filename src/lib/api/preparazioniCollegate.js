@@ -15,7 +15,7 @@ export async function listComponenti(recipeId) {
   return esito(
     await supabase
       .from("recipe_ingredients")
-      .select("quantity, unit, component:component_recipe_id(id, name)")
+      .select("quantity, unit, prep_note, component:component_recipe_id(id, name)")
       .eq("recipe_id", recipeId)
       .not("component_recipe_id", "is", null)
   );

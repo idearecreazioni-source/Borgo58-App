@@ -9,7 +9,7 @@ import { quantitaDalCampo } from "../lib/calcoli/bozzeRicetta";
 const campo = "tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 text-b58-charcoal";
 const VUOTO = { preparazione_id: "", quantita: "", unita: "g", uso: "" };
 
-export default function CollegaPreparazioni({ recipeId, preparazioni, unita }) {
+export default function CollegaPreparazioni({ recipeId, preparazioni, unita, onCambiato }) {
   const [collegate, setCollegate] = useState([]);
   const [form, setForm] = useState(VUOTO);
   const [errore, setErrore] = useState("");
@@ -29,6 +29,7 @@ export default function CollegaPreparazioni({ recipeId, preparazioni, unita }) {
     try {
       await gesto();
       await rileggi();
+      await onCambiato?.();
     } catch (e) {
       setErrore(e.message);
     } finally {

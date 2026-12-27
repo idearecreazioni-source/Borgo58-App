@@ -69,7 +69,7 @@ vi.mock("../../src/lib/api/recipeIngredients", () => ({
     return {};
   }),
   getRecipeRowCosts: () => Promise.resolve({}),
-  getCostoParziale: () => Promise.resolve([]),
+  getCostoParziale: () => Promise.resolve({ senzaStima: [], nonContate: [] }),
   listRecipeIngredients: vi.fn(async () => finto.righe),
   removeRecipeIngredient: vi.fn(),
   updateRecipeIngredient: vi.fn(),

@@ -61,6 +61,7 @@ function Riquadro({ voce, strada }) {
           {voce.usi.length > 0 && (
             <span className="block testo-sala text-b58-charcoal-soft">{voce.usi.join(" · ")}</span>
           )}
+          {voce.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{voce.nota}</span>}
         </span>
       </button>
 
@@ -125,7 +126,7 @@ function Riquadro({ voce, strada }) {
   );
 }
 
-export default function PreparazioniApribili({ recipeId, onCollegate }) {
+export default function PreparazioniApribili({ recipeId }) {
   const [voci, setVoci] = useState([]);
   const [errore, setErrore] = useState("");
 
@@ -137,17 +138,11 @@ export default function PreparazioniApribili({ recipeId, onCollegate }) {
       .then(([componenti, collegate]) => {
         if (annullato) return;
         setVoci(raggruppaPreparazioni(componenti, collegate));
-        // Collegate solo per cucinare: il costo del piatto non le conta.
-        const contate = new Set(componenti.map((r) => r.component?.id));
-        onCollegate?.([
-          ...new Set(collegate.filter((c) => !contate.has(c.preparazione?.id)).map((c) => c.preparazione?.name)),
-        ]);
       })
       .catch((e) => !annullato && setErrore(e.message));
     return () => {
       annullato = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipeId]);
 
   if (!errore && voci.length === 0) return null;

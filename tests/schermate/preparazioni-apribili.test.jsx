@@ -38,8 +38,7 @@ beforeEach(() => {
 
 describe("preparazioni che si aprono nella scheda", () => {
   it("una sola voce per la preparazione usata due volte, e un tocco mostra ingredienti e passi", async () => {
-    const avvisa = vi.fn();
-    render(<PreparazioniApribili recipeId="piatto" onCollegate={avvisa} />);
+    render(<PreparazioniApribili recipeId="piatto" />);
     const tasto = await screen.findByRole("button", { name: /Fonduta/ });
     expect(tasto.textContent).toContain("80 g per mantecare · filo finale");
     expect(screen.queryByText("Panna")).toBeNull();
@@ -47,11 +46,13 @@ describe("preparazioni che si aprono nella scheda", () => {
     expect(await screen.findByText("Castelmagno")).toBeTruthy();
     expect(screen.getByText("Scaldare la panna.")).toBeTruthy();
     expect(screen.getByText("Resa 1 kg")).toBeTruthy();
-    expect(avvisa).toHaveBeenLastCalledWith(["Fonduta"]);
   });
 
-  it("chi è già ingrediente vero non è «non contata», e compare una volta", () => {
-    const voci = raggruppaPreparazioni([{ component: fonduta, quantity: 100, unit: "g" }], []);
-    expect(voci).toEqual([{ id: "f", nome: "Fonduta", usi: ["100 g"] }]);
+  it("la dose vera e la sua nota restano anche se il collegamento non dice niente", () => {
+    const voci = raggruppaPreparazioni(
+      [{ component: fonduta, quantity: 100, unit: "g", prep_note: "tiepida" }],
+      [{ preparazione: fonduta, quantita: null, unita: null, uso: null }]
+    );
+    expect(voci).toEqual([{ id: "f", nome: "Fonduta", usi: ["100 g"], nota: "tiepida" }]);
   });
 });

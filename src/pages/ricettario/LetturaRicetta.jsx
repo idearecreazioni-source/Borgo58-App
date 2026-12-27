@@ -4,7 +4,6 @@ import { ALLERGENS, RECIPE_CATEGORIES, STEP_PHASES, labelFor, formatEUR } from "
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 import Didascalia from "../../components/Didascalia";
 import PreparazioniApribili from "../../components/PreparazioniApribili";
-import { useState } from "react";
 
 // LA RICETTA DA LEGGERE — 25/10/2026.
 //
@@ -42,6 +41,7 @@ export default function LetturaRicetta({
   righe,
   daCollegare,
   senzaStima = [],
+  nonContate = [],
   steps,
   videos,
   allergens,
@@ -57,8 +57,6 @@ export default function LetturaRicetta({
   onAllergeniArchivio,
 }) {
   const parziale = daCollegare.length > 0;
-  // Preparazioni collegate solo per cucinare: il costo non le conta.
-  const [nonContate, setNonContate] = useState([]);
   const perPorzione = isComponente ? null : cost?.food_cost_portion;
 
   return (
@@ -127,7 +125,7 @@ export default function LetturaRicetta({
         {recipe.menu_description && <p className="mt-3 text-b58-charcoal-soft">{recipe.menu_description}</p>}
       </header>
 
-      {!isSelezione && <PreparazioniApribili recipeId={recipe.id} onCollegate={setNonContate} />}
+      {!isSelezione && <PreparazioniApribili recipeId={recipe.id} />}
 
       <Scheda titolo={isSelezione ? "Finger" : "Ingredienti"}>
         {righe.length === 0 && daCollegare.length === 0 && (
