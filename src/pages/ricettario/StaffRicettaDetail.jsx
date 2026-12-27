@@ -6,6 +6,7 @@ import { listRecipeIngredientsDisplay } from "../../lib/api/recipeIngredients";
 import { listRecipeVideos } from "../../lib/api/recipeVideos";
 import { listDaCollegare } from "../../lib/api/ricettaDaCollegare";
 import PrintButton from "../../components/PrintButton";
+import PreparazioniApribili from "../../components/PreparazioniApribili";
 import {
   ALLERGENS,
   COOKING_TECHNIQUES,
@@ -125,6 +126,8 @@ export default function StaffRicettaDetail() {
           <p className="testo-sala text-b58-charcoal-soft mt-3">⏱ {totalPrepMin} min totali</p>
         )}
       </div>
+
+      <PreparazioniApribili recipeId={recipe.id} />
 
       {/* Ingredienti (senza prezzi) */}
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mb-6">
