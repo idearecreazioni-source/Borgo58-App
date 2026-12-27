@@ -64,7 +64,23 @@ export function raggruppaPreparazioni(componenti = [], collegate = [], fattore =
     if (r.prep_note) voce.nota = r.prep_note;
     voci.set(p.id, voce);
   }
-  for (const [id, dosi] of vere) voci.get(id).dosi = dosi;
+  for (const [id, dosi] of vere) {
+    const voce = voci.get(id);
+    // Usi scritti a mano che non tornano col totale vero: si dice il totale,
+    // perché è su quello che si fanno i conti.
+    const unita = dosi[0].unita;
+    const somma = (elenco) =>
+      elenco.reduce((t, d) => {
+        const q = d.quantita > 0 ? converti(Number(d.quantita), d.unita, unita) : null;
+        return t == null || q == null ? null : t + q;
+      }, 0);
+    const aMano = somma((voce.dosi ?? []).filter((d) => d.quantita != null));
+    const vero = somma(dosi);
+    if (aMano > 0 && vero > 0 && Math.abs(aMano - vero) > vero * 0.005) {
+      voce.usi.push(`in tutto ${quantoServe(Number(vero.toPrecision(4)), unita)}`);
+    }
+    voce.dosi = dosi;
+  }
   return [...voci.values()];
 }
 

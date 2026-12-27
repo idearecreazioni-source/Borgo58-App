@@ -72,6 +72,7 @@ describe("preparazioni che si aprono nella scheda", () => {
       [{ preparazione: fonduta, quantita: 250, unita: "g", uso: "per mantecare" }]
     );
     expect(voce.dosi).toEqual([{ quantita: 400, unita: "g" }]);
+    expect(voce.usi).toEqual(["250 g per mantecare", "in tutto 400 g"]);
   });
 
   it("la dose vera e la sua nota restano anche se il collegamento non dice niente", () => {
