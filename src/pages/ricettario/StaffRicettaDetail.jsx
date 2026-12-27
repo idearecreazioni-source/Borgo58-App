@@ -8,11 +8,12 @@ import { listDaCollegare } from "../../lib/api/ricettaDaCollegare";
 import PrintButton from "../../components/PrintButton";
 import PreparazioniApribili from "../../components/PreparazioniApribili";
 import Moltiplicatore from "../../components/Moltiplicatore";
-import { scala } from "../../lib/calcoli/moltiplicatore";
+import { numeroDose, scala } from "../../lib/calcoli/moltiplicatore";
 import {
   ALLERGENS,
   COOKING_TECHNIQUES,
   RECIPE_CATEGORIES,
+  eComponente,
   SEASONS,
   STEP_PHASES,
   VIDEO_PLATFORMS,
@@ -40,6 +41,7 @@ export default function StaffRicettaDetail() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setMolti({ id, f: 1 });
     Promise.all([
       getRecipe(id),
       listRecipeIngredientsDisplay(id),
@@ -136,9 +138,9 @@ export default function StaffRicettaDetail() {
         fattore={fattore}
         onFattore={(f) => setMolti({ id, f })}
         scelte={[
-          recipe.recipe_type !== "preparazione" &&
+          !eComponente(recipe.recipe_type) &&
             recipe.portions_yield > 0 && { id: "porzioni", etichetta: "Porzioni", base: recipe.portions_yield },
-          recipe.recipe_type === "preparazione" &&
+          eComponente(recipe.recipe_type) &&
             recipe.yield_quantity > 0 && { id: "resa", etichetta: "Resa", base: recipe.yield_quantity, unita: recipe.yield_unit },
           ...ingredients.map(
             (ri) =>
@@ -179,7 +181,7 @@ export default function StaffRicettaDetail() {
                       )}
                     </td>
                     <td className="py-2 text-b58-charcoal-soft">
-                      {typeof ri.quantity === "string" ? ri.quantity : scala(ri.quantity, fattore)} {ri.unit}
+                      {typeof ri.quantity === "string" ? ri.quantity : numeroDose(scala(ri.quantity, fattore))} {ri.unit}
                     </td>
                   </tr>
                 ))}

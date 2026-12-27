@@ -1,7 +1,7 @@
 import { rigaOriginale, soloQuantoBasta } from "./bozzeRicetta";
 import { scala } from "./moltiplicatore";
 
-const numero = (n) => Number(n).toLocaleString("it-IT", { maximumFractionDigits: 3 });
+const numero = (n) => Number(n).toLocaleString("it-IT", { maximumFractionDigits: 6 });
 export const quantoServe = (q, u) => (q == null ? null : [numero(q), u].filter(Boolean).join(" "));
 
 /**

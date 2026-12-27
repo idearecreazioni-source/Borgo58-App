@@ -37,6 +37,13 @@ describe("moltiplicatore delle dosi", () => {
     expect(fattoreDa("abc", 10)).toBeNull();
     expect(fattoreDa("5", null)).toBeNull();
     expect(fattoreDa("1.500", 750)).toBe(2);
+    // Con lo zero davanti è un decimale, non cinquecento.
+    expect(fattoreDa("0.500", 0.5)).toBe(1);
+    // Le dosi piccole non diventano zero.
+    expect(scala(0.005, 0.1)).toBe(0.0005);
+    expect(ingredientiDiCucina([], [{ id: "z", nome: "Zafferano", quantita: 0.004, unita: "kg" }], 0.1)[0].quanto).toBe(
+      "0,0004 kg"
+    );
     expect(fattoreDa("1,5", 1)).toBe(1.5);
   });
 

@@ -107,7 +107,7 @@ function Riquadro({ voce, strada, fattoreSopra }) {
           )}
           {(fattore !== 1 || staccato) && (
             <span className="block testo-sala font-medium text-b58-ambra-dark-testo">
-              ×{numeroDose(Number(fattore.toPrecision(3)))}
+              Ricetta intera ×{numeroDose(Number(fattore.toPrecision(3)))}
               {staccato ? " · staccata dal piatto" : ""}
             </span>
           )}

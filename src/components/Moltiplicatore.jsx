@@ -78,7 +78,8 @@ export default function Moltiplicatore({ scelte, fattore, onFattore }) {
             Torna a ×1
           </button>
           <p className="w-full testo-sala text-b58-terracotta-dark-testo">
-            Le dosi scritte dentro i passaggi non cambiano. Tempi, temperature e «q.b.» restano uguali.
+            Le dosi scritte nei passaggi, nelle note e nell&apos;«originale» non cambiano. Tempi, temperature e «q.b.»
+            restano uguali.
           </p>
         </div>
       )}

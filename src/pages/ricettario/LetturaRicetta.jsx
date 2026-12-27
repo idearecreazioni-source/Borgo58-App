@@ -28,7 +28,7 @@ const COLORE_FASE = {
   impiattamento: "bg-b58-gold/20 text-b58-gold-dark-testo",
 };
 
-const numero = (n) => Number(n).toLocaleString("it-IT", { maximumFractionDigits: 3 });
+const numero = (n) => Number(n).toLocaleString("it-IT", { maximumFractionDigits: 6 });
 const quanto = (q, u) => (q == null ? null : [numero(q), u].filter(Boolean).join(" "));
 
 const chip = "rounded-full px-3 py-0.5 testo-sala";
