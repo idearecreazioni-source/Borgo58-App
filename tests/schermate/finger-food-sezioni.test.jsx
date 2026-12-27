@@ -31,6 +31,7 @@ vi.mock("../../src/lib/api/menus", () => ({
   listMenus: () => Promise.resolve([{ id: "m1", name: "Carta", is_active: true }]),
   getMenu: () => Promise.resolve({ id: "m1", name: "Carta", is_active: true }),
   listMenuItemsFull: () => Promise.resolve(structuredClone(VOCI)),
+  listRicetteIncomplete: vi.fn().mockResolvedValue(new Set()),
   listIngredientiDelMenu: vuoto,
   simulaPrezzoIngrediente: vuoto,
   addMenuItem: vi.fn(),

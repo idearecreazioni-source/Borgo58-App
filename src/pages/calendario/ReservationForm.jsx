@@ -13,7 +13,7 @@ import {
   annullaTrattenutaCaparra,
   updateReservation,
 } from "../../lib/api/reservations";
-import { listMenus } from "../../lib/api/menus";
+import { listMenus, piattiIncompletiDelMenu } from "../../lib/api/menus";
 import { trattativeDelGiorno } from "../../lib/api/preventivi";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import { NON_LETTO, nonLetto } from "../../lib/calcoli/letture";
@@ -101,6 +101,7 @@ export default function ReservationForm() {
   const [error, setError] = useState("");
 
   const [needs, setNeeds] = useState(null);
+  const [nonContati, setNonContati] = useState([]);
   const [loadingNeeds, setLoadingNeeds] = useState(false);
   const [trattative, setTrattative] = useState([]);
 
@@ -177,7 +178,12 @@ export default function ReservationForm() {
     setLoadingNeeds(true);
     setError("");
     try {
-      setNeeds(await fabbisognoEvento(form.event_menu_id, Number(form.party_size)));
+      const [fabbisogno, parziali] = await Promise.all([
+        fabbisognoEvento(form.event_menu_id, Number(form.party_size)),
+        piattiIncompletiDelMenu(form.event_menu_id),
+      ]);
+      setNeeds(fabbisogno);
+      setNonContati(parziali);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -650,10 +656,18 @@ export default function ReservationForm() {
               quando il piatto viene servito.
             </Didascalia>
           </p>
+          {needs && nonContati.length > 0 && (
+            <p className="testo-sala-grande text-b58-terracotta-dark-testo bg-b58-terracotta/10 rounded-lg px-3 py-2 mb-4">
+              <strong>Il conto è incompleto</strong>: questi piatti hanno ingredienti non collegati al
+              magazzino, che qui sotto mancano: {nonContati.join(", ")}.
+            </p>
+          )}
           {needs && (
             needs.length === 0 ? (
               <p className="testo-sala-grande text-b58-charcoal-soft">
-                Il menu selezionato non ha ancora ricette con ingredienti.
+                {nonContati.length > 0
+                  ? "Non c'è niente da contare finché il magazzino non è collegato."
+                  : "Il menu selezionato non ha ancora ricette con ingredienti."}
               </p>
             ) : (
               <>
