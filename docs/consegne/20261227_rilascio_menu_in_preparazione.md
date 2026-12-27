@@ -8,7 +8,7 @@ Autorizzato da Alessio per iscritto il 27/12 («Sì rilascia»).
 - Nei menu non attivi entrano anche i piatti non collegati al magazzino, col costo dichiarato incompleto (PR #600).
 
 ## Migrazioni
-20261227000001, 000002, 000003. Nessuna funzione online.
+20261227000001, 20261227000002, 20261227000003. Nessuna funzione online.
 
 ## Limiti dichiarati
 - La scheda con le preparazioni che si aprono non c'è ancora.
