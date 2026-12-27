@@ -63,12 +63,21 @@ function quantitaLeggibile(r) {
   return null;
 }
 
+const eQb = (parte) => /^q\.b\.$/i.test(parte.trim());
+
 /** La nota senza «q.b.», che è già scritto nella colonna della quantità. */
 const notaSenzaQb = (nota) =>
   (nota ?? "")
     .split(" · ")
-    .filter((p) => !/^q\.b\.$/i.test(p.trim()))
+    .filter((p) => !eQb(p))
     .join(" · ") || null;
+
+/**
+ * La nota scritta a mano, col «q.b.» che il campo non mostra rimesso davanti:
+ * per certe righe importate è l'UNICO posto in cui è detto.
+ */
+const notaDaSalvare = (vecchia, nuova) =>
+  [...(vecchia ?? "").split(" · ").filter(eQb), ...nuova.split(" · ").filter((p) => p && !eQb(p))].join(" · ") || null;
 
 // I campi in posto: bordo leggero, sfondo chiaro, si vede che si scrive lì.
 const campo = "tocco-riga w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 text-b58-charcoal";
@@ -361,7 +370,7 @@ export default function SchedaBozza({
                       etichetta={`Nota di ${r.nome}`}
                       placeholder="nota"
                       className={campo}
-                      onSave={(t) => azioni.ingrediente(r, { nota: t || null })}
+                      onSave={(t) => azioni.ingrediente(r, { nota: notaDaSalvare(r.nota, t) })}
                     />
                   </div>
                   {rigaOriginale(r) ? (

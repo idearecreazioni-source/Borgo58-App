@@ -195,6 +195,22 @@ describe("una schermata sola: si legge e si corregge in posto (11/10/2026)", () 
     await waitFor(() => expect(api.aggiornaIngredienteBozza).toHaveBeenCalledWith("r1", { nota: "a dadini" }));
   });
 
+  it("🔴 correggendo la nota il «q.b.» nascosto resta", async () => {
+    api.getBozzaRicetta.mockResolvedValue({
+      ...completa(),
+      ingredienti: [{ ...RIGA, quantita: null, unita: null, nota: "q.b. · per la gelatina" }],
+    });
+    api.aggiornaIngredienteBozza.mockResolvedValue({});
+    mostra();
+    const nota = await screen.findByRole("textbox", { name: "Nota di guanciale" });
+    expect(nota.value).toBe("per la gelatina");
+    fireEvent.change(nota, { target: { value: "per la finitura" } });
+    fireEvent.blur(nota);
+    await waitFor(() =>
+      expect(api.aggiornaIngredienteBozza).toHaveBeenCalledWith("r1", { nota: "q.b. · per la finitura" })
+    );
+  });
+
   it("in cucina ogni ingrediente offre il collegamento al magazzino", async () => {
     api.getBozzaRicetta.mockResolvedValue(completa());
     mostra();
