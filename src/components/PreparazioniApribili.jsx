@@ -4,6 +4,7 @@ import { listRecipeIngredientsDisplay } from "../lib/api/recipeIngredients";
 import { listDaCollegare } from "../lib/api/ricettaDaCollegare";
 import { listRecipeSteps } from "../lib/api/recipeSteps";
 import { ingredientiDiCucina, quantoServe, raggruppaPreparazioni } from "../lib/calcoli/preparazioni";
+import { fattoreDa, numeroDose, scala } from "../lib/calcoli/moltiplicatore";
 
 // LE PREPARAZIONI CHE SI APRONO DENTRO IL PIATTO (27/12/2026, richiesta di
 // Alessio: «averle a portata di mano quando cucino»). Un tocco apre il
@@ -18,15 +19,56 @@ async function leggiPreparazione(id) {
     listComponenti(id),
     listCollegate(id),
   ]);
-  return {
-    resa: quantoServe(resa?.yield_quantity, resa?.yield_unit),
-    ingredienti: ingredientiDiCucina(righe, daCollegare),
-    passi,
-    dentro: raggruppaPreparazioni(componenti, collegate),
-  };
+  return { resa, righe, daCollegare, passi, componenti, collegate };
 }
 
-function Riquadro({ voce, strada }) {
+// «Staccare» una preparazione: farne di più (o di meno) senza toccare il piatto.
+function Stacca({ nome, resa, fattore, staccato, onStacca }) {
+  const [scritto, setScritto] = useState("");
+  const base = Number(resa?.yield_quantity) > 0 ? Number(resa.yield_quantity) : 1;
+  const daResa = Number(resa?.yield_quantity) > 0;
+  if (!staccato) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setScritto("");
+          onStacca(fattore);
+        }}
+        className="tocco-bottone testo-sala text-b58-charcoal underline print:hidden"
+      >
+        Fanne una quantità diversa
+      </button>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 print:hidden">
+      <label className="flex items-center gap-2 testo-sala text-b58-charcoal">
+        {daResa ? "Ne voglio" : "Quante volte (×)"}
+        <input
+          aria-label={`Quanto ne vuoi di ${nome}`}
+          inputMode="decimal"
+          value={scritto}
+          placeholder={numeroDose(Number((base * fattore).toPrecision(4))).replace(/\./g, "")}
+          onChange={(e) => {
+            setScritto(e.target.value);
+            const f = fattoreDa(e.target.value, base);
+            if (f) onStacca(f);
+          }}
+          className="tocco-campo w-24 rounded-lg border border-b58-charcoal/15 bg-b58-parchment px-3 py-2 text-right text-b58-charcoal"
+        />
+        {daResa && resa.yield_unit}
+      </label>
+      <button type="button" onClick={() => onStacca(null)} className="tocco-bottone testo-sala text-b58-charcoal underline">
+        Segui di nuovo il piatto
+      </button>
+    </div>
+  );
+}
+
+function Riquadro({ voce, strada, fattoreSopra }) {
+  const [staccato, setStaccato] = useState(null);
+  const fattore = staccato ?? fattoreSopra;
   const [aperto, setAperto] = useState(false);
   const [dati, setDati] = useState(null);
   const [errore, setErrore] = useState("");
@@ -45,6 +87,8 @@ function Riquadro({ voce, strada }) {
 
   // Una preparazione che contiene se stessa non si riapre all'infinito.
   const giro = strada.includes(voce.id);
+  const ingredienti = dati ? ingredientiDiCucina(dati.righe, dati.daCollegare, fattore) : [];
+  const dentro = dati ? raggruppaPreparazioni(dati.componenti, dati.collegate, fattore) : [];
 
   return (
     <li className="rounded-lg border border-b58-charcoal/15 bg-b58-campo">
@@ -61,6 +105,12 @@ function Riquadro({ voce, strada }) {
           {voce.usi.length > 0 && (
             <span className="block testo-sala text-b58-charcoal-soft">{voce.usi.join(" · ")}</span>
           )}
+          {(fattore !== 1 || staccato) && (
+            <span className="block testo-sala font-medium text-b58-ambra-dark-testo">
+              Ricetta intera ×{numeroDose(Number(fattore.toPrecision(3)))}
+              {staccato ? " · staccata dal piatto" : ""}
+            </span>
+          )}
           {voce.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{voce.nota}</span>}
         </span>
       </button>
@@ -71,16 +121,27 @@ function Riquadro({ voce, strada }) {
           {!dati && !errore && <p className="testo-sala text-b58-charcoal-soft">Caricamento…</p>}
           {dati && (
             <>
-              {dati.resa && <p className="testo-sala text-b58-charcoal-soft">Resa {dati.resa}</p>}
-              {dati.dentro.length > 0 && (
+              {dati.resa?.yield_quantity != null && (
+                <p className="testo-sala text-b58-charcoal-soft">
+                  Resa {quantoServe(scala(dati.resa.yield_quantity, fattore), dati.resa.yield_unit)}
+                </p>
+              )}
+              <Stacca
+                nome={voce.nome}
+                resa={dati.resa}
+                fattore={fattore}
+                staccato={staccato !== null}
+                onStacca={setStaccato}
+              />
+              {dentro.length > 0 && (
                 <ul className="my-2 space-y-2">
-                  {dati.dentro.map((v) => (
-                    <Riquadro key={v.id} voce={v} strada={[...strada, voce.id]} />
+                  {dentro.map((v) => (
+                    <Riquadro key={v.id} voce={v} strada={[...strada, voce.id]} fattoreSopra={fattore} />
                   ))}
                 </ul>
               )}
               <ul className="divide-y divide-b58-charcoal/10">
-                {dati.ingredienti.map((r) => (
+                {ingredienti.map((r) => (
                   <li key={r.chiave} className="grid grid-cols-[6.5rem_1fr] gap-3 py-1.5">
                     <span className="text-right font-medium tabular-nums text-b58-charcoal">{r.quanto}</span>
                     <span className="text-b58-charcoal">
@@ -90,7 +151,7 @@ function Riquadro({ voce, strada }) {
                   </li>
                 ))}
               </ul>
-              {dati.ingredienti.length === 0 && dati.dentro.length === 0 && (
+              {ingredienti.length === 0 && dentro.length === 0 && (
                 <p className="testo-sala text-b58-charcoal-soft">Nessun ingrediente.</p>
               )}
               {dati.passi.length > 0 && (
@@ -126,24 +187,26 @@ function Riquadro({ voce, strada }) {
   );
 }
 
-export default function PreparazioniApribili({ recipeId }) {
-  const [voci, setVoci] = useState([]);
+export default function PreparazioniApribili({ recipeId, fattore = 1 }) {
+  const [letto, setLetto] = useState({ componenti: [], collegate: [] });
   const [errore, setErrore] = useState("");
 
   useEffect(() => {
     let annullato = false;
-    setVoci([]);
+    setLetto({ componenti: [], collegate: [] });
     setErrore("");
     Promise.all([listComponenti(recipeId), listCollegate(recipeId)])
       .then(([componenti, collegate]) => {
         if (annullato) return;
-        setVoci(raggruppaPreparazioni(componenti, collegate));
+        setLetto({ componenti, collegate });
       })
       .catch((e) => !annullato && setErrore(e.message));
     return () => {
       annullato = true;
     };
   }, [recipeId]);
+
+  const voci = raggruppaPreparazioni(letto.componenti, letto.collegate, fattore);
 
   if (!errore && voci.length === 0) return null;
 
@@ -153,7 +216,7 @@ export default function PreparazioniApribili({ recipeId }) {
       {errore && <p className="testo-sala text-b58-terracotta-dark-testo">Non riesco a leggerle: {errore}</p>}
       <ul className="space-y-2">
         {voci.map((v) => (
-          <Riquadro key={v.id} voce={v} strada={[recipeId]} />
+          <Riquadro key={v.id} voce={v} strada={[recipeId]} fattoreSopra={fattore} />
         ))}
       </ul>
     </section>
