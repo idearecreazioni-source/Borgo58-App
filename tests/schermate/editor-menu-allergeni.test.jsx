@@ -24,6 +24,7 @@ const finte = { menu: vi.fn(), piatti: vi.fn(), allergeni: vi.fn() };
 vi.mock("../../src/lib/api/menus", () => ({
   listMenus: (...a) => finte.menu(...a),
   listMenuItemsFull: (...a) => finte.piatti(...a),
+  listRicetteIncomplete: vi.fn().mockResolvedValue(new Set()),
 }));
 vi.mock("../../src/lib/api/dailyMenu", () => ({
   listAllergensForRecipes: (...a) => finte.allergeni(...a),

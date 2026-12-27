@@ -6,6 +6,7 @@ import {
   getMenu,
   listIngredientiDelMenu,
   listMenuItemsFull,
+  listRicetteIncomplete,
   removeMenuItem,
   setActiveMenu,
   simulaPrezzoIngrediente,
@@ -55,11 +56,28 @@ export default function MenuDetail() {
   // caricano più: servivano solo alla copia della formula del food cost
   // che stava qui dentro. Il simulatore ora chiede al database, che le
   // legge da sé — due giri in meno e una formula in meno.
+  // 27/12/2026: un piatto col magazzino non collegato ha un costo che non
+  // dice tutto. Si toglie QUI, una volta sola: medie, margini e simulatore
+  // non vedono numeri parziali.
+  const [incomplete, setIncomplete] = useState(() => new Set());
+
   const load = async () => {
     const m = await getMenu(id);
     const its = await listMenuItemsFull(id);
+    const parziali = await listRicetteIncomplete();
     setMenu(m);
-    setItems(its);
+    setIncomplete(parziali);
+    setItems(
+      its.map((i) =>
+        parziali.has(i.recipe_id)
+          ? {
+              ...i,
+              incompleto: true,
+              economics: { ...i.economics, food_cost_portion: null, food_cost_pct: null, gross_margin: null },
+            }
+          : i
+      )
+    );
   };
 
   useEffect(() => {
@@ -230,7 +248,7 @@ export default function MenuDetail() {
   const targetPriceResult = useMemo(() => {
     if (simMode !== "prezzo_target" || !simTargetItemId) return null;
     const item = items.find((i) => i.id === simTargetItemId);
-    if (!item?.economics) return null;
+    if (!item?.economics || item.incompleto) return null;
     const target = Number(simTargetPct);
     if (!target) return null;
     return {
@@ -420,6 +438,14 @@ export default function MenuDetail() {
             </p>
           )}
         </div>
+      )}
+
+      {items.some((i) => i.incompleto) && (
+        <p className="testo-sala-grande text-b58-charcoal bg-b58-gold/15 ring-1 ring-b58-gold-dark/30 rounded-xl px-4 py-3 mb-6">
+          <strong>Costo incompleto</strong>, fuori dalle medie e dai margini:{" "}
+          {items.filter((i) => i.incompleto).map((i) => i.recipe.name).join(", ")}. Il magazzino non è
+          ancora collegato: va fatto prima di rendere attivo il menu.
+        </p>
       )}
 
       {/* 🔴 LE VOCI CHE NESSUNA SEZIONE MOSTRA (12/09/2026). Un finger food
@@ -709,7 +735,9 @@ export default function MenuDetail() {
                       </tr>
                     </thead>
                     <tbody>
-                      {priceSimResults.map((r) => (
+                      {priceSimResults
+                        .filter((r) => !items.some((i) => i.id === r.menu_item_id && i.incompleto))
+                        .map((r) => (
                         <tr key={r.menu_item_id} className="border-b border-b58-charcoal/5 last:border-0">
                           <td className="py-2 text-b58-charcoal">
                             {r.piatto}
@@ -755,7 +783,7 @@ export default function MenuDetail() {
                 className={inputClass}
               >
                 <option value="">Piatto da sostituire…</option>
-                {items.map((i) => (
+                {items.filter((i) => !i.incompleto).map((i) => (
                   <option key={i.id} value={i.id}>{i.recipe.name}</option>
                 ))}
               </select>
@@ -767,6 +795,7 @@ export default function MenuDetail() {
               >
                 <option value="">Con quale ricetta…</option>
                 {allRecipes
+                  .filter((r) => !incomplete.has(r.id))
                   .filter((r) => {
                     const current = items.find((i) => i.id === simSwapItemId);
                     // Stesso criterio: si simula uno scambio con qualcosa
@@ -888,7 +917,7 @@ const VOCI = [
   {
     chiave: "food_cost",
     titolo: "Food cost",
-    mostra: (item) => formatEUR(item.economics?.food_cost_portion),
+    mostra: (item) => (item.incompleto ? "incompleto" : formatEUR(item.economics?.food_cost_portion)),
     classe: () => "text-b58-charcoal-soft",
   },
   {
@@ -917,7 +946,7 @@ const VOCI = [
   {
     chiave: "margine",
     titolo: "Margine",
-    mostra: (item) => formatEUR(item.economics?.gross_margin),
+    mostra: (item) => (item.incompleto ? "—" : formatEUR(item.economics?.gross_margin)),
     classe: () => "text-b58-charcoal",
   },
 ];
