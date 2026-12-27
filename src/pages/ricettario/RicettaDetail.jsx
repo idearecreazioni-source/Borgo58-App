@@ -40,7 +40,7 @@ import {
 import { perchePuoNonAndareInCarta, senzaFoodCost } from "../../lib/calcoli/inCarta";
 import { percheNonEntraNelMenu } from "../../lib/calcoli/sezioniMenu";
 import { useAuth } from "../../context/AuthContext";
-import { addMenuItem, listMenus, menuDellaRicetta, removeMenuItem } from "../../lib/api/menus";
+import { addMenuItem, listRicetteIncomplete, listMenus, menuDellaRicetta, removeMenuItem } from "../../lib/api/menus";
 import { addRecipeVideo, listRecipeVideos, removeRecipeVideo } from "../../lib/api/recipeVideos";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
 import ElencoAdattivo from "../../components/ElencoAdattivo";
@@ -685,6 +685,11 @@ export default function RicettaDetail() {
     try {
       if (m.voce) {
         await removeMenuItem(m.voce.id);
+      } else if ((await listRicetteIncomplete()).has(id)) {
+        // 27/12/2026: il costo è parziale (magazzino non collegato) e non
+        // può diventare il prezzo: si va nel menu a scriverlo.
+        navigate(`/ricettario/menu/${m.id}?aggiungi=${id}`);
+        return;
       } else {
         // ⚠️ Il prezzo nasce VUOTO e non a zero: 0,00 non è «gratis», è
         // «non prezzato» — è la lezione delle piccolezze del 16/08. Ma

@@ -665,7 +665,9 @@ export default function ReservationForm() {
           {needs && (
             needs.length === 0 ? (
               <p className="testo-sala-grande text-b58-charcoal-soft">
-                Il menu selezionato non ha ancora ricette con ingredienti.
+                {nonContati.length > 0
+                  ? "Non c'è niente da contare finché il magazzino non è collegato."
+                  : "Il menu selezionato non ha ancora ricette con ingredienti."}
               </p>
             ) : (
               <>

@@ -719,9 +719,9 @@ export default function MenuDetail() {
             </div>
 
             {priceSimResults && (
-              priceSimResults.length === 0 ? (
+              priceSimResults.every((r) => items.some((i) => i.id === r.menu_item_id && i.incompleto)) ? (
                 <p className="testo-sala-grande text-b58-charcoal-soft">
-                  Questo ingrediente non è usato in nessuna ricetta del menu.
+                  Questo ingrediente non è usato in nessun piatto del menu col costo completo.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
