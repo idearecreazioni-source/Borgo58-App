@@ -20,7 +20,7 @@ vi.mock("../../src/lib/api/recipeSteps", () => ({
 
 import * as api from "../../src/lib/api/preparazioniCollegate";
 import PreparazioniApribili from "../../src/components/PreparazioniApribili";
-import { raggruppaPreparazioni } from "../../src/lib/calcoli/preparazioni";
+import { fattoreDaQuelloCheServe, raggruppaPreparazioni } from "../../src/lib/calcoli/preparazioni";
 
 const fonduta = { id: "f", name: "Fonduta" };
 
@@ -45,7 +45,33 @@ describe("preparazioni che si aprono nella scheda", () => {
     fireEvent.click(tasto);
     expect(await screen.findByText("Castelmagno")).toBeTruthy();
     expect(screen.getByText("Scaldare la panna.")).toBeTruthy();
-    expect(screen.getByText("Resa 1 kg")).toBeTruthy();
+    // Un uso non ha quantità: non si indovina, è la ricetta intera e lo dice.
+    expect(screen.getByText("Dosi per 1 kg")).toBeTruthy();
+    expect(screen.getByText(/Non posso sapere quanto te ne serve/)).toBeTruthy();
+  });
+
+  it("la preparazione si calcola su quello che serve, convertendo g e kg", async () => {
+    api.listCollegate.mockImplementation(async (id) =>
+      id === "piatto" ? [{ id: "1", preparazione: fonduta, quantita: 500, unita: "g", uso: null }] : []
+    );
+    render(<PreparazioniApribili recipeId="piatto" fattore={3} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Fonduta/ }));
+    // Servono 1500 g, la ricetta rende 1 kg: tutto × 1,5.
+    expect(await screen.findByText("Dosi per 1,5 kg, quello che serve qui")).toBeTruthy();
+    expect(screen.getByText("300 ml")).toBeTruthy();
+    expect(screen.getByText("450 g")).toBeTruthy();
+  });
+
+  it("unità che non si confrontano: nessun calcolo indovinato", () => {
+    const resa = { yield_quantity: 1, yield_unit: "kg" };
+    expect(fattoreDaQuelloCheServe([{ quantita: 100, unita: "ml" }], resa)).toBeNull();
+    expect(fattoreDaQuelloCheServe([{ quantita: 100, unita: "g" }], resa)).toBe(0.1);
+    // L'ingrediente vero è il totale: gli usi a mano non si sommano sopra.
+    const [voce] = raggruppaPreparazioni(
+      [{ component: fonduta, quantity: 400, unit: "g" }],
+      [{ preparazione: fonduta, quantita: 250, unita: "g", uso: "per mantecare" }]
+    );
+    expect(voce.dosi).toEqual([{ quantita: 400, unita: "g" }]);
   });
 
   it("la dose vera e la sua nota restano anche se il collegamento non dice niente", () => {
@@ -53,6 +79,8 @@ describe("preparazioni che si aprono nella scheda", () => {
       [{ component: fonduta, quantity: 100, unit: "g", prep_note: "tiepida" }],
       [{ preparazione: fonduta, quantita: null, unita: null, uso: null }]
     );
-    expect(voci).toEqual([{ id: "f", nome: "Fonduta", usi: ["100 g"], nota: "tiepida" }]);
+    expect(voci).toEqual([
+      { id: "f", nome: "Fonduta", usi: ["100 g"], nota: "tiepida", dosi: [{ quantita: 100, unita: "g" }] },
+    ]);
   });
 });
