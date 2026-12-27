@@ -4,6 +4,9 @@ import { ALLERGENS, RECIPE_CATEGORIES, STEP_PHASES, labelFor, formatEUR } from "
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 import Didascalia from "../../components/Didascalia";
 import PreparazioniApribili from "../../components/PreparazioniApribili";
+import Moltiplicatore from "../../components/Moltiplicatore";
+import { scala } from "../../lib/calcoli/moltiplicatore";
+import { useState } from "react";
 
 // LA RICETTA DA LEGGERE — 25/10/2026.
 //
@@ -57,6 +60,22 @@ export default function LetturaRicetta({
   onAllergeniArchivio,
 }) {
   const parziale = daCollegare.length > 0;
+  // Il moltiplicatore vale per la ricetta aperta, e riparte da 1 sulle altre.
+  const [molti, setMolti] = useState({ id: recipe.id, f: 1 });
+  const fattore = molti.id === recipe.id ? molti.f : 1;
+  const scelte = [
+    !isComponente && recipe.portions_yield > 0 && { id: "porzioni", etichetta: "Porzioni", base: recipe.portions_yield },
+    isComponente &&
+      recipe.yield_quantity > 0 && { id: "resa", etichetta: "Resa", base: recipe.yield_quantity, unita: recipe.yield_unit },
+    ...righe.map(
+      (ri) =>
+        !ri.quanto_basta &&
+        ri.quantity > 0 && { id: ri.id, etichetta: ri.component?.name ?? ri.ingredient?.name, base: ri.quantity, unita: ri.unit }
+    ),
+    ...daCollegare.map(
+      (r) => !r.quanto_basta && r.quantita > 0 && { id: r.id, etichetta: r.nome, base: r.quantita, unita: r.unita }
+    ),
+  ].filter(Boolean);
   const perPorzione = isComponente ? null : cost?.food_cost_portion;
 
   return (
@@ -125,7 +144,12 @@ export default function LetturaRicetta({
         {recipe.menu_description && <p className="mt-3 text-b58-charcoal-soft">{recipe.menu_description}</p>}
       </header>
 
-      {!isSelezione && <PreparazioniApribili recipeId={recipe.id} />}
+      {!isSelezione && (
+        <>
+          <Moltiplicatore key={recipe.id} scelte={scelte} fattore={fattore} onFattore={(f) => setMolti({ id: recipe.id, f })} />
+          <PreparazioniApribili key={`prep-${recipe.id}`} recipeId={recipe.id} fattore={fattore} />
+        </>
+      )}
 
       <Scheda titolo={isSelezione ? "Finger" : "Ingredienti"}>
         {righe.length === 0 && daCollegare.length === 0 && (
@@ -133,7 +157,7 @@ export default function LetturaRicetta({
         )}
         <ul className="divide-y divide-b58-charcoal/10">
           {righe.map((ri) => {
-            const q = isSelezione ? null : ri.quanto_basta ? "q.b." : quanto(ri.quantity, ri.unit);
+            const q = isSelezione ? null : ri.quanto_basta ? "q.b." : quanto(scala(ri.quantity, fattore), ri.unit);
             return (
               <li key={ri.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2">
                 <span className="text-right tabular-nums font-medium text-b58-charcoal">{q ?? ""}</span>
@@ -155,7 +179,7 @@ export default function LetturaRicetta({
             );
           })}
           {daCollegare.map((r) => {
-            const q = r.quanto_basta ? "q.b." : (quanto(r.quantita, r.unita) ?? (soloQuantoBasta(r) ? "q.b." : null));
+            const q = r.quanto_basta ? "q.b." : (quanto(scala(r.quantita, fattore), r.unita) ?? (soloQuantoBasta(r) ? "q.b." : null));
             const originale = rigaOriginale(r);
             return (
               <li key={r.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2">

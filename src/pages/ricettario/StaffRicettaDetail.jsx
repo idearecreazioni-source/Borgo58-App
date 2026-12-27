@@ -7,6 +7,8 @@ import { listRecipeVideos } from "../../lib/api/recipeVideos";
 import { listDaCollegare } from "../../lib/api/ricettaDaCollegare";
 import PrintButton from "../../components/PrintButton";
 import PreparazioniApribili from "../../components/PreparazioniApribili";
+import Moltiplicatore from "../../components/Moltiplicatore";
+import { scala } from "../../lib/calcoli/moltiplicatore";
 import {
   ALLERGENS,
   COOKING_TECHNIQUES,
@@ -29,6 +31,8 @@ export default function StaffRicettaDetail() {
   const [steps, setSteps] = useState([]);
   const [allergens, setAllergens] = useState({ allergens: [], daVerificare: false, ingredienti: [], tracce: [] });
   const [videos, setVideos] = useState([]);
+  const [molti, setMolti] = useState({ id, f: 1 });
+  const fattore = molti.id === id ? molti.f : 1;
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState("");
@@ -127,7 +131,24 @@ export default function StaffRicettaDetail() {
         )}
       </div>
 
-      <PreparazioniApribili recipeId={recipe.id} />
+      <Moltiplicatore
+        key={recipe.id}
+        fattore={fattore}
+        onFattore={(f) => setMolti({ id, f })}
+        scelte={[
+          recipe.recipe_type !== "preparazione" &&
+            recipe.portions_yield > 0 && { id: "porzioni", etichetta: "Porzioni", base: recipe.portions_yield },
+          recipe.recipe_type === "preparazione" &&
+            recipe.yield_quantity > 0 && { id: "resa", etichetta: "Resa", base: recipe.yield_quantity, unita: recipe.yield_unit },
+          ...ingredients.map(
+            (ri) =>
+              typeof ri.quantity !== "string" &&
+              ri.quantity > 0 && { id: ri.recipe_ingredient_id, etichetta: ri.ingredient_name, base: ri.quantity, unita: ri.unit }
+          ),
+        ].filter(Boolean)}
+      />
+
+      <PreparazioniApribili key={`prep-${recipe.id}`} recipeId={recipe.id} fattore={fattore} />
 
       {/* Ingredienti (senza prezzi) */}
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mb-6">
@@ -158,7 +179,7 @@ export default function StaffRicettaDetail() {
                       )}
                     </td>
                     <td className="py-2 text-b58-charcoal-soft">
-                      {ri.quantity} {ri.unit}
+                      {typeof ri.quantity === "string" ? ri.quantity : scala(ri.quantity, fattore)} {ri.unit}
                     </td>
                   </tr>
                 ))}
