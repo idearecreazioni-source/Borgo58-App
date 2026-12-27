@@ -75,6 +75,7 @@ import {
 import Didascalia from "../../components/Didascalia";
 import TastoQb from "../../components/TastoQb";
 import IngredientiDaCollegare from "../../components/IngredientiDaCollegare";
+import CollegaPreparazioni from "../../components/CollegaPreparazioni";
 import LetturaRicetta from "./LetturaRicetta";
 import { tagDellArchivio } from "../../lib/api/recipes";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
@@ -198,7 +199,7 @@ export default function RicettaDetail() {
   const passoDaQui = (nome) => ({ percorso: percorsoEntrando(percorso, { id, nome }) });
   const [preparationUsage, setPreparationUsage] = useState([]);
   const [rowCosts, setRowCosts] = useState({});
-  const [senzaStima, setSenzaStima] = useState([]);
+  const [{ senzaStima, nonContate }, setParziale] = useState({ senzaStima: [], nonContate: [] });
   // La riga su cui «q.b.» non si può togliere: il perché si legge lì accanto.
   const [qbDaCompletare, setQbDaCompletare] = useState(null);
 
@@ -239,7 +240,7 @@ export default function RicettaDetail() {
       listDaCollegare(id),
       getCostoParziale(id),
     ]);
-    setSenzaStima(ss);
+    setParziale(ss);
     setRecipeIngredients(ri);
     setDaCollegare(dc);
     setRowCosts(costi);
@@ -982,6 +983,7 @@ export default function RicettaDetail() {
       {!modifica ? (
         <LetturaRicetta
           senzaStima={senzaStima}
+          nonContate={nonContate}
           recipe={recipe}
           righe={recipeIngredients}
           daCollegare={daCollegare}
@@ -1044,6 +1046,11 @@ export default function RicettaDetail() {
             {/* ⚠️ UN COSTO A META' SI DICE A META' (25/10/2026): gli
                 ingredienti non ancora collegati non hanno un prezzo, e un
                 totale che li ignora in silenzio sembra il costo vero. */}
+            {nonContate.length > 0 && (
+              <div className="testo-sala text-b58-terracotta-dark-testo">
+                Parziale · non contate: {nonContate.join(", ")}
+              </div>
+            )}
             {senzaStima.length > 0 && (
               <div className="testo-sala text-b58-terracotta-testo mt-1 max-w-[16rem]">
                 Parziale · q.b. senza stima: {senzaStima.join(", ")}
@@ -1838,6 +1845,21 @@ export default function RicettaDetail() {
               }}
             />
           </div>
+        )}
+
+        {!isSelezione && isTitolare && (
+          <CollegaPreparazioni
+            recipeId={id}
+            preparazioni={preparations}
+            unita={UNITS}
+            onCambiato={async () => {
+              // Allergeni e «parziale» dipendono dai collegamenti: si rileggono.
+              const [ss, al, rec] = await Promise.all([getCostoParziale(id), getRecipeAllergens(id), getRecipe(id)]);
+              setParziale(ss);
+              setAllergens(al);
+              setRecipe((prima) => ({ ...prima, ...rec }));
+            }}
+          />
         )}
 
         <div className="print:hidden bg-b58-campo rounded-lg border border-b58-charcoal/10 p-3">
