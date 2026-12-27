@@ -61,7 +61,12 @@ on conflict (tabella) do nothing;
 create or replace view v_ricetta_righe with (security_invoker = true) as
   select recipe_id, ingredient_id, component_recipe_id from recipe_ingredients
   union all
-  select recipe_id, null::uuid, preparazione_id from recipe_preparazioni_collegate;
+  -- Una volta sola: due usi, o il collegamento già coperto dal componente, non
+  -- devono far comparire due volte la stessa preparazione.
+  select distinct c.recipe_id, null::uuid, c.preparazione_id
+    from recipe_preparazioni_collegate c
+   where not exists (select 1 from recipe_ingredients ri
+                      where ri.recipe_id = c.recipe_id and ri.component_recipe_id = c.preparazione_id);
 revoke all on v_ricetta_righe from public, anon, authenticated;
 grant select on v_ricetta_righe to authenticated;
 
@@ -166,6 +171,9 @@ begin
   else
     v_ricetta := new.component_recipe_id;
   end if;
+  -- Lo stesso lucchetto di chi scrive i collegamenti: due gesti nello stesso
+  -- istante non devono vedere ciascuno il mondo di prima dell'altro.
+  perform pg_advisory_xact_lock(hashtext('ricette_collegamenti'));
   select string_agg(distinct '«' || p.name || '»', ', ') into v_nomi
     from recipe_preparazioni_collegate c
     join recipes p on p.id = c.preparazione_id
@@ -248,6 +256,7 @@ begin
      and new.recipe_id = old.recipe_id then
     return null;
   end if;
+  perform pg_advisory_xact_lock(hashtext('ricette_collegamenti'));
   if exists (select 1 from recipe_preparazioni_collegate
               where recipe_id = old.recipe_id and preparazione_id = old.component_recipe_id)
      and (exists (select 1 from recipes where id = old.recipe_id and pronta_per_carta)

@@ -76,6 +76,12 @@ describe.skipIf(!APPLICATA)("le preparazioni collegate per cucinare, coi permess
     expect(dopo.data?.uso).toBe("per mantecare");
   });
 
+  it("lo staff vede gli allergeni del piatto senza errori", async () => {
+    const r = await staff.from("v_recipe_allergens").select("allergeni_da_verificare").eq("recipe_id", piatto).single();
+    expect(r.error).toBeNull();
+    expect(r.data?.allergeni_da_verificare).toBe(true);
+  });
+
   it("il costo del piatto si dichiara parziale, e in carta non va", async () => {
     const v = await titolare.from("v_ricette_costo_parziale").select("*").eq("recipe_id", piatto).single();
     expect(v.data?.preparazioni_non_contate).toEqual([`${MARCA} fonduta`]);
