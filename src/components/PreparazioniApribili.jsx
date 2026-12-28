@@ -3,7 +3,12 @@ import { getResa, listCollegate, listComponenti } from "../lib/api/preparazioniC
 import { listRecipeIngredientsDisplay } from "../lib/api/recipeIngredients";
 import { listDaCollegare } from "../lib/api/ricettaDaCollegare";
 import { listRecipeSteps } from "../lib/api/recipeSteps";
-import { ingredientiDiCucina, quantoServe, raggruppaPreparazioni } from "../lib/calcoli/preparazioni";
+import {
+  fattoreDaQuelloCheServe,
+  ingredientiDiCucina,
+  quantoServe,
+  raggruppaPreparazioni,
+} from "../lib/calcoli/preparazioni";
 import { fattoreDa, numeroDose, scala } from "../lib/calcoli/moltiplicatore";
 
 // LE PREPARAZIONI CHE SI APRONO DENTRO IL PIATTO (27/12/2026, richiesta di
@@ -68,7 +73,6 @@ function Stacca({ nome, resa, fattore, staccato, onStacca }) {
 
 function Riquadro({ voce, strada, fattoreSopra }) {
   const [staccato, setStaccato] = useState(null);
-  const fattore = staccato ?? fattoreSopra;
   const [aperto, setAperto] = useState(false);
   const [dati, setDati] = useState(null);
   const [errore, setErrore] = useState("");
@@ -87,6 +91,10 @@ function Riquadro({ voce, strada, fattoreSopra }) {
 
   // Una preparazione che contiene se stessa non si riapre all'infinito.
   const giro = strada.includes(voce.id);
+  // Di suo si fa quanto ne serve qui; se non si può sapere, la ricetta intera
+  // moltiplicata come il resto del piatto, e lo si dice.
+  const perQui = dati ? fattoreDaQuelloCheServe(voce.dosi, dati.resa) : null;
+  const fattore = staccato ?? perQui ?? fattoreSopra;
   const ingredienti = dati ? ingredientiDiCucina(dati.righe, dati.daCollegare, fattore) : [];
   const dentro = dati ? raggruppaPreparazioni(dati.componenti, dati.collegate, fattore) : [];
 
@@ -105,10 +113,9 @@ function Riquadro({ voce, strada, fattoreSopra }) {
           {voce.usi.length > 0 && (
             <span className="block testo-sala text-b58-charcoal-soft">{voce.usi.join(" · ")}</span>
           )}
-          {(fattore !== 1 || staccato) && (
+          {staccato !== null && (
             <span className="block testo-sala font-medium text-b58-ambra-dark-testo">
-              Ricetta intera ×{numeroDose(Number(fattore.toPrecision(3)))}
-              {staccato ? " · staccata dal piatto" : ""}
+              Quantità scelta a parte dal piatto
             </span>
           )}
           {voce.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{voce.nota}</span>}
@@ -121,10 +128,25 @@ function Riquadro({ voce, strada, fattoreSopra }) {
           {!dati && !errore && <p className="testo-sala text-b58-charcoal-soft">Caricamento…</p>}
           {dati && (
             <>
-              {dati.resa?.yield_quantity != null && (
-                <p className="testo-sala text-b58-charcoal-soft">
-                  Resa {quantoServe(scala(dati.resa.yield_quantity, fattore), dati.resa.yield_unit)}
+              <p className="testo-sala font-medium text-b58-ambra-dark-testo">
+                {dati.resa?.yield_quantity != null
+                  ? `Dosi per ${quantoServe(scala(dati.resa.yield_quantity, fattore), dati.resa.yield_unit)}`
+                  : `Ricetta intera ×${numeroDose(Number(fattore.toPrecision(3)))}`}
+                {staccato === null && perQui !== null && ", quello che serve qui"}
+              </p>
+              {staccato === null && perQui === null && (
+                <p className="testo-sala text-b58-terracotta-dark-testo">
+                  Non posso sapere quanto te ne serve (manca una dose o la resa, o le unità non si confrontano): sono
+                  le dosi della ricetta intera{fattore !== 1 ? ` ×${numeroDose(Number(fattore.toPrecision(3)))}` : ""}.
                 </p>
+              )}
+              {dati.resa?.yield_quantity != null && perQui !== null && fattore !== 1 && (
+                <p className="testo-sala text-b58-charcoal-soft">
+                  La ricetta intera rende {quantoServe(dati.resa.yield_quantity, dati.resa.yield_unit)}.
+                </p>
+              )}
+              {fattore !== 1 && dati.passi.length > 0 && (
+                <p className="testo-sala text-b58-terracotta-dark-testo">Le dosi scritte nei passaggi non cambiano.</p>
               )}
               <Stacca
                 nome={voce.nome}
