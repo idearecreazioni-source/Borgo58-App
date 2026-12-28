@@ -1,4 +1,5 @@
-import { passoSenzaSegni, segnaQuantita } from "../../lib/calcoli/quantitaNeiPassi";
+import QuantitaDaMoltiplicare from "../../components/QuantitaDaMoltiplicare";
+import { passoSenzaSegni, segniNonCapiti } from "../../lib/calcoli/quantitaNeiPassi";
 import { CampiNoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
 import { useEffect, useMemo, useState } from "react";
@@ -207,6 +208,8 @@ export default function RicettaDetail() {
   const [{ senzaStima, nonContate }, setParziale] = useState({ senzaStima: [], nonContate: [] });
   // La riga su cui «q.b.» non si può togliere: il perché si legge lì accanto.
   const [qbDaCompletare, setQbDaCompletare] = useState(null);
+  // L'errore sta sotto il suo passaggio: in cima alla pagina non si vede.
+  const [errorePasso, setErrorePasso] = useState({});
 
   const [savingHeader, setSavingHeader] = useState(false);
   const [ingredientMode, setIngredientMode] = useState("ingredient");
@@ -789,11 +792,12 @@ export default function RicettaDetail() {
   const handleTestoPasso = async (s, description) => {
     // Subito a schermo: una risposta lenta riscriverebbe il campo mentre si scrive.
     setSteps((tutti) => tutti.map((p) => (p.id === s.id ? { ...p, description } : p)));
+    const dici = (testo) => setErrorePasso((tutti) => ({ ...tutti, [s.id]: testo }));
     try {
       await updateRecipeStep(s.id, { description });
-      setError("");
+      dici("");
     } catch (e) {
-      setError(`Passaggio non salvato: ${e.message}`);
+      dici(`Passaggio non salvato: ${e.message}`);
     }
   };
 
@@ -2235,17 +2239,31 @@ export default function RicettaDetail() {
                       value={s.description}
                       etichetta={`Testo del passaggio ${idx + 1}`}
                       righe={2}
-                      onSave={(t) => (t ? handleTestoPasso(s, t) : null)}
+                      onSave={(t) =>
+                        t
+                          ? handleTestoPasso(s, t)
+                          : setErrorePasso((tutti) => ({
+                              ...tutti,
+                              [s.id]: "Un passaggio non può restare vuoto: per toglierlo usa il suo bottone.",
+                            }))
+                      }
                       className="w-full rounded-lg border border-b58-charcoal/15 bg-b58-campo px-2 py-1 testo-sala-grande text-b58-charcoal"
                     />
-                    {segnaQuantita(s.description) !== s.description && (
-                      <button
-                        type="button"
-                        onClick={() => handleTestoPasso(s, segnaQuantita(s.description))}
-                        className="tocco-testo testo-sala text-b58-charcoal underline decoration-b58-charcoal/20"
-                      >
-                        Segna le quantità
-                      </button>
+                    <QuantitaDaMoltiplicare testo={s.description} onCambia={(nuovo) => handleTestoPasso(s, nuovo)} />
+                    {segniNonCapiti(s.description).length > 0 && (
+                      <p className="testo-sala text-b58-terracotta-dark-testo">
+                        Non si moltiplica: {segniNonCapiti(s.description).join(" ")}
+                      </p>
+                    )}
+                    {errorePasso[s.id] && (
+                      <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+                        {errorePasso[s.id]}{" "}
+                        {errorePasso[s.id].startsWith("Passaggio non salvato") && (
+                          <button type="button" onClick={() => handleTestoPasso(s, s.description)} className="tocco-testo underline">
+                            Riprova
+                          </button>
+                        )}
+                      </p>
                     )}
                     <p className="testo-sala text-b58-charcoal-soft mt-1">
                       {s.duration_min ? `${s.duration_min} min` : ""}
