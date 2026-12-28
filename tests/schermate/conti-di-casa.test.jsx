@@ -37,19 +37,18 @@ describe("Conti di casa", () => {
     vi.clearAllMocks();
   });
 
-  it("una spesa si salva con categoria, mezzo e importo all'italiana", async () => {
+  it("una spesa si salva in contanti, con categoria e importo all'italiana", async () => {
     await apri();
     premi("Ho speso");
     scrivi("12,50");
     premi("Spesa");
-    premi("Libretto");
     premi("Salva");
     await waitFor(() => expect(finte.registra).toHaveBeenCalledTimes(1));
     expect(finte.registra.mock.calls[0][0]).toMatchObject({
       entityId: "casa",
       direction: "uscita",
       importo: 12.5,
-      mezzo: "banca",
+      mezzo: "cassa",
       categoria: "Spesa",
     });
   });
@@ -57,7 +56,7 @@ describe("Conti di casa", () => {
   it("le spese in attesa si raggiungono dai conti", async () => {
     finte.inAttesa.mockResolvedValue(2);
     await apri();
-    const link = await screen.findByRole("link", { name: "Da mettere nei conti: 2" });
+    const link = await screen.findByRole("link", { name: "Scontrini da registrare: 2" });
     expect(link.getAttribute("href")).toBe("/cassa/da-collocare");
   });
 
@@ -70,12 +69,24 @@ describe("Conti di casa", () => {
     expect(finte.registra).not.toHaveBeenCalled();
   });
 
-  it("uno spostamento parte come prelievo", async () => {
+  it("«Ho prelevato» sposta dal libretto ai contanti", async () => {
     await apri();
-    premi("Ho spostato");
+    premi("Ho prelevato");
     scrivi("100");
     premi("Salva");
     await waitFor(() => expect(finte.sposta).toHaveBeenCalledTimes(1));
     expect(finte.sposta.mock.calls[0][0]).toMatchObject({ versoIlLibretto: false, importo: 100 });
+  });
+
+  it("la pensione propone l'ultimo importo ed entra sul libretto", async () => {
+    finte.lista.mockResolvedValue([
+      { id: "p", movement_date: "2026-01-01", direction: "entrata", amount: 900.5, mezzo: "banca", causale: { label: "Pensione" } },
+    ]);
+    await apri();
+    premi("È arrivata la pensione");
+    expect(screen.getByLabelText("Importo €").value).toBe("900,5");
+    premi("Salva");
+    await waitFor(() => expect(finte.registra).toHaveBeenCalledTimes(1));
+    expect(finte.registra.mock.calls[0][0]).toMatchObject({ direction: "entrata", mezzo: "banca", categoria: "Pensione", importo: 900.5 });
   });
 });
