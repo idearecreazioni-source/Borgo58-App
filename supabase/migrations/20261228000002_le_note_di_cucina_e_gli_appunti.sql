@@ -38,6 +38,10 @@ create table if not exists recipe_appunti (
 );
 comment on table recipe_appunti is
   'Cosa è cambiato in una ricetta e i dubbi aperti: li vede solo il titolare.';
+comment on constraint recipe_appunti_tipo_check on recipe_appunti is
+  'Un appunto è un cambiamento o un dubbio.';
+comment on constraint recipe_appunti_testo_check on recipe_appunti is
+  'L''appunto va scritto: non vuoto e al massimo 2000 caratteri.';
 create index if not exists recipe_appunti_ricetta on recipe_appunti (recipe_id);
 
 alter table recipe_appunti enable row level security;
