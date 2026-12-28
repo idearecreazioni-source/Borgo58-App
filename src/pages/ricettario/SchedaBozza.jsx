@@ -1,3 +1,4 @@
+import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { RECIPE_CATEGORIES, STEP_PHASES, labelFor } from "../../lib/constants";
 import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, soloQuantoBasta, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
@@ -464,7 +465,7 @@ export default function SchedaBozza({
                   <span className={`mb-1 inline-block rounded-full px-2.5 py-0.5 testo-sala ${COLORE_FASE[p.fase] ?? FASE_VUOTA}`}>
                     {p.fase ? labelFor(STEP_PHASES, p.fase) : "fase da scegliere"}
                   </span>
-                  <p className="text-b58-charcoal">{p.descrizione}</p>
+                  <p className="text-b58-charcoal">{passoSenzaSegni(p.descrizione)}</p>
                 </div>
               )}
               {modifica && (

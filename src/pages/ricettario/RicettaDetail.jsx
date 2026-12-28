@@ -1,3 +1,5 @@
+import QuantitaDaMoltiplicare from "../../components/QuantitaDaMoltiplicare";
+import { passoSenzaSegni, segniNonCapiti } from "../../lib/calcoli/quantitaNeiPassi";
 import { CampiNoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
 import { useEffect, useMemo, useState } from "react";
@@ -26,6 +28,7 @@ import {
 import {
   addRecipeStep,
   listRecipeSteps,
+  updateRecipeStep,
   removeRecipeStep,
   swapStepOrder,
 } from "../../lib/api/recipeSteps";
@@ -205,6 +208,8 @@ export default function RicettaDetail() {
   const [{ senzaStima, nonContate }, setParziale] = useState({ senzaStima: [], nonContate: [] });
   // La riga su cui «q.b.» non si può togliere: il perché si legge lì accanto.
   const [qbDaCompletare, setQbDaCompletare] = useState(null);
+  // L'errore sta sotto il suo passaggio: in cima alla pagina non si vede.
+  const [errorePasso, setErrorePasso] = useState({});
 
   const [savingHeader, setSavingHeader] = useState(false);
   const [ingredientMode, setIngredientMode] = useState("ingredient");
@@ -781,6 +786,18 @@ export default function RicettaDetail() {
       await ricaricaRighe();
     } catch (e) {
       setError(e.message);
+    }
+  };
+
+  const handleTestoPasso = async (s, description) => {
+    // Subito a schermo: una risposta lenta riscriverebbe il campo mentre si scrive.
+    setSteps((tutti) => tutti.map((p) => (p.id === s.id ? { ...p, description } : p)));
+    const dici = (testo) => setErrorePasso((tutti) => ({ ...tutti, [s.id]: testo }));
+    try {
+      await updateRecipeStep(s.id, { description });
+      dici("");
+    } catch (e) {
+      dici(`Passaggio non salvato: ${e.message}`);
     }
   };
 
@@ -2218,7 +2235,36 @@ export default function RicettaDetail() {
                         </span>
                       )}
                     </div>
-                    <p className="testo-sala-grande text-b58-charcoal">{s.description}</p>
+                    <CampoAutosalvato
+                      value={s.description}
+                      etichetta={`Testo del passaggio ${idx + 1}`}
+                      righe={2}
+                      onSave={(t) =>
+                        t
+                          ? handleTestoPasso(s, t)
+                          : setErrorePasso((tutti) => ({
+                              ...tutti,
+                              [s.id]: "Un passaggio non può restare vuoto: per toglierlo usa il suo bottone.",
+                            }))
+                      }
+                      className="w-full rounded-lg border border-b58-charcoal/15 bg-b58-campo px-2 py-1 testo-sala-grande text-b58-charcoal"
+                    />
+                    <QuantitaDaMoltiplicare testo={s.description} onCambia={(nuovo) => handleTestoPasso(s, nuovo)} />
+                    {segniNonCapiti(s.description).length > 0 && (
+                      <p className="testo-sala text-b58-terracotta-dark-testo">
+                        Non si moltiplica: {segniNonCapiti(s.description).join(" ")}
+                      </p>
+                    )}
+                    {errorePasso[s.id] && (
+                      <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+                        {errorePasso[s.id]}{" "}
+                        {errorePasso[s.id].startsWith("Passaggio non salvato") && (
+                          <button type="button" onClick={() => handleTestoPasso(s, s.description)} className="tocco-testo underline">
+                            Riprova
+                          </button>
+                        )}
+                      </p>
+                    )}
                     <p className="testo-sala text-b58-charcoal-soft mt-1">
                       {s.duration_min ? `${s.duration_min} min` : ""}
                       {s.temperature_c ? ` · ${s.temperature_c}` : ""}
@@ -2315,7 +2361,7 @@ export default function RicettaDetail() {
           <textarea
             value={stepForm.description}
             onChange={(e) => setStepForm((f) => ({ ...f, description: e.target.value }))}
-            placeholder="Descrizione della fase…"
+            placeholder="Descrizione della fase… [750 g] fra parentesi quadre si moltiplica"
             rows={2}
             className={inputClass}
           />
@@ -2526,7 +2572,7 @@ export default function RicettaDetail() {
               <ul className="space-y-1.5">
                 {ccpSteps.map((s) => (
                   <li key={s.id} className="testo-sala-grande text-b58-charcoal-soft">
-                    <span className="text-b58-charcoal">{s.description}</span>
+                    <span className="text-b58-charcoal">{passoSenzaSegni(s.description)}</span>
                     {s.haccp_limit && <> — limite: {s.haccp_limit}</>}
                     {s.haccp_action && <>, azione: {s.haccp_action}</>}
                   </li>
