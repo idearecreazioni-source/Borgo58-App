@@ -1,3 +1,4 @@
+import { NoteCucina } from "./NoteCucina";
 import { SegniDose } from "./SegnoDose";
 import { useEffect, useState } from "react";
 import { getResa, listCollegate, listComponenti } from "../lib/api/preparazioniCollegate";
@@ -175,6 +176,9 @@ function Riquadro({ voce, strada, fattoreSopra }) {
                   </li>
                 ))}
               </ul>
+              <div className="my-2 empty:hidden">
+                <NoteCucina ricetta={dati.resa} />
+              </div>
               {ingredienti.length === 0 && dentro.length === 0 && (
                 <p className="testo-sala text-b58-charcoal-soft">Nessun ingrediente.</p>
               )}

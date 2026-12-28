@@ -1,3 +1,5 @@
+import { NoteCucina } from "../../components/NoteCucina";
+import AppuntiRicetta from "../../components/AppuntiRicetta";
 import { SegniDose } from "../../components/SegnoDose";
 import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 import { Link } from "react-router-dom";
@@ -228,6 +230,13 @@ export default function LetturaRicetta({
             ))}
           </ol>
         </Scheda>
+      )}
+
+      {!isSelezione && (
+        <div className="mb-4 space-y-3 empty:hidden">
+          <NoteCucina ricetta={recipe} />
+          {isTitolare && <AppuntiRicetta key={`appunti-${recipe.id}`} recipeId={recipe.id} />}
+        </div>
       )}
 
       <Scheda titolo="Allergeni">
