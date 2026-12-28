@@ -1,3 +1,4 @@
+import { NoteCucina } from "../../components/NoteCucina";
 import { SegniDose } from "../../components/SegnoDose";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -194,6 +195,10 @@ export default function StaffRicettaDetail() {
             </table>
           </div>
         )}
+      </div>
+
+      <div className="mb-6 empty:hidden">
+        <NoteCucina ricetta={recipe} />
       </div>
 
       {/* Fasi */}

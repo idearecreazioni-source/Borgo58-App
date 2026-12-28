@@ -1,3 +1,5 @@
+import { CampiNoteCucina } from "../../components/NoteCucina";
+import AppuntiRicetta from "../../components/AppuntiRicetta";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -1858,6 +1860,23 @@ export default function RicettaDetail() {
                 setRecipe((prima) => ({ ...prima, ...rec }));
               }}
             />
+          </div>
+        )}
+
+        {!isSelezione && isTitolare && (
+          <div className="mb-4 space-y-4">
+            <CampiNoteCucina
+              key={`note-${id}`}
+              ricetta={recipe}
+              diPreparazione={isComponente}
+              onSalva={async (dati) => {
+                // Solo i campi toccati (la testata può avere modifiche non salvate), e PRIMA
+                // della risposta: una risposta lenta riscriverebbe il campo mentre si scrive.
+                setRecipe((r) => ({ ...r, ...dati }));
+                await updateRecipe(id, dati);
+              }}
+            />
+            <AppuntiRicetta key={`appunti-${id}`} recipeId={id} modificabile />
           </div>
         )}
 
