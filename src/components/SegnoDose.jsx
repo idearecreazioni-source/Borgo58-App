@@ -26,7 +26,7 @@ export function CampiDose({ riga, nome, onSalva }) {
       <button
         type="button"
         aria-expanded={aperto}
-        aria-label={`Segno della dose di ${nome}`}
+        aria-label={`Segno della dose di ${nome}${segni ? `: ${segni}` : ""}`}
         onClick={() => setAperto((a) => !a)}
         className="tocco-testo testo-sala text-b58-charcoal-soft underline decoration-b58-charcoal/20"
       >
@@ -59,7 +59,7 @@ export function CampiDose({ riga, nome, onSalva }) {
             value={riga.dose_originale ?? ""}
             etichetta={`Dose originale di ${nome}`}
             placeholder="dose originale, es. 2 cucchiai"
-            className={`${campo} min-w-0 flex-1`}
+            className={`${campo} basis-full`}
             onSave={(t) => onSalva({ dose_originale: String(t).trim().slice(0, 200) || null })}
           />
         </div>
