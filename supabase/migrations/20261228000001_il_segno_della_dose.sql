@@ -19,6 +19,10 @@ begin
       dose_origine is null or dose_origine in (''originale'', ''convertito'', ''proposto''))', t);
     execute format('alter table %I drop constraint if exists dose_originale_corta', t);
     execute format('alter table %I add constraint dose_originale_corta check (char_length(dose_originale) <= 200)', t);
+    execute format('comment on constraint dose_origine_nota on %I is %L', t,
+      'La provenienza della dose è «originale», «convertito» o «proposto», oppure si lascia vuota.');
+    execute format('comment on constraint dose_originale_corta on %I is %L', t,
+      'La dose originale si scrive in breve: al massimo 200 caratteri.');
   end loop;
 end $$;
 
