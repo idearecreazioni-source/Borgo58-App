@@ -1,12 +1,15 @@
 // I CONTI DI CASA (26/12/2026) — le regole della schermata «Conti», senza database.
 //
-// Casa serve all'economia domestica: contanti, libretto, tre gesti (speso,
-// incassato, spostato). I dati sono gli stessi della prima nota: qui c'è solo
+// Casa serve all'economia domestica. Dal libretto si preleva soltanto (niente
+// pagamenti elettronici) e ci entra la pensione: quindi si spende in contanti,
+// si preleva, arriva la pensione. Le spese pagate con altri conti restano
+// fuori. I dati sono gli stessi della prima nota: qui c'è solo
 // il modo di leggerli per una casa invece che per un ristorante.
 
 export const CATEGORIE_USCITA = ["Spesa", "Casa e bollette", "Auto", "Salute", "Svago", "Tasse", "Altro"];
 export const SALDO_INIZIALE = "Saldo iniziale";
-export const CATEGORIE_ENTRATA = ["Stipendio", "Altra entrata", SALDO_INIZIALE];
+export const PENSIONE = "Pensione";
+export const CATEGORIE_ENTRATA = [PENSIONE, "Altra entrata", SALDO_INIZIALE];
 
 // Uno spostamento sono DUE righe (esce di qua, entra di là): non è né una
 // spesa né un'entrata. Il versamento usa le causali che il database ha già.
@@ -27,6 +30,13 @@ export function leggiImporto(testo) {
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
   const n = Number(t);
   return n > 0 ? n : null;
+}
+
+/** L'importo dell'ultima pensione, come lo si scriverebbe; "" la prima volta. */
+export function ultimaPensione(movimenti) {
+  // L'elenco arriva dal più recente.
+  const m = movimenti.find((x) => x.direction === "entrata" && causaleDi(x) === PENSIONE);
+  return m ? String(m.amount).replace(".", ",") : "";
 }
 
 /** Quanto c'è in contanti e sul libretto. Le righe con data futura non contano ancora. */
