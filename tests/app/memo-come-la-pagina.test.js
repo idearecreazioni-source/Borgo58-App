@@ -168,6 +168,22 @@ describe("cassa: MEMO = pagina", () => {
     expect(perSoggetto.get("Borgo 58")).toEqual({ conteggio: 2, totale: 70 });
     expect(perSoggetto.get("La tasca di Alessio")).toEqual({ conteggio: 1, totale: -20 });
   }, 120000);
+
+  it("un nome scritto solo nella nota si trova e conta nel totale", async () => {
+    const { data: srls } = await titolare.from("entities").select("id").eq("entity_type", "srls").single();
+    const { data, error } = await titolare
+      .from("cash_movements")
+      .insert({ entity_id: srls.id, direction: "uscita", amount: 70, movement_date: new Date().toISOString().slice(0, 10), mezzo: "cassa", business_purpose: "Compenso", note: `${MARCA} solo nella nota` })
+      .select("id")
+      .single();
+    expect(error, "non sono riuscito a creare il movimento con la nota").toBeNull();
+    mie.segna("cash_movements", data.id);
+
+    const righe = await leggiMemo("memo_leggi_cassa", `${MARCA} solo nella nota`);
+    expect(righe.map((r) => r.riga_id)).toEqual([data.id]);
+    expect(righe[0].dati.nota).toContain(MARCA);
+    expect(Number(righe[0].totale)).toBe(-70);
+  }, 120000);
 });
 
 // La banca si carica solo da file (`carica_movimenti_banca`) e le sue righe non si cancellano dal client:
