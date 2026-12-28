@@ -1,6 +1,8 @@
+import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { RECIPE_CATEGORIES, STEP_PHASES, labelFor } from "../../lib/constants";
 import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, soloQuantoBasta, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
+import { SegniDose, CampiDose } from "../../components/SegnoDose";
 import TastoQb from "../../components/TastoQb";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 
@@ -314,6 +316,7 @@ export default function SchedaBozza({
                     {nonDetta && <span className="block testo-sala text-b58-ambra-dark-testo">{SENZA_QUANTITA}</span>}
                     {originale && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
                     {nota && <span className="block testo-sala text-b58-charcoal-soft/80">{nota}</span>}
+                    <SegniDose riga={r} />
                   </span>
                 </li>
               );
@@ -372,6 +375,7 @@ export default function SchedaBozza({
                       className={campo}
                       onSave={(t) => azioni.ingrediente(r, { nota: notaDaSalvare(r.nota, t) })}
                     />
+                    <CampiDose riga={r} nome={r.nome} onSalva={(campi) => azioni.ingrediente(r, campi)} />
                   </div>
                   {rigaOriginale(r) ? (
                     <span className="basis-full testo-sala text-b58-ambra-dark-testo">{rigaOriginale(r)}</span>
@@ -461,7 +465,7 @@ export default function SchedaBozza({
                   <span className={`mb-1 inline-block rounded-full px-2.5 py-0.5 testo-sala ${COLORE_FASE[p.fase] ?? FASE_VUOTA}`}>
                     {p.fase ? labelFor(STEP_PHASES, p.fase) : "fase da scegliere"}
                   </span>
-                  <p className="text-b58-charcoal">{p.descrizione}</p>
+                  <p className="text-b58-charcoal">{passoSenzaSegni(p.descrizione)}</p>
                 </div>
               )}
               {modifica && (

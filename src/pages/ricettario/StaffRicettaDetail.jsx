@@ -1,3 +1,7 @@
+import TestoPasso from "../../components/TestoPasso";
+import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
+import { NoteCucina } from "../../components/NoteCucina";
+import { SegniDose } from "../../components/SegnoDose";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { getRecipe, getRecipeAllergens } from "../../lib/api/recipes";
@@ -63,6 +67,9 @@ export default function StaffRicettaDetail() {
             recipe_ingredient_id: `dc-${r.id}`,
             ingredient_name: r.nome,
             prep_note: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+            dose_origine: r.dose_origine,
+            da_provare: r.da_provare,
+            dose_originale: r.dose_originale,
             quantity: r.quanto_basta ? "q.b." : (r.quantita ?? (soloQuantoBasta(r) ? "q.b." : "da completare")),
             unit: r.quanto_basta || r.quantita == null ? "" : (r.unita ?? ""),
           })),
@@ -179,6 +186,7 @@ export default function StaffRicettaDetail() {
                       {ri.prep_note && (
                         <div className="testo-sala text-b58-charcoal-soft">{ri.prep_note}</div>
                       )}
+                      <SegniDose riga={ri} />
                     </td>
                     <td className="py-2 text-b58-charcoal-soft">
                       {typeof ri.quantity === "string" ? ri.quantity : numeroDose(scala(ri.quantity, fattore))} {ri.unit}
@@ -189,6 +197,10 @@ export default function StaffRicettaDetail() {
             </table>
           </div>
         )}
+      </div>
+
+      <div className="mb-6 empty:hidden">
+        <NoteCucina ricetta={recipe} />
       </div>
 
       {/* Fasi */}
@@ -220,7 +232,9 @@ export default function StaffRicettaDetail() {
                     </span>
                   )}
                 </div>
-                <p className="testo-sala-grande text-b58-charcoal">{s.description}</p>
+                <p className="testo-sala-grande text-b58-charcoal">
+                  <TestoPasso testo={s.description} fattore={fattore} />
+                </p>
                 <p className="testo-sala text-b58-charcoal-soft mt-1">
                   {s.duration_min ? `${s.duration_min} min` : ""}
                   {s.temperature_c ? ` · ${s.temperature_c}` : ""}
@@ -306,7 +320,7 @@ export default function StaffRicettaDetail() {
             <ul className="space-y-1.5">
               {ccpSteps.map((s) => (
                 <li key={s.id} className="testo-sala-grande text-b58-charcoal-soft">
-                  <span className="text-b58-charcoal">{s.description}</span>
+                  <span className="text-b58-charcoal">{passoSenzaSegni(s.description)}</span>
                   {s.haccp_limit && <> — limite: {s.haccp_limit}</>}
                   {s.haccp_action && <>, azione: {s.haccp_action}</>}
                 </li>

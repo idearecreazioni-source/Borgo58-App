@@ -1,3 +1,6 @@
+import TestoPasso from "./TestoPasso";
+import { NoteCucina } from "./NoteCucina";
+import { SegniDose } from "./SegnoDose";
 import { useEffect, useState } from "react";
 import { getResa, listCollegate, listComponenti } from "../lib/api/preparazioniCollegate";
 import { listRecipeIngredientsDisplay } from "../lib/api/recipeIngredients";
@@ -146,7 +149,7 @@ function Riquadro({ voce, strada, fattoreSopra }) {
                 </p>
               )}
               {fattore !== 1 && dati.passi.length > 0 && (
-                <p className="testo-sala text-b58-terracotta-dark-testo">Le dosi scritte nei passaggi non cambiano.</p>
+                <p className="testo-sala text-b58-terracotta-dark-testo">Nei passaggi cambiano solo le quantità in grassetto.</p>
               )}
               <Stacca
                 nome={voce.nome}
@@ -169,10 +172,14 @@ function Riquadro({ voce, strada, fattoreSopra }) {
                     <span className="text-b58-charcoal">
                       {r.nome}
                       {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
+                      <SegniDose riga={r.segni} />
                     </span>
                   </li>
                 ))}
               </ul>
+              <div className="my-2 empty:hidden">
+                <NoteCucina ricetta={dati.resa} />
+              </div>
               {ingredienti.length === 0 && dentro.length === 0 && (
                 <p className="testo-sala text-b58-charcoal-soft">Nessun ingrediente.</p>
               )}
@@ -182,7 +189,9 @@ function Riquadro({ voce, strada, fattoreSopra }) {
                     <li key={s.id} className="grid grid-cols-[1.5rem_1fr] gap-2">
                       <span className="text-b58-charcoal-soft">{i + 1}.</span>
                       <div>
-                        <p className="text-b58-charcoal">{s.description}</p>
+                        <p className="text-b58-charcoal">
+                          <TestoPasso testo={s.description} fattore={fattore} />
+                        </p>
                         {(s.duration_min || s.temperature_c || s.equipment) && (
                           <p className="testo-sala text-b58-charcoal-soft">
                             {[s.duration_min ? `${s.duration_min} min` : null, s.temperature_c, s.equipment]

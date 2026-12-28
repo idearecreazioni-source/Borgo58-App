@@ -33,6 +33,7 @@ export default function CampoAutosalvato({
   righe,
   // Un campo numerico che si può lasciare vuoto (la stima di un «q.b.»).
   svuotabile = false,
+  maxLength,
 }) {
   const [text, setText] = useState(value ?? "");
   // Ultimo valore che risulta scritto nel database: evita di risalvare
@@ -104,6 +105,7 @@ export default function CampoAutosalvato({
       <textarea
         ref={area}
         rows={righe}
+        maxLength={maxLength}
         value={text}
         onChange={handleChange}
         onBlur={salva}
@@ -119,6 +121,7 @@ export default function CampoAutosalvato({
     <input
       type={type}
       step={step}
+      maxLength={maxLength}
       value={text}
       onChange={handleChange}
       onBlur={salva}

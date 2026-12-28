@@ -1,3 +1,8 @@
+import TestoPasso from "../../components/TestoPasso";
+import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
+import { NoteCucina } from "../../components/NoteCucina";
+import AppuntiRicetta from "../../components/AppuntiRicetta";
+import { SegniDose } from "../../components/SegnoDose";
 import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 import { Link } from "react-router-dom";
 import { ALLERGENS, RECIPE_CATEGORIES, STEP_PHASES, labelFor, formatEUR } from "../../lib/constants";
@@ -174,6 +179,7 @@ export default function LetturaRicetta({
                     <span className="text-b58-charcoal">{ri.ingredient?.name}</span>
                   )}
                   {ri.prep_note && <span className="block testo-sala text-b58-charcoal-soft/80">{ri.prep_note}</span>}
+                  <SegniDose riga={ri} />
                 </span>
               </li>
             );
@@ -190,6 +196,7 @@ export default function LetturaRicetta({
                   <span className="text-b58-charcoal">{r.nome}</span>
                   {originale && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
                   {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
+                  <SegniDose riga={r} />
                 </span>
               </li>
             );
@@ -219,12 +226,21 @@ export default function LetturaRicetta({
                       {s.is_haccp_ccp && <span className={`${chip} bg-red-50 text-red-800`}>CCP</span>}
                     </div>
                   )}
-                  <p className="text-b58-charcoal">{s.description}</p>
+                  <p className="text-b58-charcoal">
+                    <TestoPasso testo={s.description} fattore={fattore} />
+                  </p>
                 </div>
               </li>
             ))}
           </ol>
         </Scheda>
+      )}
+
+      {!isSelezione && (
+        <div className="mb-4 space-y-3 empty:hidden">
+          <NoteCucina ricetta={recipe} />
+          {isTitolare && <AppuntiRicetta key={`appunti-${recipe.id}`} recipeId={recipe.id} />}
+        </div>
       )}
 
       <Scheda titolo="Allergeni">
@@ -263,7 +279,7 @@ export default function LetturaRicetta({
         )}
         {ccpSteps.length > 0 && (
           <p className="mt-2 testo-sala text-b58-charcoal-soft">
-            Punti critici: {ccpSteps.map((s) => s.description).join(" · ")}
+            Punti critici: {ccpSteps.map((s) => passoSenzaSegni(s.description)).join(" · ")}
           </p>
         )}
       </Scheda>
