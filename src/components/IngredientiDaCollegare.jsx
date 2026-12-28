@@ -2,6 +2,7 @@ import { useState } from "react";
 import CampoAutosalvato from "./CampoAutosalvato";
 import Didascalia from "./Didascalia";
 import TastoQb from "./TastoQb";
+import { SegniDose, CampiDose } from "./SegnoDose";
 import { aggiornaDaCollegare, collegaIngrediente, togliDaCollegare } from "../lib/api/ricettaDaCollegare";
 import { quantitaDalCampo, rigaOriginale } from "../lib/calcoli/bozzeRicetta";
 
@@ -177,6 +178,11 @@ export default function IngredientiDaCollegare({ righe, prodotti, unita, modific
             )}
             {rigaOriginale(r) && <p className="testo-sala text-b58-ambra-dark-testo mt-1">{rigaOriginale(r)}</p>}
             {r.nota && <p className="testo-sala text-b58-charcoal-soft mt-1">{r.nota}</p>}
+            {modificabile ? (
+              <CampiDose riga={r} nome={r.nome} onSalva={(campi) => salva(r.id, campi)} />
+            ) : (
+              <SegniDose riga={r} />
+            )}
             {esiti[r.id] && <p className="testo-sala text-b58-terracotta-testo mt-1">{esiti[r.id]}</p>}
           </li>
         ))}

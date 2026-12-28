@@ -1,3 +1,4 @@
+import { SegniDose } from "../../components/SegnoDose";
 import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 import { Link } from "react-router-dom";
 import { ALLERGENS, RECIPE_CATEGORIES, STEP_PHASES, labelFor, formatEUR } from "../../lib/constants";
@@ -174,6 +175,7 @@ export default function LetturaRicetta({
                     <span className="text-b58-charcoal">{ri.ingredient?.name}</span>
                   )}
                   {ri.prep_note && <span className="block testo-sala text-b58-charcoal-soft/80">{ri.prep_note}</span>}
+                  <SegniDose riga={ri} />
                 </span>
               </li>
             );
@@ -190,6 +192,7 @@ export default function LetturaRicetta({
                   <span className="text-b58-charcoal">{r.nome}</span>
                   {originale && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
                   {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
+                  <SegniDose riga={r} />
                 </span>
               </li>
             );
