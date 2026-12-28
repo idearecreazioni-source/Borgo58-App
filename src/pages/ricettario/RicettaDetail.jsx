@@ -73,6 +73,7 @@ import {
   resaPercento,
 } from "../../lib/calcoli/resa";
 import Didascalia from "../../components/Didascalia";
+import { CampiDose } from "../../components/SegnoDose";
 import TastoQb from "../../components/TastoQb";
 import IngredientiDaCollegare from "../../components/IngredientiDaCollegare";
 import CollegaPreparazioni from "../../components/CollegaPreparazioni";
@@ -765,6 +766,16 @@ export default function RicettaDetail() {
     setQbDaCompletare(null);
     try {
       await updateRecipeIngredient(ri.id, { quantity: nuova });
+      await ricaricaRighe();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const handleSegnoDose = async (ri, campi) => {
+    try {
+      await updateRecipeIngredient(ri.id, campi);
+      setError("");
       await ricaricaRighe();
     } catch (e) {
       setError(e.message);
@@ -1753,6 +1764,9 @@ export default function RicettaDetail() {
                   )}
                   {ri.prep_note && (
                     <div className="testo-sala text-b58-charcoal-soft">{ri.prep_note}</div>
+                  )}
+                  {!ri.component && (
+                    <CampiDose riga={ri} nome={ri.ingredient?.name} onSalva={(campi) => handleSegnoDose(ri, campi)} />
                   )}
                 </>
               )}

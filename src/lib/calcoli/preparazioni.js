@@ -94,6 +94,7 @@ export function ingredientiDiCucina(collegati = [], daCollegare = [], fattore = 
         nome: r.ingredient_name,
         quanto: r.quanto_basta ? "q.b." : quantoServe(scala(r.quantity, fattore), r.unit),
         nota: r.prep_note,
+        segni: r,
       })),
     ...daCollegare.map((r) => ({
       chiave: `dc-${r.id}`,
@@ -102,6 +103,7 @@ export function ingredientiDiCucina(collegati = [], daCollegare = [], fattore = 
         ? "q.b."
         : (quantoServe(scala(r.quantita, fattore), r.unita) ?? (soloQuantoBasta(r) ? "q.b." : "da completare")),
       nota: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+      segni: r,
     })),
   ];
 }

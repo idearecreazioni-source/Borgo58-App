@@ -1,3 +1,4 @@
+import { SegniDose } from "../../components/SegnoDose";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { getRecipe, getRecipeAllergens } from "../../lib/api/recipes";
@@ -63,6 +64,9 @@ export default function StaffRicettaDetail() {
             recipe_ingredient_id: `dc-${r.id}`,
             ingredient_name: r.nome,
             prep_note: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+            dose_origine: r.dose_origine,
+            da_provare: r.da_provare,
+            dose_originale: r.dose_originale,
             quantity: r.quanto_basta ? "q.b." : (r.quantita ?? (soloQuantoBasta(r) ? "q.b." : "da completare")),
             unit: r.quanto_basta || r.quantita == null ? "" : (r.unita ?? ""),
           })),
@@ -179,6 +183,7 @@ export default function StaffRicettaDetail() {
                       {ri.prep_note && (
                         <div className="testo-sala text-b58-charcoal-soft">{ri.prep_note}</div>
                       )}
+                      <SegniDose riga={ri} />
                     </td>
                     <td className="py-2 text-b58-charcoal-soft">
                       {typeof ri.quantity === "string" ? ri.quantity : numeroDose(scala(ri.quantity, fattore))} {ri.unit}

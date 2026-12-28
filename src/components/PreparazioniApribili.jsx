@@ -1,3 +1,4 @@
+import { SegniDose } from "./SegnoDose";
 import { useEffect, useState } from "react";
 import { getResa, listCollegate, listComponenti } from "../lib/api/preparazioniCollegate";
 import { listRecipeIngredientsDisplay } from "../lib/api/recipeIngredients";
@@ -169,6 +170,7 @@ function Riquadro({ voce, strada, fattoreSopra }) {
                     <span className="text-b58-charcoal">
                       {r.nome}
                       {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
+                      <SegniDose riga={r.segni} />
                     </span>
                   </li>
                 ))}
