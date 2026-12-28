@@ -29,13 +29,15 @@ export function NoteCucina({ ricetta }) {
 
 /** Come si scrivono: la preparazione ha le note, il piatto il peso. */
 export function CampiNoteCucina({ ricetta, diPreparazione, onSalva }) {
-  const [errore, setErrore] = useState("");
-  const salva = async (dati) => {
+  // Un errore per campo: il salvataggio riuscito di un altro non lo nasconde.
+  const [errori, setErrori] = useState({});
+  const dici = (titolo, testo) => setErrori((e) => ({ ...e, [titolo]: testo }));
+  const salva = async (titolo, dati) => {
     try {
       await onSalva(dati);
-      setErrore("");
+      dici(titolo, "");
     } catch (e) {
-      setErrore(e.message);
+      dici(titolo, `Non salvato: ${e.message}`);
     }
   };
   return (
@@ -48,8 +50,9 @@ export function CampiNoteCucina({ ricetta, diPreparazione, onSalva }) {
               value={ricetta[n.campo] ?? ""}
               etichetta={n.titolo}
               righe={2}
+              maxLength={2000}
               className={campo}
-              onSave={(t) => salva({ [n.campo]: t.slice(0, 2000) || null })}
+              onSave={(t) => salva(n.titolo, { [n.campo]: t || null })}
             />
           </label>
         ))
@@ -62,13 +65,19 @@ export function CampiNoteCucina({ ricetta, diPreparazione, onSalva }) {
             className={campo}
             onSave={(t) => {
               const esito = pesoDalCampo(t);
-              if (esito.errore) setErrore(esito.errore);
-              else salva({ peso_porzione_g: esito.valore });
+              if (esito.errore) dici("Peso", esito.errore);
+              else salva("Peso", { peso_porzione_g: esito.valore });
             }}
           />
         </label>
       )}
-      {errore && <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
+      {Object.entries(errori)
+        .filter(([, testo]) => testo)
+        .map(([titolo, testo]) => (
+          <p key={titolo} role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+            {titolo}: {testo}
+          </p>
+        ))}
     </div>
   );
 }

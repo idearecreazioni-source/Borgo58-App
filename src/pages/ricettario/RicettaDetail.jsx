@@ -1870,9 +1870,10 @@ export default function RicettaDetail() {
               ricetta={recipe}
               diPreparazione={isComponente}
               onSalva={async (dati) => {
-                await updateRecipe(id, dati);
-                // Solo i campi toccati: il resto della testata può avere modifiche non salvate.
+                // Solo i campi toccati (la testata può avere modifiche non salvate), e PRIMA
+                // della risposta: una risposta lenta riscriverebbe il campo mentre si scrive.
                 setRecipe((r) => ({ ...r, ...dati }));
+                await updateRecipe(id, dati);
               }}
             />
             <AppuntiRicetta key={`appunti-${id}`} recipeId={id} modificabile />

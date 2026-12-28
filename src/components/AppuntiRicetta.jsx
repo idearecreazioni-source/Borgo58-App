@@ -12,6 +12,10 @@ export default function AppuntiRicetta({ recipeId, modificabile = false }) {
   const [righe, setRighe] = useState([]);
   const [testi, setTesti] = useState({});
   const [errore, setErrore] = useState("");
+  const [inCorso, setInCorso] = useState(false);
+  const [daTogliere, setDaTogliere] = useState(null);
+  // Nella scheda da leggere restano chiusi: il telefono passa anche di mano.
+  const [aperti, setAperti] = useState(false);
 
   const carica = useCallback(async () => {
     try {
@@ -26,6 +30,7 @@ export default function AppuntiRicetta({ recipeId, modificabile = false }) {
   }, [carica]);
 
   const gesto = async (azione) => {
+    setInCorso(true);
     try {
       await azione();
       await carica();
@@ -33,10 +38,24 @@ export default function AppuntiRicetta({ recipeId, modificabile = false }) {
     } catch (e) {
       setErrore(e.message);
       return false;
+    } finally {
+      setInCorso(false);
     }
   };
 
   if (!modificabile && !righe.length && !errore) return null;
+
+  if (!modificabile && !aperti) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAperti(true)}
+        className="print:hidden tocco-bottone rounded-lg border border-b58-charcoal/20 px-4 testo-sala text-b58-charcoal"
+      >
+        Appunti del titolare
+      </button>
+    );
+  }
 
   return (
     <div className="print:hidden space-y-3">
@@ -58,11 +77,16 @@ export default function AppuntiRicetta({ recipeId, modificabile = false }) {
                   {modificabile && (
                     <button
                       type="button"
-                      aria-label={`Togli: ${r.testo}`}
-                      onClick={() => gesto(() => togliAppunto(r.id))}
+                      aria-label={daTogliere === r.id ? `Confermi di togliere: ${r.testo}` : `Togli: ${r.testo}`}
+                      disabled={inCorso}
+                      onClick={async () => {
+                        if (daTogliere !== r.id) return setDaTogliere(r.id);
+                        await gesto(() => togliAppunto(r.id));
+                        setDaTogliere(null);
+                      }}
                       className="tocco-bottone shrink-0 rounded-lg border border-b58-charcoal/15 px-3"
                     >
-                      ✕
+                      {daTogliere === r.id ? "Togliere?" : "✕"}
                     </button>
                   )}
                 </li>
@@ -80,7 +104,7 @@ export default function AppuntiRicetta({ recipeId, modificabile = false }) {
                 />
                 <button
                   type="button"
-                  disabled={!testo.trim()}
+                  disabled={inCorso || !testo.trim()}
                   onClick={async () => {
                     if (await gesto(() => aggiungiAppunto(recipeId, tipo, testo.trim())))
                       setTesti((t) => ({ ...t, [tipo]: "" }));
