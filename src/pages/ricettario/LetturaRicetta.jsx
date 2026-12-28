@@ -1,3 +1,5 @@
+import TestoPasso from "../../components/TestoPasso";
+import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { NoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
 import { SegniDose } from "../../components/SegnoDose";
@@ -224,7 +226,9 @@ export default function LetturaRicetta({
                       {s.is_haccp_ccp && <span className={`${chip} bg-red-50 text-red-800`}>CCP</span>}
                     </div>
                   )}
-                  <p className="text-b58-charcoal">{s.description}</p>
+                  <p className="text-b58-charcoal">
+                    <TestoPasso testo={s.description} fattore={fattore} />
+                  </p>
                 </div>
               </li>
             ))}
@@ -275,7 +279,7 @@ export default function LetturaRicetta({
         )}
         {ccpSteps.length > 0 && (
           <p className="mt-2 testo-sala text-b58-charcoal-soft">
-            Punti critici: {ccpSteps.map((s) => s.description).join(" · ")}
+            Punti critici: {ccpSteps.map((s) => passoSenzaSegni(s.description)).join(" · ")}
           </p>
         )}
       </Scheda>

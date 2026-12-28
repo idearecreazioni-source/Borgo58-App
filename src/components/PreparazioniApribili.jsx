@@ -1,3 +1,4 @@
+import TestoPasso from "./TestoPasso";
 import { NoteCucina } from "./NoteCucina";
 import { SegniDose } from "./SegnoDose";
 import { useEffect, useState } from "react";
@@ -148,7 +149,7 @@ function Riquadro({ voce, strada, fattoreSopra }) {
                 </p>
               )}
               {fattore !== 1 && dati.passi.length > 0 && (
-                <p className="testo-sala text-b58-terracotta-dark-testo">Le dosi scritte nei passaggi non cambiano.</p>
+                <p className="testo-sala text-b58-terracotta-dark-testo">Nei passaggi cambiano solo le quantità in grassetto.</p>
               )}
               <Stacca
                 nome={voce.nome}
@@ -188,7 +189,9 @@ function Riquadro({ voce, strada, fattoreSopra }) {
                     <li key={s.id} className="grid grid-cols-[1.5rem_1fr] gap-2">
                       <span className="text-b58-charcoal-soft">{i + 1}.</span>
                       <div>
-                        <p className="text-b58-charcoal">{s.description}</p>
+                        <p className="text-b58-charcoal">
+                          <TestoPasso testo={s.description} fattore={fattore} />
+                        </p>
                         {(s.duration_min || s.temperature_c || s.equipment) && (
                           <p className="testo-sala text-b58-charcoal-soft">
                             {[s.duration_min ? `${s.duration_min} min` : null, s.temperature_c, s.equipment]
