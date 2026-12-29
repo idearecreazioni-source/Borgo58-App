@@ -1,15 +1,16 @@
 import { useRef, useState } from "react";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
-import { idCategoria } from "../../lib/api/contiDiCasa";
+import { idCategoria, segnaPagataConCarta } from "../../lib/api/contiDiCasa";
+import { getEntities } from "../../lib/api/entities";
 import { collocaSpesa, eliminaSpesa, togliFotoSpesa } from "../../lib/api/speseDaCollocare";
 import { CATEGORIE_USCITA } from "../../lib/calcoli/contiDiCasa";
 import { campiIniziali, campiPer, cosaMancaPer } from "../../lib/calcoli/daCollocare";
 import { unaVoltaSola } from "../../lib/calcoli/voce";
 import { dataLocale, formatDate, formatEUR } from "../../lib/constants";
 
-// UNO SCONTRINO A CASA (28/12/2026). Due soli esiti: pagato in contanti, quindi
-// entra nei conti; oppure non si registra (pagato con un conto che a Casa non
-// si tiene). Le destinazioni del ristorante qui non servono.
+// UNO SCONTRINO A CASA (28/12/2026). Pagato in contanti o con la carta del conto
+// corrente (29/12: entra nei conti senza toccare contanti e libretto), oppure non
+// si registra. Le destinazioni del ristorante qui non servono.
 
 const campo =
   "w-full tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal focus:outline-none focus:ring-2 focus:ring-b58-terracotta";
@@ -26,7 +27,7 @@ export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, torna
 
   const imposta = (k) => (e) => setCampi((c) => ({ ...c, [k]: e.target.value }));
 
-  const registra = async () => {
+  const registra = async (carta) => {
     const manca = cosaMancaPer("prima_nota", campi);
     if (!campi.data) manca.push("il giorno");
     if (!categoria) manca.push("la categoria");
@@ -36,7 +37,21 @@ export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, torna
     setLavoro(true);
     try {
       const causale_id = await idCategoria(categoria, "uscita");
-      const esito = await collocaSpesa(spesa.id, "prima_nota", campiPer("prima_nota", { ...campi, causale_id }));
+      const inviati = campiPer("prima_nota", { ...campi, causale_id });
+      const esito = await collocaSpesa(spesa.id, "prima_nota", inviati);
+      let avviso = null;
+      if (carta) {
+        try {
+          const { srls } = await getEntities();
+          await segnaPagataConCarta(esito.movimento_id, {
+            entityId: srls.id,
+            importo: inviati.importo,
+            data: inviati.data,
+          });
+        } catch (e) {
+          avviso = `La spesa è nei conti ma risulta in contanti (${e.message}): in «Registrati di recente» premi «Annulla la registrazione» e rifalla.`;
+        }
+      }
       let fotoRimasta = null;
       if (esito?.foto_da_togliere) {
         try {
@@ -45,7 +60,7 @@ export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, torna
           fotoRimasta = e.message;
         }
       }
-      onCollocata(spesa.id, "prima_nota", fotoRimasta);
+      onCollocata(spesa.id, "prima_nota", fotoRimasta, avviso);
     } catch (e) {
       setErrore(e.message);
     } finally {
@@ -117,11 +132,19 @@ export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, torna
 
       <button
         type="button"
-        onClick={registra}
+        onClick={() => registra(false)}
         disabled={lavoro}
         className="tocco-bottone w-full rounded-lg bg-b58-azione px-4 testo-sala font-medium text-b58-sul-colore disabled:opacity-50"
       >
         {lavoro ? "Salvo…" : "Pagato in contanti: registra"}
+      </button>
+      <button
+        type="button"
+        onClick={() => registra(true)}
+        disabled={lavoro}
+        className="tocco-bottone w-full rounded-lg px-4 testo-sala font-medium text-b58-charcoal ring-1 ring-b58-charcoal/15 disabled:opacity-50"
+      >
+        Pagato con carta c/c: registra
       </button>
       <ConfermaDistruttiva
         etichetta="Non registrare"

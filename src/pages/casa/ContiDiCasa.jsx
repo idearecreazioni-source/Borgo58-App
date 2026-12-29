@@ -3,13 +3,22 @@ import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import { getEntities } from "../../lib/api/entities";
 import { contaSpeseDaCollocare } from "../../lib/api/speseDaCollocare";
-import { cancellaDiCasa, correggiDiCasa, listMovimentiDiCasa, registraDiCasa, sposta } from "../../lib/api/contiDiCasa";
+import {
+  cancellaDiCasa,
+  correggiDiCasa,
+  listMovimentiDiCasa,
+  registraConCarta,
+  registraDiCasa,
+  sposta,
+} from "../../lib/api/contiDiCasa";
+import { riapriScadenzaPrevista } from "../../lib/api/cash";
 import {
   CATEGORIE_ENTRATA,
   CATEGORIE_USCITA,
   PENSIONE,
   SALDO_INIZIALE,
   leggiImporto,
+  rataDi,
   riepilogoMese,
   righeDaMostrare,
   saldi,
@@ -18,6 +27,7 @@ import {
 import { fraseMovimentoDaCollocare } from "../../lib/calcoli/daCollocare";
 import { INDIRIZZO_MEMO } from "../../lib/calcoli/ritornoMemo";
 import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
+import RateDiCasa from "./RateDiCasa";
 
 const GESTI = [
   { id: "uscita", etichetta: "Ho speso" },
@@ -44,6 +54,8 @@ export default function ContiDiCasa() {
   const [tutte, setTutte] = useState(false);
   // Le spese fotografate o dette a MEMO che non sono ancora nei conti.
   const [inAttesa, setInAttesa] = useState(0);
+  // Cambia quando una rata torna da pagare, per farla rileggere.
+  const [giroRate, setGiroRate] = useState(0);
 
   useEffect(() => {
     contaSpeseDaCollocare()
@@ -90,7 +102,7 @@ export default function ContiDiCasa() {
     }
   };
 
-  const cancella = async (ids) => {
+  const cancella = async (ids, rata) => {
     setErrore("");
     try {
       await cancellaDiCasa(ids);
@@ -103,6 +115,13 @@ export default function ContiDiCasa() {
       return;
     }
     await dopoLaScrittura();
+    if (!rata) return;
+    try {
+      await riapriScadenzaPrevista(rata);
+      setGiroRate((n) => n + 1);
+    } catch (e) {
+      setErrore(`Cancellato, ma la rata risulta ancora pagata (${e.message}).`);
+    }
   };
 
   return (
@@ -164,6 +183,8 @@ export default function ContiDiCasa() {
         </Link>
       )}
 
+      {entityId && <RateDiCasa key={giroRate} entityId={entityId} onPagata={dopoLaScrittura} />}
+
       {errore && (
         <p role="alert" className="rounded-lg bg-b58-terracotta/10 px-3 py-2 text-b58-terracotta-dark-testo">
           {errore}
@@ -204,7 +225,7 @@ export default function ContiDiCasa() {
                     <span className="block text-b58-charcoal">{r.titolo}</span>
                     <span className="block text-b58-charcoal-soft">
                       {formatDate(m.movement_date)}
-                      {!r.spostamento && ` · ${m.mezzo === "banca" ? "libretto" : "contanti"}`}
+                      {!r.spostamento && ` · ${r.carta ? "carta c/c" : m.mezzo === "banca" ? "libretto" : "contanti"}`}
                       {r.nota ? ` · ${r.nota}` : ""}
                     </span>
                   </span>
@@ -215,13 +236,15 @@ export default function ContiDiCasa() {
                 </button>
                 {aperta === m.id && (
                   <div className="pb-2 space-y-2">
-                    {!r.spostamento && <Correzione movimento={m} onFatto={dopoLaScrittura} />}
+                    {!r.spostamento && (
+                      <Correzione movimento={m} gemella={r.carta ? r.ids[1] : null} onFatto={dopoLaScrittura} />
+                    )}
                     <ConfermaDistruttiva
                       etichetta="Cancella"
                       domanda={`Cancello ${r.titolo} di ${formatEUR(m.amount)}?`}
                       cosaSparisce="Il movimento sparisce dai conti."
                       etichettaConferma="Sì, cancella"
-                      onConferma={() => cancella(r.ids)}
+                      onConferma={() => cancella(r.ids, rataDi(m))}
                     />
                   </div>
                 )}
@@ -319,6 +342,7 @@ function Modulo({ gesto, entityId, pensione, onFatto }) {
     categoria: "",
     mezzo: "cassa",
     versamento: false,
+    carta: false,
   });
   const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
   const { salvando, errore, invia } = useSalvataggio(form, onFatto, async (importo) => {
@@ -327,10 +351,11 @@ function Modulo({ gesto, entityId, pensione, onFatto }) {
     if (gesto === "pensione") return registraDiCasa({ ...comune, direction: "entrata", mezzo: "banca", categoria: PENSIONE });
     if (gesto === "altro" && form.versamento) return sposta({ ...comune, versoIlLibretto: true });
     if (!form.categoria) throw new Error(gesto === "uscita" ? "Scegli per cosa." : "Scegli che entrata è.");
+    if (gesto === "uscita" && form.carta) return registraConCarta({ ...comune, categoria: form.categoria });
     return registraDiCasa({
       ...comune,
       direction: gesto === "uscita" ? "uscita" : "entrata",
-      // Si spende solo in contanti: dal libretto si può soltanto prelevare.
+      // Dal libretto non si paga: si può soltanto prelevare.
       mezzo: gesto === "uscita" ? "cassa" : form.mezzo,
       categoria: form.categoria,
     });
@@ -339,7 +364,7 @@ function Modulo({ gesto, entityId, pensione, onFatto }) {
   return (
     <form onSubmit={invia} className={`${scheda} space-y-3`}>
       {gesto === "uscita" && (
-        <p className="text-b58-charcoal-soft">Spese pagate in contanti. Quelle pagate con altri conti restano fuori.</p>
+        <p className="text-b58-charcoal-soft">Con la carta c/c, contanti e libretto non cambiano.</p>
       )}
       {gesto === "prelievo" && <p className="text-b58-charcoal-soft">Dal libretto ai contanti. Non conta come spesa.</p>}
       {gesto === "pensione" && <p className="text-b58-charcoal-soft">Entra sul libretto. Controlla l'importo.</p>}
@@ -355,6 +380,17 @@ function Modulo({ gesto, entityId, pensione, onFatto }) {
         />
       )}
       <CampiBase form={form} cambia={cambia} />
+      {gesto === "uscita" && (
+        <Scelta
+          titolo="Come hai pagato"
+          valore={form.carta}
+          onCambia={(v) => cambia("carta", v)}
+          opzioni={[
+            [false, "Contanti"],
+            [true, "Carta c/c"],
+          ]}
+        />
+      )}
       {gesto === "uscita" && (
         <Scelta titolo="Per cosa" valore={form.categoria} onCambia={(v) => cambia("categoria", v)} opzioni={CATEGORIE_USCITA.map((c) => [c, c])} />
       )}
@@ -381,7 +417,7 @@ function Modulo({ gesto, entityId, pensione, onFatto }) {
   );
 }
 
-function Correzione({ movimento, onFatto }) {
+function Correzione({ movimento, gemella, onFatto }) {
   const attuale = movimento.causale?.label ?? "";
   const note = movimento.direction === "uscita" ? CATEGORIE_USCITA : CATEGORIE_ENTRATA;
   const categorie = attuale && !note.includes(attuale) ? [attuale, ...note] : note;
@@ -394,7 +430,7 @@ function Correzione({ movimento, onFatto }) {
   });
   const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
   const { salvando, errore, invia } = useSalvataggio(form, onFatto, (importo) =>
-    correggiDiCasa(movimento, { ...form, importo }),
+    correggiDiCasa(movimento, { ...form, importo }, gemella),
   );
 
   return (
@@ -402,7 +438,7 @@ function Correzione({ movimento, onFatto }) {
       <CampiBase form={form} cambia={cambia} />
       <Scelta titolo="Categoria" valore={form.categoria} onCambia={(v) => cambia("categoria", v)} opzioni={categorie.map((c) => [c, c])} />
       {/* Una spesa in contanti non passa al libretto: da lì si preleva soltanto. */}
-      {!(movimento.direction === "uscita" && movimento.mezzo === "cassa") && (
+      {!gemella && !(movimento.direction === "uscita" && movimento.mezzo === "cassa") && (
         <Scelta titolo="Contanti o libretto" valore={form.mezzo} onCambia={(v) => cambia("mezzo", v)} opzioni={MEZZI} />
       )}
       {errore && (

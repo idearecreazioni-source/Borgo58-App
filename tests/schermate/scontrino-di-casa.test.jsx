@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const finte = vi.hoisted(() => ({ colloca: vi.fn(), elimina: vi.fn(), categoria: vi.fn() }));
-vi.mock("../../src/lib/api/contiDiCasa", () => ({ idCategoria: finte.categoria }));
+const finte = vi.hoisted(() => ({ colloca: vi.fn(), elimina: vi.fn(), categoria: vi.fn(), carta: vi.fn() }));
+vi.mock("../../src/lib/api/entities", () => ({ getEntities: async () => ({ srls: { id: "casa" } }) }));
+vi.mock("../../src/lib/api/contiDiCasa", () => ({ idCategoria: finte.categoria, segnaPagataConCarta: finte.carta }));
 vi.mock("../../src/lib/api/speseDaCollocare", () => ({
   collocaSpesa: finte.colloca,
   eliminaSpesa: finte.elimina,
@@ -40,8 +41,19 @@ describe("Scontrino di casa", () => {
     apri({ onCollocata });
     premi("Spesa");
     premi("Pagato in contanti: registra");
-    await waitFor(() => expect(onCollocata).toHaveBeenCalledWith("s1", "prima_nota", null));
+    await waitFor(() => expect(onCollocata).toHaveBeenCalledWith("s1", "prima_nota", null, null));
     expect(finte.colloca.mock.calls[0][2]).toMatchObject({ importo: "11.13", mezzo: "cassa", causale_id: "c1", conto_id: null });
+  });
+
+  it("con la carta c/c segna la spesa appena registrata", async () => {
+    finte.categoria.mockResolvedValue("c1");
+    finte.colloca.mockResolvedValue({ movimento_id: "m1" });
+    const onCollocata = vi.fn();
+    apri({ onCollocata });
+    premi("Spesa");
+    premi("Pagato con carta c/c: registra");
+    await waitFor(() => expect(onCollocata).toHaveBeenCalled());
+    expect(finte.carta).toHaveBeenCalledWith("m1", { entityId: "casa", importo: "11.13", data: "2026-12-28" });
   });
 
   it("senza data sullo scontrino vale il giorno della foto", () => {
