@@ -1,6 +1,6 @@
 import { supabase } from "../supabase";
 import { leggiAPagine } from "../calcoli/investimento";
-import { PRELIEVO } from "../calcoli/contiDiCasa";
+import { ENTRATA_DA_CC, PRELIEVO, riferimentoDi } from "../calcoli/contiDiCasa";
 import { createCashMovement, createCausale, listAllCausali, reactivateCausale, versaInBanca } from "./cash";
 
 // Tutti i movimenti, a pagine: i saldi si fanno sull'intera storia, e una
@@ -30,7 +30,8 @@ export async function idCategoria(label, kind) {
   return trovata.id;
 }
 
-const riga = ({ entityId, direction, importo, data, causaleId, mezzo, nota }) => ({
+const riga = ({ entityId, direction, importo, data, causaleId, mezzo, nota, riferimento }) => ({
+  ...(riferimento ? { riferimento_pagamento: riferimento } : {}),
   entity_id: entityId,
   direction,
   amount: importo,
@@ -41,9 +42,75 @@ const riga = ({ entityId, direction, importo, data, causaleId, mezzo, nota }) =>
   business_purpose: nota || null,
 });
 
-export async function registraDiCasa({ categoria, ...campi }) {
+export async function registraDiCasa({ categoria, rata, ...campi }) {
   const causaleId = await idCategoria(categoria, campi.direction);
-  return createCashMovement(riga({ ...campi, causaleId }));
+  return createCashMovement(riga({ ...campi, causaleId, riferimento: riferimentoDi({ rata }) }));
+}
+
+// Pagata con la carta del conto corrente: gli stessi soldi entrano in casa ed
+// escono. Un solo inserimento: o entrano tutte e due le righe o nessuna.
+export async function registraConCarta({ categoria, rata, ...campi }) {
+  const esce = await idCategoria(categoria, "uscita");
+  const entra = await idCategoria(ENTRATA_DA_CC, "entrata");
+  const id = crypto.randomUUID();
+  const comune = { ...campi, mezzo: "cassa" };
+  const { error } = await supabase.from("cash_movements").insert([
+    { id, ...riga({ ...comune, direction: "uscita", causaleId: esce, riferimento: riferimentoDi({ carta: id, rata }) }) },
+    {
+      id: crypto.randomUUID(),
+      ...riga({ ...comune, direction: "entrata", causaleId: entra, riferimento: riferimentoDi({ carta: id }) }),
+    },
+  ]);
+  if (error) throw error;
+}
+
+// Uno scontrino è già diventato una spesa in contanti: la si segna come pagata
+// con la carta. Prima i soldi che entrano, poi il legame.
+export async function segnaPagataConCarta(movimentoId, campi) {
+  const entra = await idCategoria(ENTRATA_DA_CC, "entrata");
+  const riferimento = riferimentoDi({ carta: movimentoId });
+  const { error } = await supabase
+    .from("cash_movements")
+    .insert(riga({ ...campi, mezzo: "cassa", direction: "entrata", causaleId: entra, riferimento }));
+  if (error) throw error;
+  const { error: legame } = await supabase
+    .from("cash_movements")
+    .update({ riferimento_pagamento: riferimento })
+    .eq("id", movimentoId);
+  if (legame) {
+    // Senza il legame quei soldi entrati resterebbero soli: si tolgono.
+    await supabase.from("cash_movements").delete().eq("riferimento_pagamento", riferimento).eq("direction", "entrata");
+    throw legame;
+  }
+}
+
+/** Annullando uno scontrino pagato con la carta se ne vanno anche i soldi entrati. */
+export async function togliEntrataDaCarta(movimentoId) {
+  const { error } = await supabase
+    .from("cash_movements")
+    .delete()
+    .eq("riferimento_pagamento", riferimentoDi({ carta: movimentoId }))
+    .eq("direction", "entrata");
+  if (error) throw error;
+}
+
+export async function creaRate(entityId, rate) {
+  const { error } = await supabase.from("scadenze_previste").insert(
+    rate.map((r) => ({
+      entity_id: entityId,
+      descrizione: r.descrizione,
+      importo: r.importo,
+      scade_il: r.scadeIl,
+      ogni_mesi: 0,
+      mezzo: "cassa",
+    })),
+  );
+  if (error) throw error;
+}
+
+export async function cancellaRata(id) {
+  const { error } = await supabase.from("scadenze_previste").delete().eq("id", id);
+  if (error) throw error;
 }
 
 export async function sposta({ entityId, versoIlLibretto, importo, data, nota }) {
@@ -60,7 +127,15 @@ export async function sposta({ entityId, versoIlLibretto, importo, data, nota })
   return null;
 }
 
-export async function correggiDiCasa(movimento, { importo, data, categoria, mezzo, nota }) {
+export async function correggiDiCasa(movimento, { importo, data, categoria, mezzo, nota }, gemella = null) {
+  // Le due righe della carta restano uguali, o i contanti si sposterebbero da soli.
+  if (gemella) {
+    const { error } = await supabase
+      .from("cash_movements")
+      .update({ amount: importo, movement_date: data, business_purpose: nota || null })
+      .in("id", [movimento.id, gemella]);
+    if (error) throw error;
+  }
   const patch = {
     amount: importo,
     movement_date: data,

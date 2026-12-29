@@ -30,6 +30,7 @@ import { StriscaDallaVoce } from "../../components/StriscaDallaVoce";
 import { useDaVoce } from "../../lib/daVoce";
 import { ambienteCorrente } from "../../lib/ambiente";
 import RigaScontrino from "../casa/RigaScontrino";
+import { togliEntrataDaCarta } from "../../lib/api/contiDiCasa";
 
 // «DA COLLOCARE» — le spese dette a MEMO o fotografate (11/10/2026, C12).
 //
@@ -561,7 +562,8 @@ export default function DaCollocare() {
   // SILENZIO MOTIVATO: è solo l'elenco «di recente»,
   // che resta quello di prima; l'esito vero del gesto si vede già — la riga
   // sparisce dalle aperte, o il motivo compare sotto la riga toccata.
-  const collocata = (id, dove, fotoRimasta) => {
+  const collocata = (id, dove, fotoRimasta, avvisoCarta) => {
+    if (avvisoCarta) setAvviso(avvisoCarta);
     setAperte((a) => (a ?? []).filter((s) => s.id !== id));
     setEsiti((e) => ({ ...e, [id]: { dove, fotoRimasta } }));
     listSpeseCollocate().then(setFatte).catch(() => {});
@@ -572,6 +574,14 @@ export default function DaCollocare() {
   //    un elenco riletto con gli stessi id le lascia com'erano.
   const annullata = async (s) => {
     const esito = await annullaCollocazione(s.id);
+    // A Casa una spesa pagata con la carta ha anche i soldi entrati: vanno via con lei.
+    if (aCasa && s.movimento_id) {
+      try {
+        await togliEntrataDaCarta(s.movimento_id);
+      } catch (e) {
+        setAvviso(`Annullata, ma nei conti resta «Dal conto corrente» (${e.message}): cancellalo da Conti.`);
+      }
+    }
     setEsiti((e) => ({ ...e, [s.id]: { tornata: esito?.frase ?? "La spesa è tornata da collocare." } }));
     // ⚠️ Il gesto e' riuscito: se la rilettura fallisce non lo si fa
     //    sembrare fallito — lo si dice, e la pagina si ricarica a mano.
