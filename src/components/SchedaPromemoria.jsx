@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createTask } from "../lib/api/tasks";
+import { avvisaDatiCambiati } from "../lib/datiCambiati";
 
 // =====================================================================
 // LA SCHEDA DEL PROMEMORIA — la chat di MEMO propone, Alessio decide (C1)
@@ -51,6 +52,7 @@ export default function SchedaPromemoria({ proposta }) {
         origine_modulo: "chat_memo",
       });
       setStato("scritto");
+      avvisaDatiCambiati();
     } catch {
       bloccoSincrono.current = false;
       setErrore("Non sono riuscito a scriverlo in Agenda: non è stato salvato niente. Riprova.");

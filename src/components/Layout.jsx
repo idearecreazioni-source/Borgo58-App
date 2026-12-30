@@ -15,6 +15,7 @@ import StrisciaApparecchi from "./StrisciaApparecchi";
 import ApriMemo from "./ApriMemo";
 import ApriChatMemo from "./ApriChatMemo";
 import PannelloChatMemo from "./PannelloChatMemo";
+import { useRileggiSchermata } from "../lib/useRileggiSchermata";
 import { PulsanteSegnala, RiquadroSegnala } from "./Segnala";
 import { useSegnala } from "./useSegnala";
 import { percorsoComande } from "../lib/schermo";
@@ -31,6 +32,7 @@ export default function Layout() {
   const segnala = useSegnala();
   const location = useLocation();
   const { pathname } = location;
+  const rilettura = useRileggiSchermata(pathname);
   const [chatAperta, setChatAperta] = useState(false);
   const [contestoChat, setContestoChat] = useState(null);
   const [testoInizialeChat, setTestoInizialeChat] = useState("");
@@ -294,6 +296,7 @@ export default function Layout() {
         <main
           id="contenuto"
           tabIndex={-1}
+          onInput={rilettura.segnaDigitato}
           className={`flex-1 px-4 py-6 md:px-8 md:py-8 focus:outline-none ${
             isComande ? "" : "contenuto-ampio"
           }`}
@@ -340,7 +343,15 @@ export default function Layout() {
           <RipresaBozza />
           {/* La cornice resta ferma mentre arriva il pezzo della schermata
               (27/10/2026): sparirebbe tutta, menu compreso, a ogni cambio. */}
-          <PezzoMancante key={pathname}>
+          {rilettura.daAggiornare && (
+            <p role="status" className="print:hidden mb-4 rounded-lg bg-b58-gold/15 px-3 py-2 testo-sala text-b58-charcoal">
+              MEMO ha cambiato dei dati. Aggiorna quando hai finito: quello che qui non è salvato si perde.{" "}
+              <button type="button" onClick={rilettura.aggiorna} className="tocco-riga underline font-medium">
+                Aggiorna la schermata
+              </button>
+            </p>
+          )}
+          <PezzoMancante key={`${pathname}:${rilettura.versione}`}>
             <Suspense fallback={<Caricamento />}>
               <Outlet />
             </Suspense>
