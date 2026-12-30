@@ -56,9 +56,9 @@ set search_path = public
 as $$
 declare
   -- Tavole che non si leggono ne' si scrivono da qui.
-  v_tavole_no constant text := '^(memo_|document|posta|pec_|mail|chiavi|profiles|ruoli|utenti|permess|deleted_records|applied_migrations|perimetro|lavori_stampa|stampanti|dispositivi|scontrin|chiusur|fatture_emesse|allarmi|stato_lavori|costo_modello|consumi|letture_|invii_|dettature|azioni_|tipi_azione|impostazioni)';
+  v_tavole_no constant text := '^(memo_|document|posta|pec_|mail|chiavi|profiles|ruoli|utenti|permess|deleted_records|applied_migrations|perimetro|lavori_stampa|stampanti|dispositivi|scontrin|chiusur|fatture_emesse|allarmi|stato_lavori|costo_modello|consumi|letture_|invii_|dettature|azioni_|tipi_azione|impostazioni|user_|scheda_|domande_archivio|avvisi_banca|consegne_|email_|segnalazioni_fiscali|privacy_|fiscal|vincoli_|zz|_prova|lavori_|pos_devices|silenzi_|employee_documents)';
   -- Operazioni che fanno uscire qualcosa, toccano accessi o il fiscale, o sono della macchina.
-  v_operazioni_no constant text := '(chiave|chiavi|pin|ruolo|utente|accesso|segreto|ripristin|azzera|svuota|^memo_|^voce_|dettatura|^is_|_ai_|stampa|scontrin|fiscal|chiusura|telegram|email|mail|_pec|sdi|invia|spedisc|accoda|notif|send_|documento|posta|ponte|allarme)';
+  v_operazioni_no constant text := '(chiave|chiavi|(^|_)pin(_|$)|ruolo|utente|user_|accesso|segreto|ripristin|azzera|svuota|^memo_|^voce_|dettatura|^is_|_ai(_|$)|stampa|scontrin|fiscal|chiusura|^chiudi_(anno|mese)$|emetti|invio|bozza_fattura|clienti_fattura|scheda_|telegram|email|mail|_pec|sdi|invia|spedisc|accoda|notif|send_|documento|document|^import_|(^|_)posta(_|$)|ponte|allarme|lavoro_dispositivo)';
   v_tabelle jsonb;
   v_operazioni jsonb;
 begin
@@ -77,7 +77,9 @@ begin
            'si_modificano', (select jsonb_agg(a.attname order by a.attnum) from pg_attribute a
                         where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
                           and has_column_privilege('authenticated', c.oid, a.attnum, 'UPDATE')),
-           'si_cancella', has_table_privilege('authenticated', c.oid, 'DELETE'),
+           -- Chi trascina via altre righe non si cancella da qui: la scheda non le mostrerebbe.
+           'si_cancella', has_table_privilege('authenticated', c.oid, 'DELETE')
+             and not exists (select 1 from pg_constraint f where f.confrelid = c.oid and f.contype = 'f' and f.confdeltype in ('c','n','d')),
            'regole', (select jsonb_agg(x.r) from (
                         select pg_get_constraintdef(k.oid) as r from pg_constraint k
                          where k.conrelid = c.oid and k.contype = 'c'
@@ -116,6 +118,10 @@ comment on function memo_catalogo_scritture() is
 revoke all on function memo_catalogo_scritture() from public, anon;
 grant execute on function memo_catalogo_scritture() to authenticated;
 
+insert into perimetro_registro (tabella, dentro, ragione)
+values ('memo_proposte', false, 'Le proposte di MEMO in attesa del si'' del titolare: storico di servizio, non dati del locale.')
+on conflict (tabella) do nothing;
+
 do $verifica$
 declare
   v_titolare uuid;
@@ -129,7 +135,7 @@ begin
     raise exception 'VERIFICA: memo_proposte o il suo catalogo hanno permessi di troppo.';
   end if;
 
-  select id into v_titolare from profiles where role = 'titolare' limit 1;
+  select user_id into v_titolare from user_roles where role = 'titolare' limit 1;
   if v_titolare is null then
     raise notice 'verifica del catalogo saltata: nessun titolare in questo database';
     return;
@@ -141,13 +147,13 @@ begin
   if not (v_cat->'tabelle' ? 'tasks' and v_cat->'tabelle' ? 'bozze_ricetta') then
     raise exception 'VERIFICA: nel catalogo mancano le tavole di tutti i giorni.';
   end if;
-  foreach v_nome in array array['profiles','memo_proposte','memo_messaggi','documents','deleted_records','lavori_stampa','applied_migrations'] loop
+  foreach v_nome in array array['user_roles','scheda_voci','domande_archivio','avvisi_banca','memo_proposte','memo_messaggi','documents','deleted_records','lavori_stampa','applied_migrations'] loop
     if v_cat->'tabelle' ? v_nome then
       raise exception 'VERIFICA: «%» non deve stare nel catalogo delle modifiche.', v_nome;
     end if;
   end loop;
   select k into v_nome from jsonb_object_keys(v_cat->'operazioni') k
-   where k ~ '(invia|spedisci|accoda|telegram|email|stampa|chiave|pin)' limit 1;
+   where k ~ '(invia|invio|emetti|spedisci|accoda|telegram|email|stampa|chiave|(^|_)pin(_|$))' limit 1;
   if v_nome is not null then
     raise exception 'VERIFICA: l''operazione «%» non deve stare nel catalogo delle modifiche.', v_nome;
   end if;

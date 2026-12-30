@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { decidiPropostaMemo } from "../lib/api/chatMemo";
-import { righeDellaScheda } from "../lib/calcoli/schedaModifica";
+import { cosaSiFa, righeDellaScheda } from "../lib/calcoli/schedaModifica";
 
 // Una modifica preparata da MEMO. Si vede tutto quello che cambia; si scrive solo col «Sì», e lo fa il server
 // con ciò che è stato mostrato (la pagina manda solo il numero della proposta).
@@ -11,7 +11,7 @@ const bottonePrimario =
   "tocco-bottone rounded-lg bg-b58-azione px-4 testo-sala font-medium text-white hover:opacity-90 disabled:opacity-50";
 
 export default function SchedaModificaMemo({ proposta }) {
-  const [esito, setEsito] = useState(null);
+  const [esito, setEsito] = useState(proposta.esito ?? null);
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState("");
   const bloccoSincrono = useRef(false);
@@ -19,8 +19,8 @@ export default function SchedaModificaMemo({ proposta }) {
   const { scheda } = proposta;
 
   useEffect(() => {
-    if (esito) esitoRef.current?.focus();
-  }, [esito]);
+    if (esito && esito !== proposta.esito) esitoRef.current?.focus();
+  }, [esito, proposta.esito]);
 
   const rispondi = async (si) => {
     if (bloccoSincrono.current) return;
@@ -42,6 +42,9 @@ export default function SchedaModificaMemo({ proposta }) {
     <section aria-label="Modifica proposta da MEMO" className="mt-3 rounded-xl border border-b58-charcoal/15 bg-b58-parchment p-3 space-y-2">
       <p className="testo-sala font-medium text-b58-charcoal">MEMO vuole cambiare i dati</p>
       <p className="testo-sala text-b58-charcoal break-words">{scheda.spiegazione}</p>
+      <p className="testo-sala text-b58-charcoal-soft break-words">
+        {cosaSiFa(scheda)}
+      </p>
       {scheda.diretta && (
         <p role="note" className="rounded-lg bg-b58-gold/15 px-2 py-2 testo-sala text-b58-charcoal">
           <strong>Scrittura diretta:</strong> non passa dalle regole di una pagina del gestionale.

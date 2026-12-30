@@ -54,6 +54,17 @@ export function pulito(v: unknown, massimo = 300): unknown {
   return s.length > massimo ? `${s.slice(0, massimo)}… (testo tagliato)` : s;
 }
 
+const TESTO_MASSIMO = 2000;
+const NASCOSTI = /[\p{Cf}]|(?![\n\r\t])\p{Cc}/u;
+
+/** Ciò che si scrive dev'essere tutto leggibile sulla scheda: niente testi lunghissimi o caratteri invisibili. */
+export function controllaValori(v: unknown): void {
+  if (typeof v === "string") {
+    if (v.length > TESTO_MASSIMO) throw new Error(`Un testo supera i ${TESTO_MASSIMO} caratteri: da qui non si scrive.`);
+    if (NASCOSTI.test(v)) throw new Error("Un testo contiene caratteri invisibili: riscrivilo.");
+  } else if (v && typeof v === "object") Object.values(v).forEach(controllaValori);
+}
+
 /** Stesso contenuto, stessa stringa: il database riordina le chiavi dei JSON salvati. */
 export function stabile(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stabile).join(",")}]`;
@@ -137,10 +148,16 @@ export function creaModifiche(db: Db, catalogo: CatalogoScritture, conversazione
     }
   };
   const conNomi = (v: unknown): unknown => {
-    if (typeof v === "string" && UUID.test(v)) return etichette.has(v) ? `«${etichette.get(v)}»` : `(riga ${v.slice(0, 8)})`;
+    if (typeof v === "string" && UUID.test(v)) {
+      const nome = etichette.get(v);
+      if (!nome) return `(riga ${v.slice(0, 8)})`;
+      // Due righe con lo stesso nome si distinguono.
+      const doppio = [...etichette].some(([id, n]) => id !== v && n === nome);
+      return doppio ? `«${nome}» (${v.slice(0, 8)})` : `«${nome}»`;
+    }
     if (Array.isArray(v)) return v.map(conNomi);
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Riga).map(([k, x]) => [k, conNomi(x)]));
-    return pulito(v);
+    return pulito(v, TESTO_MASSIMO);
   };
 
   function cerca(input: Riga) {
@@ -210,6 +227,7 @@ export function creaModifiche(db: Db, catalogo: CatalogoScritture, conversazione
         scheda.dettagli = foto.map(conNomi);
       }
     } else throw new Error("Tipo di modifica non riconosciuto.");
+    controllaValori(valori);
 
     if (scheda.diretta) scheda.perche_diretta = String(pulito(input.perche_diretta ?? "", 200));
     const { data, error } = await db.from("memo_proposte")
@@ -228,7 +246,7 @@ export function creaModifiche(db: Db, catalogo: CatalogoScritture, conversazione
   };
 }
 
-export type Decisione = { stato: "eseguita" | "rifiutata" | "non_riuscita" | "scaduta" | "gia_decisa"; frase: string; conversazione_id?: string };
+export type Decisione = { stato: "eseguita" | "rifiutata" | "non_riuscita" | "scaduta" | "gia_decisa" | "riprova"; frase: string; conversazione_id?: string };
 
 /** Il Sì o il No di Alessio. Una proposta si decide una volta sola. */
 export async function decidi(db: Db, id: string, si: boolean): Promise<Decisione> {
@@ -240,8 +258,13 @@ export async function decidi(db: Db, id: string, si: boolean): Promise<Decisione
     .eq("id", id).eq("stato", "attesa")
     .select("id, conversazione_id, tipo, nome, valori, righe, foto, scheda, creata_il")
     .maybeSingle();
-  if (error) return { stato: "non_riuscita", frase: "Non riesco a registrare la tua risposta: riprova." };
-  if (!presa) return { stato: "gia_decisa", frase: "A questa proposta avevi già risposto." };
+  if (error) return { stato: "riprova", frase: "Non riesco a registrare la tua risposta: riprova." };
+  if (!presa) {
+    // Risposta persa per strada: si dice com'è finita, non solo che aveva già risposto.
+    const { data: prima } = await db.from("memo_proposte").select("stato, esito").eq("id", id).maybeSingle();
+    const come = prima?.esito ?? ({ rifiutata: "avevi detto no, non ho cambiato niente", in_corso: "è ancora in corso o si è interrotta: controlla il dato" } as Record<string, string>)[prima?.stato] ?? "";
+    return { stato: "gia_decisa", frase: `A questa proposta avevi già risposto. ${come}`.trim() };
+  }
   const spiegazione = String(presa.scheda?.spiegazione ?? "");
   const chiudi = async (stato: Decisione["stato"], frase: string): Promise<Decisione> => {
     if (stato !== "rifiutata") {

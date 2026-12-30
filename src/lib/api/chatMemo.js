@@ -43,5 +43,8 @@ export async function decidiPropostaMemo(id, si) {
   if (error || !data?.decisione?.frase) {
     throw new Error("Non so se è arrivato. Ripremi: non si esegue due volte.");
   }
+  if (data.decisione.stato === "riprova") {
+    throw new Error(data.decisione.frase);
+  }
   return data.decisione;
 }

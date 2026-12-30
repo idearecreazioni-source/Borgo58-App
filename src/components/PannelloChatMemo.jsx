@@ -60,6 +60,7 @@ function Risposta({ messaggio }) {
 }
 
 function messaggioDalloStorico(messaggio) {
+  if (messaggio.ruolo === "proposte") return { tipo: "proposte", proposte: messaggio.proposte };
   if (messaggio.ruolo === "alessio") return { tipo: "domanda", testo: messaggio.testo };
   return {
     tipo: messaggio.stato === "errore" || messaggio.stato === "interrotto" ? messaggio.stato : "fatto",
@@ -344,6 +345,9 @@ export default function PannelloChatMemo({ contesto, testoIniziale = "", alChiud
             {messaggi.map((messaggio, indice) => {
               if (messaggio.tipo === "domanda") {
                 return <p key={indice} className="ml-8 rounded-xl bg-b58-azione px-3 py-2 testo-sala text-b58-sul-colore">{messaggio.testo}</p>;
+              }
+              if (messaggio.tipo === "proposte") {
+                return messaggio.proposte.map((proposta) => <SchedaModificaMemo key={proposta.id} proposta={proposta} />);
               }
               if (messaggio.tipo === "tetto") {
                 return <p key={indice} role="alert" className="rounded-xl bg-b58-gold/15 px-3 py-3 testo-sala text-b58-charcoal"><strong>MEMO si ferma qui.</strong> {messaggio.testo}</p>;
