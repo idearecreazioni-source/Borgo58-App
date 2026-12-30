@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { ALLERGENS, RECIPE_CATEGORIES, STEP_PHASES, labelFor, formatEUR } from "../../lib/constants";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 import Didascalia from "../../components/Didascalia";
-import PreparazioniApribili from "../../components/PreparazioniApribili";
+import SchedaLinguette, { PreparazioniFraIngredienti } from "../../components/SchedaLinguette";
 import Moltiplicatore from "../../components/Moltiplicatore";
 import { scala } from "../../lib/calcoli/moltiplicatore";
 import { useState } from "react";
@@ -82,86 +82,18 @@ export default function LetturaRicetta({
     ),
   ].filter(Boolean);
   const perPorzione = isComponente ? null : cost?.food_cost_portion;
+  // Origine delle dosi, appunti e costo si vedono solo accendendo la casella.
+  const [studio, setStudio] = useState(false);
 
-  return (
+  const corpo = ({ righe: preparazioni, apri }) => (
     <>
-      <header className="mb-4 mt-3 rounded-xl bg-b58-parchment p-4 ring-1 ring-b58-charcoal/10">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h1 className="font-display testo-sala-titolo text-b58-charcoal">{recipe.name}</h1>
-          {isTitolare && (
-            <button
-              type="button"
-              className="print:hidden tocco-bottone rounded-lg border border-b58-charcoal/20 px-4 text-b58-charcoal"
-              onClick={onModifica}
-            >
-              Modifica
-            </button>
-          )}
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{labelFor(RECIPE_CATEGORIES, recipe.category)}</span>
-          <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{tipo}</span>
-          {isComponente ? (
-            recipe.yield_quantity ? (
-              <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>
-                resa {numero(recipe.yield_quantity)} {recipe.yield_unit}
-              </span>
-            ) : (
-              <span className={`${chip} bg-b58-charcoal/5 text-b58-charcoal-soft/70`}>resa da dire</span>
-            )
-          ) : (
-            !isSelezione && (
-              <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{recipe.portions_yield} porzioni</span>
-            )
-          )}
-          {stato && <span className={`${chip} bg-b58-charcoal/5 text-b58-charcoal-soft`}>{stato}</span>}
-        </div>
-
-        <TagEStagioni tags={recipe.tags} stagioni={isSelezione ? [] : recipe.seasonality} modifica={false} />
-
-        {isTitolare && (
-          <p className="mt-3 testo-sala text-b58-charcoal-soft">
-            Food cost {cost ? formatEUR(isComponente ? cost.food_cost_base : perPorzione) : "—"}
-            {isComponente ? " la dose" : isSelezione ? " in tutto" : " a porzione"}
-            {senzaStima.length > 0 && (
-              <span className="text-b58-terracotta-dark-testo"> · Parziale · q.b. senza stima: {senzaStima.join(", ")}</span>
-            )}
-            {nonContate.length > 0 && (
-              <span className="text-b58-terracotta-dark-testo">
-                {" "}
-                · Parziale · non contate: {nonContate.join(", ")}
-              </span>
-            )}
-            {parziale && (
-              <span className="text-b58-terracotta-dark-testo">
-                {" "}
-                · Parziale · {daCollegare.length} da collegare
-                <Didascalia>
-                  Gli ingredienti non ancora collegati a un prodotto del magazzino non hanno un prezzo: il costo
-                  li ignora, quindi è più basso del vero.
-                </Didascalia>
-              </span>
-            )}
-          </p>
-        )}
-
-        {recipe.menu_description && <p className="mt-3 text-b58-charcoal-soft">{recipe.menu_description}</p>}
-      </header>
-
-      {!isSelezione && (
-        <>
-          <Moltiplicatore key={recipe.id} scelte={scelte} fattore={fattore} onFattore={(f) => setMolti({ id: recipe.id, f })} />
-          <PreparazioniApribili key={`prep-${recipe.id}`} recipeId={recipe.id} fattore={fattore} />
-        </>
-      )}
-
       <Scheda titolo={isSelezione ? "Finger" : "Ingredienti"}>
-        {righe.length === 0 && daCollegare.length === 0 && (
+        {preparazioni && <PreparazioniFraIngredienti righe={preparazioni} onApri={apri} />}
+        {righe.length === 0 && daCollegare.length === 0 && !preparazioni?.length && (
           <p className="text-b58-charcoal-soft/70">Nessun ingrediente.</p>
         )}
         <ul className="divide-y divide-b58-charcoal/10">
-          {righe.map((ri) => {
+          {righe.filter((ri) => !(preparazioni && ri.component)).map((ri) => {
             const q = isSelezione ? null : ri.quanto_basta ? "q.b." : quanto(scala(ri.quantity, fattore), ri.unit);
             return (
               <li key={ri.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-2">
@@ -179,7 +111,7 @@ export default function LetturaRicetta({
                     <span className="text-b58-charcoal">{ri.ingredient?.name}</span>
                   )}
                   {ri.prep_note && <span className="block testo-sala text-b58-charcoal-soft/80">{ri.prep_note}</span>}
-                  <SegniDose riga={ri} />
+                  {studio && <SegniDose riga={ri} />}
                 </span>
               </li>
             );
@@ -194,9 +126,9 @@ export default function LetturaRicetta({
                 </span>
                 <span>
                   <span className="text-b58-charcoal">{r.nome}</span>
-                  {originale && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
+                  {originale && (studio || !q || (!r.quanto_basta && !r.unita)) && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
                   {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
-                  <SegniDose riga={r} />
+                  {studio && <SegniDose riga={r} />}
                 </span>
               </li>
             );
@@ -238,8 +170,8 @@ export default function LetturaRicetta({
 
       {!isSelezione && (
         <div className="mb-4 space-y-3 empty:hidden">
-          <NoteCucina ricetta={recipe} />
-          {isTitolare && <AppuntiRicetta key={`appunti-${recipe.id}`} recipeId={recipe.id} />}
+          <NoteCucina ricetta={recipe} studio={studio} />
+          {studio && isTitolare && <AppuntiRicetta key={`appunti-${recipe.id}`} recipeId={recipe.id} />}
         </div>
       )}
 
@@ -301,6 +233,103 @@ export default function LetturaRicetta({
             ))}
           </ul>
         </Scheda>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <header className="mb-4 mt-3 rounded-xl bg-b58-parchment p-4 ring-1 ring-b58-charcoal/10">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h1 className="font-display testo-sala-titolo text-b58-charcoal">{recipe.name}</h1>
+          {isTitolare && (
+            <button
+              type="button"
+              className="print:hidden tocco-bottone rounded-lg border border-b58-charcoal/20 px-4 text-b58-charcoal"
+              onClick={onModifica}
+            >
+              Modifica
+            </button>
+          )}
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{labelFor(RECIPE_CATEGORIES, recipe.category)}</span>
+          <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{tipo}</span>
+          {isComponente ? (
+            recipe.yield_quantity ? (
+              <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>
+                resa {numero(recipe.yield_quantity)} {recipe.yield_unit}
+              </span>
+            ) : (
+              <span className={`${chip} bg-b58-charcoal/5 text-b58-charcoal-soft/70`}>resa da dire</span>
+            )
+          ) : (
+            !isSelezione && (
+              <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{recipe.portions_yield} porzioni</span>
+            )
+          )}
+          {stato && <span className={`${chip} bg-b58-charcoal/5 text-b58-charcoal-soft`}>{stato}</span>}
+        </div>
+
+        <TagEStagioni tags={recipe.tags} stagioni={isSelezione ? [] : recipe.seasonality} modifica={false} />
+
+        {isTitolare && (
+          <p className="mt-3 testo-sala text-b58-charcoal-soft empty:hidden">
+            {studio && (
+              <>
+                Food cost {cost ? formatEUR(isComponente ? cost.food_cost_base : perPorzione) : "—"}
+                {isComponente ? " la dose" : isSelezione ? " in tutto" : " a porzione"}
+              </>
+            )}
+            {senzaStima.length > 0 && (
+              <span className="text-b58-terracotta-dark-testo">{studio && " · "}Parziale · q.b. senza stima: {senzaStima.join(", ")}</span>
+            )}
+            {nonContate.length > 0 && (
+              <span className="text-b58-terracotta-dark-testo">
+                {(studio || senzaStima.length > 0) && " · "}
+                Parziale · non contate: {nonContate.join(", ")}
+              </span>
+            )}
+            {parziale && (
+              <span className="text-b58-terracotta-dark-testo">
+                {(studio || senzaStima.length > 0 || nonContate.length > 0) && " · "}
+                Parziale · {daCollegare.length} da collegare
+                <Didascalia>
+                  Gli ingredienti non ancora collegati a un prodotto del magazzino non hanno un prezzo: il costo
+                  li ignora, quindi è più basso del vero.
+                </Didascalia>
+              </span>
+            )}
+          </p>
+        )}
+
+        {isTitolare && (
+          <label className="tocco-riga mt-2 flex items-center gap-2 testo-sala text-b58-charcoal print:hidden">
+            <input type="checkbox" checked={studio} onChange={(e) => setStudio(e.target.checked)} />
+            Mostra origine delle dosi, appunti e costo
+          </label>
+        )}
+
+        {recipe.menu_description && <p className="mt-3 text-b58-charcoal-soft">{recipe.menu_description}</p>}
+      </header>
+
+      {isSelezione ? (
+        corpo({ righe: null })
+      ) : (
+        <>
+          <Moltiplicatore key={recipe.id} scelte={scelte} fattore={fattore} onFattore={(f) => setMolti({ id: recipe.id, f })} />
+          <SchedaLinguette
+            key={`schede-${recipe.id}`}
+            recipe={recipe}
+            fattore={fattore}
+            studio={studio}
+            isTitolare={isTitolare}
+            passoDaQui={passoDaQui}
+          >
+            {corpo}
+          </SchedaLinguette>
+        </>
       )}
     </>
   );
