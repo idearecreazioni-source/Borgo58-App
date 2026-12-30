@@ -2,14 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-const finte = vi.hoisted(() => ({ lista: vi.fn(), registra: vi.fn(), sposta: vi.fn(), inAttesa: vi.fn(), carta: vi.fn(), rate: vi.fn(), creaRate: vi.fn(), chiudi: vi.fn(), riapri: vi.fn(), cancella: vi.fn() }));
+const finte = vi.hoisted(() => ({ lista: vi.fn(), registra: vi.fn(), sposta: vi.fn(), inAttesa: vi.fn(), carta: vi.fn(), rate: vi.fn(), creaRate: vi.fn(), chiudi: vi.fn(), riapri: vi.fn(), cancella: vi.fn(), colloca: vi.fn() }));
 vi.mock("../../src/lib/api/cash", () => ({
   listScadenzePreviste: finte.rate,
   chiudiScadenzaPrevista: finte.chiudi,
   riapriScadenzaPrevista: finte.riapri,
   aggiornaScadenzaPrevista: vi.fn(),
 }));
-vi.mock("../../src/lib/api/speseDaCollocare", () => ({ contaSpeseDaCollocare: finte.inAttesa }));
+vi.mock("../../src/lib/api/speseDaCollocare", () => ({
+  listSpeseDaCollocare: finte.inAttesa,
+  urlFotoSpesa: vi.fn(),
+  collocaSpesa: finte.colloca,
+  eliminaSpesa: vi.fn(),
+  togliFotoSpesa: vi.fn(),
+}));
 vi.mock("../../src/lib/api/entities", () => ({ getEntities: async () => ({ srls: { id: "casa" } }) }));
 vi.mock("../../src/lib/api/contiDiCasa", () => ({
   listMovimentiDiCasa: finte.lista,
@@ -20,6 +26,9 @@ vi.mock("../../src/lib/api/contiDiCasa", () => ({
   registraConCarta: finte.carta,
   creaRate: finte.creaRate,
   cancellaRata: vi.fn(),
+  storiaNegozi: async () => [{ negozio: "Bottega Rossi", categoria: "Spesa" }],
+  idCategoria: async () => "c1",
+  segnaPagataConCarta: vi.fn(),
 }));
 
 import ContiDiCasa from "../../src/pages/casa/ContiDiCasa";
@@ -39,7 +48,7 @@ describe("Conti di casa", () => {
   beforeEach(() => {
     finte.lista.mockResolvedValue([]);
     finte.registra.mockResolvedValue({});
-    finte.inAttesa.mockResolvedValue(0);
+    finte.inAttesa.mockResolvedValue([]);
     finte.rate.mockResolvedValue([]);
   });
   afterEach(() => {
@@ -63,11 +72,35 @@ describe("Conti di casa", () => {
     });
   });
 
-  it("le spese in attesa si raggiungono dai conti", async () => {
-    finte.inAttesa.mockResolvedValue(2);
+  const scontrino = (id) => ({ id, importo: 8.4, data: "2026-12-30", controparte: "Bottega Rossi", creata_il: "2026-12-30" });
+
+  it("lo scontrino arriva già compilato e si registra con un tocco", async () => {
+    finte.inAttesa.mockResolvedValue([scontrino("s1")]);
+    finte.colloca.mockResolvedValue({});
     await apri();
-    const link = await screen.findByRole("link", { name: "Scontrini da registrare: 2" });
+    expect((await screen.findByRole("button", { name: "Spesa", pressed: true }))).toBeTruthy();
+    premi("Pagato in contanti: registra");
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Da confermare" })).toBeNull());
+    expect(finte.colloca.mock.calls[0][2]).toMatchObject({ causale_id: "c1", mezzo: "cassa" });
+    expect(finte.lista).toHaveBeenCalledTimes(2);
+  });
+
+  it("la categoria corretta su uno scontrino vale per il successivo dello stesso negozio", async () => {
+    finte.inAttesa.mockResolvedValue([scontrino("s1"), scontrino("s2")]);
+    finte.colloca.mockResolvedValue({});
+    await apri();
+    await screen.findAllByRole("button", { name: "Spesa", pressed: true });
+    fireEvent.click(screen.getAllByRole("button", { name: "Auto" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Pagato in contanti: registra" })[0]);
+    expect(await screen.findByRole("button", { name: "Auto", pressed: true })).toBeTruthy();
+  });
+
+  it("oltre tre scontrini gli altri si raggiungono dalla loro pagina", async () => {
+    finte.inAttesa.mockResolvedValue(["a", "b", "c", "d"].map(scontrino));
+    await apri();
+    const link = await screen.findByRole("link", { name: "Tutti gli scontrini da registrare: 4" });
     expect(link.getAttribute("href")).toBe("/cassa/da-collocare");
+    expect(screen.getAllByRole("button", { name: "Pagato in contanti: registra" })).toHaveLength(3);
   });
 
   it("senza categoria non salva e lo dice", async () => {

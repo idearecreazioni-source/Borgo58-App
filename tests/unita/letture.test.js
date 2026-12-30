@@ -264,6 +264,13 @@ describe("nessuna lettura resta muta", () => {
       "src/context/AuthContext.jsx",
       "src/lib/casa/serviceWorker.js",
       "src/pages/casa/CodaCasa.jsx",
+      // ⚠️ AGGIUNTI IL 30/12/2026 con lo scontrino proposto su Casa:
+      //   · la foto che non si apre lo dice al suo posto (è lo stesso
+      //     silenzio di `DaCollocare.jsx`, spostato in un file suo);
+      //   · la storia dei negozi è solo un suggerimento: senza, si propone
+      //     dalle parole dello scontrino o si sceglie a mano.
+      "src/components/FotoSpesa.jsx",
+      "src/pages/casa/useStoriaNegozi.js",
     ].sort();
 
     const trovati = tuttiIFile(RADICE)

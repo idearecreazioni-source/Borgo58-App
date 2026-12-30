@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
+import FotoSpesa from "../../components/FotoSpesa";
 import { getEntities } from "../../lib/api/entities";
-import { contaSpeseDaCollocare } from "../../lib/api/speseDaCollocare";
+import { listSpeseDaCollocare } from "../../lib/api/speseDaCollocare";
 import {
   cancellaDiCasa,
   correggiDiCasa,
@@ -28,6 +29,8 @@ import { fraseMovimentoDaCollocare } from "../../lib/calcoli/daCollocare";
 import { INDIRIZZO_MEMO } from "../../lib/calcoli/ritornoMemo";
 import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
 import RateDiCasa from "./RateDiCasa";
+import RigaScontrino from "./RigaScontrino";
+import useStoriaNegozi from "./useStoriaNegozi";
 
 const GESTI = [
   { id: "uscita", etichetta: "Ho speso" },
@@ -35,6 +38,7 @@ const GESTI = [
   { id: "pensione", etichetta: "È arrivata la pensione" },
 ];
 const RIGHE_ALL_INIZIO = 20;
+const SCONTRINI_IN_VISTA = 3;
 
 const campo =
   "w-full tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal focus:outline-none focus:ring-2 focus:ring-b58-terracotta";
@@ -53,12 +57,14 @@ export default function ContiDiCasa() {
   const [aperta, setAperta] = useState(null);
   const [tutte, setTutte] = useState(false);
   // Le spese fotografate o dette a MEMO che non sono ancora nei conti.
-  const [inAttesa, setInAttesa] = useState(0);
+  const [inAttesa, setInAttesa] = useState([]);
+  const [avviso, setAvviso] = useState("");
+  const [storia, ricorda] = useStoriaNegozi();
   // Cambia quando una rata torna da pagare, per farla rileggere.
   const [giroRate, setGiroRate] = useState(0);
 
   useEffect(() => {
-    contaSpeseDaCollocare()
+    listSpeseDaCollocare()
       .then(setInAttesa)
       .catch((e) => setErrore(`Non so se ci sono spese da mettere nei conti: ${e.message}`));
   }, []);
@@ -102,6 +108,26 @@ export default function ContiDiCasa() {
     }
   };
 
+  // Uno scontrino confermato o tolto: i conti si rileggono senza chiudere il
+  // modulo che si sta compilando.
+  // Un avviso non ne cancella un altro: quello di prima può riguardare i soldi.
+  const aggiungiAvviso = (testo) => testo && setAvviso((a) => [a, testo].filter(Boolean).join(" "));
+  const scontrinoTolto = (id, esito) => {
+    setInAttesa((a) => a.filter((s) => s.id !== id));
+    aggiungiAvviso(esito?.fotoRimasta);
+  };
+  const scontrinoRegistrato = async (id, _dove, fotoRimasta, avvisoCarta) => {
+    setInAttesa((a) => a.filter((s) => s.id !== id));
+    const foto = fotoRimasta && "La foto non si è tolta: in «Scontrini registrati» premi «Togli la foto».";
+    aggiungiAvviso(avvisoCarta);
+    aggiungiAvviso(foto);
+    try {
+      await rileggi(entityId);
+    } catch (e) {
+      setErrore(`Salvato. Non riesco a rileggere i conti (${e.message}): riapri la pagina, non ripetere.`);
+    }
+  };
+
   const cancella = async (ids, rata) => {
     setErrore("");
     try {
@@ -136,10 +162,34 @@ export default function ContiDiCasa() {
         </div>
       </section>
 
-      {inAttesa > 0 && (
-        <Link to="/cassa/da-collocare" className={`w-full inline-flex items-center justify-center ${bottone(true)}`}>
-          Scontrini da registrare: {inAttesa}
-        </Link>
+      {avviso && (
+        <p role="status" className="rounded-lg bg-b58-parchment px-3 py-2 text-b58-ambra-dark-testo">
+          {avviso}
+        </p>
+      )}
+
+      {inAttesa.length > 0 && (
+        <section aria-label="Da confermare" className="space-y-3">
+          <h2 className="font-semibold text-b58-charcoal">Da confermare</h2>
+          <ul className="space-y-3">
+            {inAttesa.slice(0, SCONTRINI_IN_VISTA).map((s) => (
+              <RigaScontrino
+                key={s.id}
+                spesa={s}
+                storia={storia}
+                onUsata={ricorda}
+                foto={s.foto_path && <FotoSpesa path={s.foto_path} />}
+                onCollocata={scontrinoRegistrato}
+                onTolta={scontrinoTolto}
+              />
+            ))}
+          </ul>
+          {inAttesa.length > SCONTRINI_IN_VISTA && (
+            <Link to="/cassa/da-collocare" className={`w-full inline-flex items-center justify-center ${bottone(false)}`}>
+              Tutti gli scontrini da registrare: {inAttesa.length}
+            </Link>
+          )}
+        </section>
       )}
 
       <div className="grid gap-2">
@@ -177,11 +227,9 @@ export default function ContiDiCasa() {
           Fotografa uno scontrino
         </Link>
       </div>
-      {inAttesa === 0 && (
-        <Link to="/cassa/da-collocare" className="tocco-bottone inline-flex items-center text-b58-charcoal-soft underline">
-          Scontrini registrati
-        </Link>
-      )}
+      <Link to="/cassa/da-collocare" className="tocco-bottone inline-flex items-center text-b58-charcoal-soft underline">
+        Scontrini registrati
+      </Link>
 
       {entityId && <RateDiCasa key={giroRate} entityId={entityId} onPagata={dopoLaScrittura} />}
 

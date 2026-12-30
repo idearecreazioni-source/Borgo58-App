@@ -3,6 +3,7 @@ import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import { idCategoria, segnaPagataConCarta } from "../../lib/api/contiDiCasa";
 import { getEntities } from "../../lib/api/entities";
 import { collocaSpesa, eliminaSpesa, togliFotoSpesa } from "../../lib/api/speseDaCollocare";
+import { proponiCategoria } from "../../lib/calcoli/categoriaScontrino";
 import { CATEGORIE_USCITA } from "../../lib/calcoli/contiDiCasa";
 import { campiIniziali, campiPer, cosaMancaPer } from "../../lib/calcoli/daCollocare";
 import { unaVoltaSola } from "../../lib/calcoli/voce";
@@ -16,11 +17,14 @@ const campo =
   "w-full tocco-campo rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 py-2 testo-sala text-b58-charcoal focus:outline-none focus:ring-2 focus:ring-b58-terracotta";
 const etichetta = "block testo-sala font-medium text-b58-charcoal-soft mb-1";
 
-export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, tornata }) {
+export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, tornata, storia, onUsata }) {
   // Senza data sullo scontrino vale il giorno della foto, non quello in cui si registra.
   const giorno = spesa.data ?? dataLocale(new Date(spesa.creata_il));
   const [campi, setCampi] = useState(() => ({ ...campiIniziali(spesa), data: giorno, mezzo: "cassa" }));
-  const [categoria, setCategoria] = useState("");
+  // Finché non si tocca un bottone vale quella proposta (30/12/2026).
+  const [scelta, setCategoria] = useState(null);
+  const proposta = storia === null ? "" : proponiCategoria(spesa, storia);
+  const categoria = scelta ?? proposta;
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState("");
   const guardia = useRef(unaVoltaSola());
@@ -39,6 +43,7 @@ export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, torna
       const causale_id = await idCategoria(categoria, "uscita");
       const inviati = campiPer("prima_nota", { ...campi, causale_id });
       const esito = await collocaSpesa(spesa.id, "prima_nota", inviati);
+      onUsata?.(spesa.controparte, categoria);
       let avviso = null;
       if (carta) {
         try {
@@ -49,7 +54,7 @@ export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, torna
             data: inviati.data,
           });
         } catch (e) {
-          avviso = `La spesa è nei conti ma risulta in contanti (${e.message}): in «Registrati di recente» premi «Annulla la registrazione» e rifalla.`;
+          avviso = `La spesa è nei conti ma risulta in contanti (${e.message}): fra gli scontrini registrati premi «Annulla la registrazione» e rifalla.`;
         }
       }
       let fotoRimasta = null;
@@ -122,6 +127,9 @@ export default function RigaScontrino({ spesa, foto, onCollocata, onTolta, torna
             </button>
           ))}
         </div>
+        {scelta === null && proposta && (
+          <p className="testo-sala text-b58-charcoal-soft mt-1">Categoria proposta: controllala.</p>
+        )}
       </div>
 
       {errore && (
