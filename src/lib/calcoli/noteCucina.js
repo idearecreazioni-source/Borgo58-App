@@ -1,9 +1,9 @@
 export const NOTE_PREPARAZIONE = [
   { campo: "resa_nota", titolo: "Resa" },
-  { campo: "produzione_grande", titolo: "Produzione in grande" },
   { campo: "conservazione", titolo: "Conservazione" },
   { campo: "rigenerazione", titolo: "Rigenerazione" },
   { campo: "buste", titolo: "Buste" },
+  { campo: "produzione_grande", titolo: "Produzione in grande" },
 ];
 
 /** Il peso scritto a mano: vuoto = nessuno, «75,5» vale, il resto si rifiuta. */

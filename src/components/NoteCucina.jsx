@@ -5,8 +5,9 @@ import { NOTE_PREPARAZIONE, pesoDalCampo } from "../lib/calcoli/noteCucina";
 const campo = "w-full tocco-bottone rounded-lg border border-b58-charcoal/15 bg-b58-campo px-2 testo-sala text-b58-charcoal";
 
 /** Come si leggono: solo quelle scritte. */
-export function NoteCucina({ ricetta }) {
-  const piene = NOTE_PREPARAZIONE.filter((n) => ricetta?.[n.campo]?.trim());
+export function NoteCucina({ ricetta, studio = true }) {
+  // La nota sulla resa dice da dove viene il numero: sta con l'origine delle dosi.
+  const piene = NOTE_PREPARAZIONE.filter((n) => ricetta?.[n.campo]?.trim() && (studio || n.campo !== "resa_nota"));
   const peso = ricetta?.peso_porzione_g;
   if (!piene.length && peso == null) return null;
   return (

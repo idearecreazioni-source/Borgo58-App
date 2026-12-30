@@ -107,3 +107,87 @@ export function ingredientiDiCucina(collegati = [], daCollegare = [], fattore = 
     })),
   ];
 }
+
+// ---- LA SCHEDA A LINGUETTE (30/12/2026) ----------------------------------
+
+const figlie = (dati) => [
+  ...new Set(
+    [...(dati?.collegate ?? []).map((c) => c.preparazione?.id), ...(dati?.componenti ?? []).map((r) => r.component?.id)].filter(
+      Boolean
+    )
+  ),
+];
+
+/**
+ * Tutte le preparazioni di una ricetta, a ogni profondità, nell'ordine di
+ * lavoro: prima quelle che servono alle altre. Ognuna una volta sola, con la
+ * quantità che serve sommando TUTTI i posti dove si usa. Se non si può sapere
+ * (vedi `fattoreDaQuelloCheServe`) vale il moltiplicatore di chi la usa.
+ *
+ * `nodi`: Map id → { resa, componenti, collegate, ... }. `staccati`: id →
+ * quantità scelta a parte («Fanne una quantità diversa»).
+ */
+export function alberoPreparazioni({ radiceId, radice, nodi, fattore = 1, staccati = {} }) {
+  const ordine = [];
+  const viste = new Set([radiceId]);
+  const visita = (dati) => {
+    for (const id of figlie(dati)) {
+      if (viste.has(id) || !nodi.has(id)) continue;
+      viste.add(id);
+      visita(nodi.get(id));
+      ordine.push(id);
+    }
+  };
+  visita(radice);
+
+  const calcolate = new Map([[radiceId, { dati: radice, fattore }]]);
+  const esito = new Map();
+  // Al contrario dell'ordine di lavoro: chi usa viene sempre prima di chi è usato.
+  for (const id of [...ordine].reverse()) {
+    const dati = nodi.get(id);
+    const usi = [];
+    for (const [idSopra, sopra] of calcolate) {
+      const voce = raggruppaPreparazioni(sopra.dati.componenti, sopra.dati.collegate, sopra.fattore).find((v) => v.id === id);
+      if (voce) usi.push({ idSopra, fattore: sopra.fattore, voce });
+    }
+    const perQui = fattoreDaQuelloCheServe(
+      usi.flatMap((u) => u.voce.dosi ?? []),
+      dati.resa
+    );
+    const staccato = staccati[id] ?? null;
+    const f = staccato ?? perQui ?? usi[0]?.fattore ?? fattore;
+    calcolate.set(id, { dati, fattore: f });
+    esito.set(id, {
+      id,
+      nome: usi[0]?.voce.nome ?? "",
+      servePer: usi.map((u) => u.idSopra),
+      fattore: f,
+      perQui,
+      staccato,
+      dati,
+    });
+  }
+  return ordine.map((id) => esito.get(id));
+}
+
+/**
+ * Le preparazioni come righe fra gli ingredienti: una per uso («per
+ * mantecare», «filo finale»), e la dose segue il moltiplicatore.
+ */
+export function righeDiPreparazione(componenti = [], collegate = [], fattore = 1) {
+  const dose = (q, u) => quantoServe(scala(q, fattore), u);
+  return raggruppaPreparazioni(componenti, collegate, fattore).flatMap((voce) => {
+    const usi = collegate.filter((c) => c.preparazione?.id === voce.id);
+    const vera = componenti.find((r) => r.component?.id === voce.id);
+    const riga = (chiave, quanto, uso) => ({ chiave: `${voce.id}-${chiave}`, id: voce.id, nome: voce.nome, quanto, uso });
+    let righe;
+    if (usi.length > 0 && (usi.every((u) => u.quantita != null) || !vera)) {
+      righe = usi.map((u, i) => riga(i, dose(u.quantita, u.unita), u.uso ?? null));
+    } else {
+      righe = [riga("vera", dose(vera?.quantity, vera?.unit), usi.map((u) => u.uso).filter(Boolean).join(", ") || null)];
+    }
+    const totale = voce.usi.find((t) => t.startsWith("in tutto "));
+    righe[0].nota = [vera?.prep_note, totale].filter(Boolean).join(" · ") || null;
+    return righe;
+  });
+}

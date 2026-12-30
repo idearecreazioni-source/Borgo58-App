@@ -345,7 +345,8 @@ describe("🔴 la ricetta si apre da leggere", () => {
     );
     const modifica = await screen.findByRole("button", { name: "Modifica" });
     expect(screen.getByRole("heading", { name: "Crema catalana" })).toBeTruthy();
-    expect(container.querySelectorAll("input, textarea, select")).toHaveLength(0);
+    // L'unica casella è quella che accende origine delle dosi e costo (30/12).
+    expect(container.querySelectorAll("input:not([type=checkbox]), textarea, select")).toHaveLength(0);
     fireEvent.click(modifica);
     await screen.findByRole("button", { name: "Fine modifiche" });
     expect(container.querySelectorAll("input, textarea, select").length).toBeGreaterThan(0);
