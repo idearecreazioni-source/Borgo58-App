@@ -40,15 +40,15 @@ import {
 } from "./comune.mjs";
 
 const SQL_CONTEGGI = `
-select relname || ' = ' || (xpath('/row/c/text()', xml_count))[1]::text as riga
+select case when nspname = 'public' then '' else nspname || '.' end || relname || ' = ' || (xpath('/row/c/text()', xml_count))[1]::text as riga
 from (
-  select c.relname,
-         query_to_xml(format('select count(*) as c from public.%I', c.relname), false, true, '') as xml_count
+  select n.nspname, c.relname,
+         query_to_xml(format('select count(*) as c from %I.%I', n.nspname, c.relname), false, true, '') as xml_count
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relkind = 'r'
+  where n.nspname in ('public', 'casa_privata') and c.relkind = 'r'
 ) s
-order by relname;
+order by nspname, relname;
 `;
 
 /** Dove vive la copia dello scenario. Una sola, sempre la stessa. */
@@ -87,8 +87,8 @@ export function copiaLoScenario({ silenzioso = false } = {}) {
     if (!silenzioso) console.log(`   ${nomeFile} — ${kb} KB`);
   };
 
-  dump("01_schema.sql", ["--schema-only", "--schema=public"]);
-  dump("02_dati.sql", ["--data-only", "--schema=public"]);
+  dump("01_schema.sql", ["--schema-only", "--schema=public", "--schema=casa_privata"]);
+  dump("02_dati.sql", ["--data-only", "--schema=public", "--schema=casa_privata"]);
   // ⚠️ Gli accessi servono: i dati sono agganciati a chi li ha scritti (chi
   // ha chiuso un conto, chi ha registrato un incasso). Senza gli utenti, il
   // ripristino si ferma a meta' — scoperto ripristinando davvero, il 10/08.
