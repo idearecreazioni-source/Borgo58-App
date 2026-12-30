@@ -1,7 +1,6 @@
 import TestoPasso from "../../components/TestoPasso";
 import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { NoteCucina } from "../../components/NoteCucina";
-import { SegniDose } from "../../components/SegnoDose";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { getRecipe, getRecipeAllergens } from "../../lib/api/recipes";
@@ -10,7 +9,7 @@ import { listRecipeIngredientsDisplay } from "../../lib/api/recipeIngredients";
 import { listRecipeVideos } from "../../lib/api/recipeVideos";
 import { listDaCollegare } from "../../lib/api/ricettaDaCollegare";
 import PrintButton from "../../components/PrintButton";
-import PreparazioniApribili from "../../components/PreparazioniApribili";
+import SchedaLinguette, { PreparazioniFraIngredienti } from "../../components/SchedaLinguette";
 import Moltiplicatore from "../../components/Moltiplicatore";
 import { numeroDose, scala } from "../../lib/calcoli/moltiplicatore";
 import {
@@ -66,7 +65,7 @@ export default function StaffRicettaDetail() {
           ...dc.map((r) => ({
             recipe_ingredient_id: `dc-${r.id}`,
             ingredient_name: r.nome,
-            prep_note: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+            prep_note: [r.nota, !r.quanto_basta && (r.quantita == null || !r.unita) ? rigaOriginale(r) : null].filter(Boolean).join(" · ") || null,
             dose_origine: r.dose_origine,
             da_provare: r.da_provare,
             dose_originale: r.dose_originale,
@@ -157,13 +156,15 @@ export default function StaffRicettaDetail() {
         ].filter(Boolean)}
       />
 
-      <PreparazioniApribili key={`prep-${recipe.id}`} recipeId={recipe.id} fattore={fattore} />
-
+      <SchedaLinguette key={`schede-${recipe.id}`} recipe={recipe} fattore={fattore}>
+        {({ righe: preparazioni, apri }) => (
+          <>
       {/* Ingredienti (senza prezzi) */}
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mb-6">
         <h2 className="font-display testo-sala-titolo text-b58-charcoal mb-4">Ingredienti</h2>
-        {ingredients.length === 0 ? (
-          <p className="testo-sala-grande text-b58-charcoal-soft">Nessun ingrediente.</p>
+        {preparazioni && <PreparazioniFraIngredienti righe={preparazioni} onApri={apri} />}
+        {ingredients.every((ri) => preparazioni && ri.is_preparation) ? (
+          !preparazioni?.length && <p className="testo-sala-grande text-b58-charcoal-soft">Nessun ingrediente.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full testo-sala-grande">
@@ -174,7 +175,7 @@ export default function StaffRicettaDetail() {
                 </tr>
               </thead>
               <tbody>
-                {ingredients.map((ri) => (
+                {ingredients.filter((ri) => !(preparazioni && ri.is_preparation)).map((ri) => (
                   <tr key={ri.recipe_ingredient_id} className="border-b border-b58-charcoal/5 last:border-0">
                     <td className="py-2 text-b58-charcoal">
                       {ri.ingredient_name}
@@ -186,7 +187,6 @@ export default function StaffRicettaDetail() {
                       {ri.prep_note && (
                         <div className="testo-sala text-b58-charcoal-soft">{ri.prep_note}</div>
                       )}
-                      <SegniDose riga={ri} />
                     </td>
                     <td className="py-2 text-b58-charcoal-soft">
                       {typeof ri.quantity === "string" ? ri.quantity : numeroDose(scala(ri.quantity, fattore))} {ri.unit}
@@ -197,10 +197,6 @@ export default function StaffRicettaDetail() {
             </table>
           </div>
         )}
-      </div>
-
-      <div className="mb-6 empty:hidden">
-        <NoteCucina ricetta={recipe} />
       </div>
 
       {/* Fasi */}
@@ -250,6 +246,10 @@ export default function StaffRicettaDetail() {
             ))}
           </ol>
         )}
+      </div>
+
+      <div className="mb-6 empty:hidden">
+        <NoteCucina ricetta={recipe} studio={false} />
       </div>
 
       {/* Video ricetta */}
@@ -329,6 +329,9 @@ export default function StaffRicettaDetail() {
           )}
         </div>
       </div>
+          </>
+        )}
+      </SchedaLinguette>
     </div>
   );
 }
