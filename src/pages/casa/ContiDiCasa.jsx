@@ -3,23 +3,36 @@ import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import { getEntities } from "../../lib/api/entities";
 import { contaSpeseDaCollocare } from "../../lib/api/speseDaCollocare";
-import { cancellaDiCasa, correggiDiCasa, listMovimentiDiCasa, registraDiCasa, sposta } from "../../lib/api/contiDiCasa";
+import {
+  cancellaDiCasa,
+  correggiDiCasa,
+  listMovimentiDiCasa,
+  registraConCarta,
+  registraDiCasa,
+  sposta,
+} from "../../lib/api/contiDiCasa";
+import { riapriScadenzaPrevista } from "../../lib/api/cash";
 import {
   CATEGORIE_ENTRATA,
   CATEGORIE_USCITA,
+  PENSIONE,
+  SALDO_INIZIALE,
   leggiImporto,
+  rataDi,
   riepilogoMese,
   righeDaMostrare,
   saldi,
+  ultimaPensione,
 } from "../../lib/calcoli/contiDiCasa";
 import { fraseMovimentoDaCollocare } from "../../lib/calcoli/daCollocare";
 import { INDIRIZZO_MEMO } from "../../lib/calcoli/ritornoMemo";
 import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
+import RateDiCasa from "./RateDiCasa";
 
 const GESTI = [
   { id: "uscita", etichetta: "Ho speso" },
-  { id: "entrata", etichetta: "Ho incassato" },
-  { id: "sposta", etichetta: "Ho spostato" },
+  { id: "prelievo", etichetta: "Ho prelevato" },
+  { id: "pensione", etichetta: "È arrivata la pensione" },
 ];
 const RIGHE_ALL_INIZIO = 20;
 
@@ -41,6 +54,8 @@ export default function ContiDiCasa() {
   const [tutte, setTutte] = useState(false);
   // Le spese fotografate o dette a MEMO che non sono ancora nei conti.
   const [inAttesa, setInAttesa] = useState(0);
+  // Cambia quando una rata torna da pagare, per farla rileggere.
+  const [giroRate, setGiroRate] = useState(0);
 
   useEffect(() => {
     contaSpeseDaCollocare()
@@ -87,15 +102,26 @@ export default function ContiDiCasa() {
     }
   };
 
-  const cancella = async (ids) => {
+  const cancella = async (ids, rata) => {
     setErrore("");
     try {
       await cancellaDiCasa(ids);
     } catch (e) {
-      setErrore(fraseMovimentoDaCollocare(e) ?? e.message);
+      setErrore(
+        fraseMovimentoDaCollocare(e)
+          ? "Questo movimento viene da uno scontrino: vai in «Scontrini» e premi «Annulla la registrazione»."
+          : e.message,
+      );
       return;
     }
     await dopoLaScrittura();
+    if (!rata) return;
+    try {
+      await riapriScadenzaPrevista(rata);
+      setGiroRate((n) => n + 1);
+    } catch (e) {
+      setErrore(`Cancellato, ma la rata risulta ancora pagata (${e.message}).`);
+    }
   };
 
   return (
@@ -111,26 +137,37 @@ export default function ContiDiCasa() {
       </section>
 
       {inAttesa > 0 && (
-        <Link to="/cassa/da-collocare" className={`w-full inline-flex items-center justify-center ${bottone(false)}`}>
-          Da mettere nei conti: {inAttesa}
+        <Link to="/cassa/da-collocare" className={`w-full inline-flex items-center justify-center ${bottone(true)}`}>
+          Scontrini da registrare: {inAttesa}
         </Link>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid gap-2">
         {GESTI.map((g) => (
           <button
             key={g.id}
             type="button"
             aria-pressed={gesto === g.id}
             onClick={() => setGesto(gesto === g.id ? null : g.id)}
-            className={`flex-1 ${bottone(gesto === g.id)}`}
+            className={bottone(gesto === g.id)}
           >
             {g.etichetta}
           </button>
         ))}
       </div>
 
-      {gesto && <Modulo key={gesto} gesto={gesto} entityId={entityId} onFatto={dopoLaScrittura} />}
+      {gesto && (
+        <Modulo key={gesto} gesto={gesto} entityId={entityId} pensione={ultimaPensione(movimenti)} onFatto={dopoLaScrittura} />
+      )}
+
+      <button
+        type="button"
+        aria-pressed={gesto === "altro"}
+        onClick={() => setGesto(gesto === "altro" ? null : "altro")}
+        className="tocco-bottone testo-sala text-b58-charcoal-soft underline"
+      >
+        Altro movimento
+      </button>
 
       <div className="flex flex-wrap gap-2">
         <Link to={INDIRIZZO_MEMO} className={`flex-1 inline-flex items-center justify-center ${bottone(false)}`}>
@@ -140,6 +177,13 @@ export default function ContiDiCasa() {
           Fotografa uno scontrino
         </Link>
       </div>
+      {inAttesa === 0 && (
+        <Link to="/cassa/da-collocare" className="tocco-bottone inline-flex items-center text-b58-charcoal-soft underline">
+          Scontrini registrati
+        </Link>
+      )}
+
+      {entityId && <RateDiCasa key={giroRate} entityId={entityId} onPagata={dopoLaScrittura} />}
 
       {errore && (
         <p role="alert" className="rounded-lg bg-b58-terracotta/10 px-3 py-2 text-b58-terracotta-dark-testo">
@@ -181,7 +225,7 @@ export default function ContiDiCasa() {
                     <span className="block text-b58-charcoal">{r.titolo}</span>
                     <span className="block text-b58-charcoal-soft">
                       {formatDate(m.movement_date)}
-                      {!r.spostamento && ` · ${m.mezzo === "banca" ? "libretto" : "contanti"}`}
+                      {!r.spostamento && ` · ${r.carta ? "carta c/c" : m.mezzo === "banca" ? "libretto" : "contanti"}`}
                       {r.nota ? ` · ${r.nota}` : ""}
                     </span>
                   </span>
@@ -192,13 +236,15 @@ export default function ContiDiCasa() {
                 </button>
                 {aperta === m.id && (
                   <div className="pb-2 space-y-2">
-                    {!r.spostamento && <Correzione movimento={m} onFatto={dopoLaScrittura} />}
+                    {!r.spostamento && (
+                      <Correzione movimento={m} gemella={r.carta ? r.ids[1] : null} onFatto={dopoLaScrittura} />
+                    )}
                     <ConfermaDistruttiva
                       etichetta="Cancella"
                       domanda={`Cancello ${r.titolo} di ${formatEUR(m.amount)}?`}
                       cosaSparisce="Il movimento sparisce dai conti."
                       etichettaConferma="Sì, cancella"
-                      onConferma={() => cancella(r.ids)}
+                      onConferma={() => cancella(r.ids, rataDi(m))}
                     />
                   </div>
                 )}
@@ -245,7 +291,7 @@ const MEZZI = [
   ["banca", "Libretto"],
 ];
 
-// I campi comuni ai tre gesti e alla correzione.
+// I campi comuni ai gesti e alla correzione.
 function CampiBase({ form, cambia }) {
   return (
     <>
@@ -288,54 +334,73 @@ function useSalvataggio(form, onFatto, scrivi) {
   return { salvando, errore, invia };
 }
 
-function Modulo({ gesto, entityId, onFatto }) {
-  const categorie = gesto === "uscita" ? CATEGORIE_USCITA : CATEGORIE_ENTRATA;
+function Modulo({ gesto, entityId, pensione, onFatto }) {
   const [form, setForm] = useState({
-    importo: "",
+    importo: gesto === "pensione" ? pensione : "",
     data: oggiLocale(),
     nota: "",
     categoria: "",
     mezzo: "cassa",
-    versoIlLibretto: false,
+    versamento: false,
+    carta: false,
   });
   const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
   const { salvando, errore, invia } = useSalvataggio(form, onFatto, async (importo) => {
-    if (gesto === "sposta") {
-      await sposta({ entityId, versoIlLibretto: form.versoIlLibretto, importo, data: form.data, nota: form.nota });
-      return;
-    }
-    if (!form.categoria) throw new Error(gesto === "uscita" ? "Scegli per cosa." : "Scegli da dove.");
-    await registraDiCasa({
-      entityId,
-      direction: gesto,
-      importo,
-      data: form.data,
-      mezzo: form.mezzo,
-      nota: form.nota,
+    const comune = { entityId, importo, data: form.data, nota: form.nota };
+    if (gesto === "prelievo") return sposta({ ...comune, versoIlLibretto: false });
+    if (gesto === "pensione") return registraDiCasa({ ...comune, direction: "entrata", mezzo: "banca", categoria: PENSIONE });
+    if (gesto === "altro" && form.versamento) return sposta({ ...comune, versoIlLibretto: true });
+    if (!form.categoria) throw new Error(gesto === "uscita" ? "Scegli per cosa." : "Scegli che entrata è.");
+    if (gesto === "uscita" && form.carta) return registraConCarta({ ...comune, categoria: form.categoria });
+    return registraDiCasa({
+      ...comune,
+      direction: gesto === "uscita" ? "uscita" : "entrata",
+      // Dal libretto non si paga: si può soltanto prelevare.
+      mezzo: gesto === "uscita" ? "cassa" : form.mezzo,
       categoria: form.categoria,
     });
   });
 
   return (
     <form onSubmit={invia} className={`${scheda} space-y-3`}>
-      <CampiBase form={form} cambia={cambia} />
-      {gesto === "sposta" ? (
+      {gesto === "uscita" && (
+        <p className="text-b58-charcoal-soft">Con la carta c/c, contanti e libretto non cambiano.</p>
+      )}
+      {gesto === "prelievo" && <p className="text-b58-charcoal-soft">Dal libretto ai contanti. Non conta come spesa.</p>}
+      {gesto === "pensione" && <p className="text-b58-charcoal-soft">Entra sul libretto. Controlla l'importo.</p>}
+      {gesto === "altro" && (
         <Scelta
-          titolo="Che cosa hai fatto"
-          valore={form.versoIlLibretto}
-          onCambia={(v) => cambia("versoIlLibretto", v)}
+          titolo="Che cosa è successo"
+          valore={form.versamento}
+          onCambia={(v) => cambia("versamento", v)}
           opzioni={[
-            [false, "Prelevato dal libretto"],
+            [false, "Altra entrata"],
             [true, "Versato sul libretto"],
           ]}
         />
-      ) : (
+      )}
+      <CampiBase form={form} cambia={cambia} />
+      {gesto === "uscita" && (
+        <Scelta
+          titolo="Come hai pagato"
+          valore={form.carta}
+          onCambia={(v) => cambia("carta", v)}
+          opzioni={[
+            [false, "Contanti"],
+            [true, "Carta c/c"],
+          ]}
+        />
+      )}
+      {gesto === "uscita" && (
+        <Scelta titolo="Per cosa" valore={form.categoria} onCambia={(v) => cambia("categoria", v)} opzioni={CATEGORIE_USCITA.map((c) => [c, c])} />
+      )}
+      {gesto === "altro" && !form.versamento && (
         <>
           <Scelta
-            titolo={gesto === "uscita" ? "Per cosa" : "Da dove"}
+            titolo="Che entrata"
             valore={form.categoria}
             onCambia={(v) => cambia("categoria", v)}
-            opzioni={categorie.map((c) => [c, c])}
+            opzioni={["Altra entrata", SALDO_INIZIALE].map((c) => [c, c])}
           />
           <Scelta titolo="Contanti o libretto" valore={form.mezzo} onCambia={(v) => cambia("mezzo", v)} opzioni={MEZZI} />
         </>
@@ -352,7 +417,7 @@ function Modulo({ gesto, entityId, onFatto }) {
   );
 }
 
-function Correzione({ movimento, onFatto }) {
+function Correzione({ movimento, gemella, onFatto }) {
   const attuale = movimento.causale?.label ?? "";
   const note = movimento.direction === "uscita" ? CATEGORIE_USCITA : CATEGORIE_ENTRATA;
   const categorie = attuale && !note.includes(attuale) ? [attuale, ...note] : note;
@@ -365,14 +430,17 @@ function Correzione({ movimento, onFatto }) {
   });
   const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
   const { salvando, errore, invia } = useSalvataggio(form, onFatto, (importo) =>
-    correggiDiCasa(movimento, { ...form, importo }),
+    correggiDiCasa(movimento, { ...form, importo }, gemella),
   );
 
   return (
     <form onSubmit={invia} className="space-y-3">
       <CampiBase form={form} cambia={cambia} />
       <Scelta titolo="Categoria" valore={form.categoria} onCambia={(v) => cambia("categoria", v)} opzioni={categorie.map((c) => [c, c])} />
-      <Scelta titolo="Contanti o libretto" valore={form.mezzo} onCambia={(v) => cambia("mezzo", v)} opzioni={MEZZI} />
+      {/* Una spesa in contanti non passa al libretto: da lì si preleva soltanto. */}
+      {!gemella && !(movimento.direction === "uscita" && movimento.mezzo === "cassa") && (
+        <Scelta titolo="Contanti o libretto" valore={form.mezzo} onCambia={(v) => cambia("mezzo", v)} opzioni={MEZZI} />
+      )}
       {errore && (
         <p role="alert" className="text-b58-terracotta-dark-testo">
           {errore}

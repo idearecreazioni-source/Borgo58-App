@@ -28,6 +28,9 @@ import { formatDate, formatEUR } from "../../lib/constants";
 import Didascalia from "../../components/Didascalia";
 import { StriscaDallaVoce } from "../../components/StriscaDallaVoce";
 import { useDaVoce } from "../../lib/daVoce";
+import { ambienteCorrente } from "../../lib/ambiente";
+import RigaScontrino from "../casa/RigaScontrino";
+import { togliEntrataDaCarta } from "../../lib/api/contiDiCasa";
 
 // «DA COLLOCARE» — le spese dette a MEMO o fotografate (11/10/2026, C12).
 //
@@ -427,7 +430,7 @@ function Riga({ spesa, elenchi, onCollocata, onTolta, tornata }) {
 //    si colloca come tutte le altre.
 const VUOTA = { importo: "", data: "", controparte: "", descrizione: "" };
 
-function SchedaDallaVoce({ venuto, scheda, setScheda, onScritta }) {
+function SchedaDallaVoce({ venuto, scheda, setScheda, onScritta, aCasa }) {
   const [lavoro, setLavoro] = useState(false);
   const [errore, setErrore] = useState("");
   const guardia = useRef(unaVoltaSola());
@@ -507,7 +510,7 @@ function SchedaDallaVoce({ venuto, scheda, setScheda, onScritta }) {
         aria-describedby={ferma ? "voce-manca" : undefined}
         className="tocco-bottone mt-3 rounded-lg bg-b58-azione px-5 font-medium text-b58-sul-colore hover:bg-b58-azione-dark disabled:opacity-60 aria-disabled:opacity-60"
       >
-        {lavoro ? "La sto mettendo…" : "Mettila fra quelle da collocare"}
+        {lavoro ? "La sto mettendo…" : aCasa ? "Mettila fra gli scontrini" : "Mettila fra quelle da collocare"}
       </button>
     </form>
   );
@@ -522,6 +525,8 @@ export default function DaCollocare() {
   const [avviso, setAvviso] = useState("");
   const [scheda, setScheda] = useState(VUOTA);
   const venuto = useDaVoce((c) => setScheda((s) => ({ ...s, ...c })));
+  // A Casa la stessa coda si chiama «Scontrini» e ha due soli esiti.
+  const aCasa = ambienteCorrente().genere === "casa";
 
   const carica = () => {
     setErrLettura("");
@@ -557,7 +562,8 @@ export default function DaCollocare() {
   // SILENZIO MOTIVATO: è solo l'elenco «di recente»,
   // che resta quello di prima; l'esito vero del gesto si vede già — la riga
   // sparisce dalle aperte, o il motivo compare sotto la riga toccata.
-  const collocata = (id, dove, fotoRimasta) => {
+  const collocata = (id, dove, fotoRimasta, avvisoCarta) => {
+    if (avvisoCarta) setAvviso(avvisoCarta);
     setAperte((a) => (a ?? []).filter((s) => s.id !== id));
     setEsiti((e) => ({ ...e, [id]: { dove, fotoRimasta } }));
     listSpeseCollocate().then(setFatte).catch(() => {});
@@ -568,6 +574,14 @@ export default function DaCollocare() {
   //    un elenco riletto con gli stessi id le lascia com'erano.
   const annullata = async (s) => {
     const esito = await annullaCollocazione(s.id);
+    // A Casa una spesa pagata con la carta ha anche i soldi entrati: vanno via con lei.
+    if (aCasa && s.movimento_id) {
+      try {
+        await togliEntrataDaCarta(s.movimento_id);
+      } catch (e) {
+        setAvviso(`Annullata, ma nei conti resta «Dal conto corrente» (${e.message}): cancellalo da Conti.`);
+      }
+    }
     setEsiti((e) => ({ ...e, [s.id]: { tornata: esito?.frase ?? "La spesa è tornata da collocare." } }));
     // ⚠️ Il gesto e' riuscito: se la rilettura fallisce non lo si fa
     //    sembrare fallito — lo si dice, e la pagina si ricarica a mano.
@@ -611,13 +625,14 @@ export default function DaCollocare() {
   return (
     <div className="mx-auto max-w-3xl p-4 testo-sala-grande">
       <Link to="/cassa" className="tocco-bottone inline-flex items-center text-b58-charcoal-soft">
-        ← Cassa
+        {aCasa ? "← Conti" : "← Cassa"}
       </Link>
       <h1 className="mt-2 mb-4 font-display text-2xl md:text-3xl text-b58-charcoal">
-        Da collocare
+        {aCasa ? "Scontrini" : "Da collocare"}
         <Didascalia>
-          Le spese dette a MEMO o fotografate. Non sono ancora contabilità: scegli tu dove vanno, una
-          volta sola.
+          {aCasa
+            ? "Le spese dette a MEMO o fotografate. Non sono ancora nei conti: registra solo quelle pagate in contanti."
+            : "Le spese dette a MEMO o fotografate. Non sono ancora contabilità: scegli tu dove vanno, una volta sola."}
         </Didascalia>
       </h1>
 
@@ -629,6 +644,7 @@ export default function DaCollocare() {
           venuto={venuto}
           scheda={scheda}
           setScheda={setScheda}
+          aCasa={aCasa}
           // ⚠️ La spesa è scritta: se la rilettura fallisce, sopra a
           //    DatoNonLetto resta la striscia «Fatto», così non sembra fallita.
           onScritta={carica}
@@ -639,26 +655,37 @@ export default function DaCollocare() {
 
       {aperte.length === 0 ? (
         <p className="rounded-xl bg-b58-parchment p-4 text-b58-charcoal-soft ring-1 ring-b58-charcoal/10">
-          Niente da collocare.
+          {aCasa ? "Niente da registrare." : "Niente da collocare."}
         </p>
       ) : (
         <ul className="space-y-3">
-          {aperte.map((s) => (
-            <Riga
-              key={s.id}
-              spesa={s}
-              elenchi={elenchi}
-              onCollocata={collocata}
-              onTolta={tolta}
-              tornata={esiti[s.id]?.tornata}
-            />
-          ))}
+          {aperte.map((s) =>
+            aCasa ? (
+              <RigaScontrino
+                key={s.id}
+                spesa={s}
+                foto={s.foto_path && <Foto path={s.foto_path} />}
+                onCollocata={collocata}
+                onTolta={tolta}
+                tornata={esiti[s.id]?.tornata}
+              />
+            ) : (
+              <Riga
+                key={s.id}
+                spesa={s}
+                elenchi={elenchi}
+                onCollocata={collocata}
+                onTolta={tolta}
+                tornata={esiti[s.id]?.tornata}
+              />
+            ),
+          )}
         </ul>
       )}
 
       {fatte.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-2 font-display font-semibold text-b58-charcoal">Collocate di recente</h2>
+          <h2 className="mb-2 font-display font-semibold text-b58-charcoal">{aCasa ? "Registrati di recente" : "Collocate di recente"}</h2>
           <ul className="divide-y divide-b58-charcoal/10 rounded-xl bg-b58-parchment px-4 ring-1 ring-b58-charcoal/10">
             {fatte.map((s) => (
               <li key={s.id} className="py-2" data-collocata={s.id}>
@@ -668,7 +695,12 @@ export default function DaCollocare() {
                   {s.descrizione && <> · {s.descrizione}</>}
                 </p>
                 <p className="testo-sala text-b58-charcoal-soft">
-                  {s.stato === "ignorata" ? "Ignorata" : `In «${etichettaDestinazione(s.collocata_in)}»`} il{" "}
+                  {s.stato === "ignorata"
+                    ? "Ignorata"
+                    : aCasa && s.collocata_in === "prima_nota"
+                      ? "Nei conti"
+                      : `In «${etichettaDestinazione(s.collocata_in)}»`}{" "}
+                  il{" "}
                   {formatDate(s.collocata_il)}
                 </p>
                 {esiti[s.id]?.fotoRimasta && (
@@ -687,8 +719,20 @@ export default function DaCollocare() {
                   {/* 🔴 LA VIA DI RITORNO (20261011000003): senza, una spesa
                       messa nel posto sbagliato non si correggeva più. */}
                   <GestoConConferma
-                    etichetta={s.stato === "ignorata" ? "Rimettila da collocare" : "Annulla la collocazione"}
-                    domanda={cosaToglie(s)}
+                    etichetta={
+                      s.stato === "ignorata"
+                        ? aCasa
+                          ? "Rimettila fra gli scontrini"
+                          : "Rimettila da collocare"
+                        : aCasa
+                          ? "Annulla la registrazione"
+                          : "Annulla la collocazione"
+                    }
+                    domanda={
+                      aCasa && s.collocata_in === "prima_nota"
+                        ? "Toglie il movimento dai conti e lo scontrino torna da registrare."
+                        : cosaToglie(s)
+                    }
                     conferma={s.stato === "ignorata" ? "Sì, rimettila" : "Sì, annulla"}
                     onFai={() => annullata(s)}
                   />

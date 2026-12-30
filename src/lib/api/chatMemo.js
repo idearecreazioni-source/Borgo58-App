@@ -36,3 +36,15 @@ export async function mandaMessaggioAMemo({ testo, conversazioneId = null, conte
   }
   return data;
 }
+
+// Il «Sì» o il «No» su una modifica proposta. Parte solo il numero: cosa fare lo sa il server.
+export async function decidiPropostaMemo(id, si) {
+  const { data, error } = await supabase.functions.invoke("memo-chat", { body: { decisione: { id, si } } });
+  if (error || !data?.decisione?.frase) {
+    throw new Error("Non so se è arrivato. Ripremi: non si esegue due volte.");
+  }
+  if (data.decisione.stato === "riprova") {
+    throw new Error(data.decisione.frase);
+  }
+  return data.decisione;
+}
