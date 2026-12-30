@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { avvisaDatiCambiati } from "../lib/datiCambiati";
 import { annotaDaSistemare } from "../lib/api/daSistemare";
 
 // «Mettilo in Da sistemare»: MEMO propone, scrive solo il «Sì» di Alessio, con la stessa funzione della pagina.
@@ -34,6 +35,7 @@ export default function SchedaDaSistemare({ proposta }) {
       await annotaDaSistemare({ chiave: chiave.current, testo: proposta.testo });
       setStato("scritto");
       window.dispatchEvent(new Event(EVENTO_DA_SISTEMARE));
+      avvisaDatiCambiati();
     } catch (e) {
       // Era già entrato e poi è stato chiuso dalla pagina: riprovare non serve.
       if (/poi chiuso/.test(e?.message ?? "")) return setStato("chiuso");

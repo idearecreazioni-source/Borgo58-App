@@ -1,4 +1,5 @@
 import { supabase } from "../supabase";
+import { avvisaDatiCambiati } from "../datiCambiati";
 
 function erroreDellaChat(corpo, ripiego) {
   const errore = new Error(corpo?.errore?.messaggio ?? ripiego);
@@ -46,5 +47,7 @@ export async function decidiPropostaMemo(id, si) {
   if (data.decisione.stato === "riprova") {
     throw new Error(data.decisione.frase);
   }
+  // Anche una modifica non riuscita può aver scritto in parte.
+  if (["eseguita", "non_riuscita"].includes(data.decisione.stato)) avvisaDatiCambiati();
   return data.decisione;
 }
