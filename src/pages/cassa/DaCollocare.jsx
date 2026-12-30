@@ -9,7 +9,6 @@ import {
   listSpeseCollocate,
   listSpeseDaCollocare,
   togliFotoSpesa,
-  urlFotoSpesa,
 } from "../../lib/api/speseDaCollocare";
 import { listCausali, listContiBancari } from "../../lib/api/cash";
 import { listTagAnticipazioni } from "../../lib/api/anticipazioni";
@@ -29,7 +28,9 @@ import Didascalia from "../../components/Didascalia";
 import { StriscaDallaVoce } from "../../components/StriscaDallaVoce";
 import { useDaVoce } from "../../lib/daVoce";
 import { ambienteCorrente } from "../../lib/ambiente";
+import FotoSpesa from "../../components/FotoSpesa";
 import RigaScontrino from "../casa/RigaScontrino";
+import useStoriaNegozi from "../casa/useStoriaNegozi";
 import { togliEntrataDaCarta } from "../../lib/api/contiDiCasa";
 
 // «DA COLLOCARE» — le spese dette a MEMO o fotografate (11/10/2026, C12).
@@ -49,29 +50,6 @@ import { togliEntrataDaCarta } from "../../lib/api/contiDiCasa";
 const campo =
   "tocco-riga w-full rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 text-b58-charcoal";
 const etichetta = "block testo-sala font-medium uppercase tracking-wide text-b58-charcoal-soft mb-1";
-
-function Foto({ path }) {
-  const [url, setUrl] = useState(null);
-  const [errore, setErrore] = useState(false);
-  useEffect(() => {
-    let vivo = true;
-    // SILENZIO MOTIVATO: non tace — l'errore accende «La foto non si apre»
-    // al posto della foto.
-    urlFotoSpesa(path)
-      .then((u) => vivo && setUrl(u))
-      .catch(() => vivo && setErrore(true));
-    return () => {
-      vivo = false;
-    };
-  }, [path]);
-  if (errore) return <p className="testo-sala text-b58-ambra-dark-testo">La foto non si apre.</p>;
-  if (!url) return <p className="testo-sala text-b58-charcoal-soft">Apro la foto…</p>;
-  return (
-    <a href={url} target="_blank" rel="noreferrer" className="block w-28 shrink-0">
-      <img src={url} alt="La foto della spesa" className="h-28 w-28 rounded-md object-cover ring-1 ring-b58-charcoal/15" />
-    </a>
-  );
-}
 
 // 🔴 UN GESTO CHE TOGLIE SI CONFERMA SULLA RIGA, e la conferma dice COSA
 //    toglie: un «Sei sicuro?» generico si impara a premere senza leggere.
@@ -194,7 +172,7 @@ function Riga({ spesa, elenchi, onCollocata, onTolta, tornata }) {
           cima alla pagina: un esito lontano dal gesto non si vede (17/08). */}
       {tornata && <p className="testo-sala mb-2 text-b58-olive-dark-testo">{tornata}</p>}
       <div className="flex gap-3">
-        {spesa.foto_path && <Foto path={spesa.foto_path} />}
+        {spesa.foto_path && <FotoSpesa path={spesa.foto_path} />}
         <div className="min-w-0 flex-1">
           <p className="testo-sala-grande font-semibold text-b58-charcoal">
             {spesa.importo != null ? formatEUR(spesa.importo) : <span className="text-b58-ambra-dark-testo">importo non letto</span>}
@@ -527,6 +505,7 @@ export default function DaCollocare() {
   const venuto = useDaVoce((c) => setScheda((s) => ({ ...s, ...c })));
   // A Casa la stessa coda si chiama «Scontrini» e ha due soli esiti.
   const aCasa = ambienteCorrente().genere === "casa";
+  const [storia, ricorda] = useStoriaNegozi(aCasa);
 
   const carica = () => {
     setErrLettura("");
@@ -664,7 +643,9 @@ export default function DaCollocare() {
               <RigaScontrino
                 key={s.id}
                 spesa={s}
-                foto={s.foto_path && <Foto path={s.foto_path} />}
+                foto={s.foto_path && <FotoSpesa path={s.foto_path} />}
+                storia={storia}
+                onUsata={ricorda}
                 onCollocata={collocata}
                 onTolta={tolta}
                 tornata={esiti[s.id]?.tornata}
