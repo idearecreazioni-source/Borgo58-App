@@ -24,5 +24,13 @@ export async function leggiMessaggiDellaConversazione(conversazioneId) {
     .in("ruolo", ["alessio", "memo"])
     .order("creato_il", { ascending: true });
   if (error) throw erroreDelleConversazioni(error);
-  return data ?? [];
+  // Le schede ancora senza risposta tornano anche dopo aver chiuso la pagina.
+  const { data: aperte, error: erroreProposte } = await supabase
+    .from("memo_proposte")
+    .select("id, scheda")
+    .eq("conversazione_id", conversazioneId)
+    .eq("stato", "attesa")
+    .order("creata_il", { ascending: true });
+  if (erroreProposte) throw erroreDelleConversazioni(erroreProposte);
+  return aperte?.length ? [...(data ?? []), { ruolo: "proposte", proposte: aperte }] : (data ?? []);
 }
