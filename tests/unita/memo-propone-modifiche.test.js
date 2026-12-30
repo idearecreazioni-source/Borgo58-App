@@ -113,3 +113,23 @@ describe("il Sì e il No di Alessio", () => {
     expect(stabile([{ a: 1, b: { c: 2, d: 3 } }])).toBe(stabile([{ b: { d: 3, c: 2 }, a: 1 }]));
   });
 });
+
+describe("la scheda parla italiano", () => {
+  it("dice tavola, campo e date come nel gestionale, e non nasconde un campo che non conosce", async () => {
+    const { cosaSiFa, righeDellaScheda } = await import("../../src/lib/calcoli/schedaModifica");
+    const scheda = {
+      tipo: "modifica",
+      nome: "tasks",
+      righe_toccate: 1,
+      dettagli: [{ riga: "«Prova»", cambia: { due_date: { prima: "2027-01-08", dopo: "2027-01-11" }, campo_nuovo: { prima: null, dopo: "x" } } }],
+    };
+    expect(cosaSiFa(scheda)).toBe("Si modifica «Agenda e promemoria», righe: 1");
+    expect(righeDellaScheda(scheda)).toEqual(["«Prova» — scadenza: 8 gennaio 2027 → 11 gennaio 2027", "«Prova» — campo nuovo: vuoto → x"]);
+  });
+
+  it("non trasforma in data un lotto, né sposta un giorno che non esiste", async () => {
+    const { righeDellaScheda } = await import("../../src/lib/calcoli/schedaModifica");
+    const dettagli = { supplier_batch_number: "2027-01-08", due_date: "2027-02-30" };
+    expect(righeDellaScheda({ tipo: "inserisci", dettagli })).toEqual(["lotto del fornitore: 2027-01-08", "scadenza: 2027-02-30"]);
+  });
+});
