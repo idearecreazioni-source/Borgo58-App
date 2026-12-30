@@ -182,6 +182,11 @@ export const ORFANE_PIANIFICATE = {
     versione: "20261210000005",
     perche: "chiamata da schede-prodotto: registra la spesa della compilazione delle schede",
   },
+  // Le modifiche di MEMO (30/12/2026): la chiama la funzione online `memo-chat`, non una schermata.
+  memo_catalogo_scritture: {
+    versione: "20261230000001",
+    perche: "chiamata da memo-chat: cosa MEMO puo proporre di modificare",
+  },
   memo_limite_messaggi: {
     versione: "20261114000011",
     perche: "chat di MEMO, PR 4-5: il motore chiede il freno prima di inviare il messaggio al modello",
