@@ -88,11 +88,24 @@ function Stacca({ voce, onStacca }) {
   );
 }
 
-function Preparazione({ voce, nomi, studio, isTitolare, onApri, onStacca, passoDaQui }) {
+function Preparazione({ voce, nomi, studio, isTitolare, onApri, onStacca, onRiprova, passoDaQui }) {
   const { dati, fattore, perQui, staccato } = voce;
   const ingredienti = ingredientiDiCucina(dati.righe, dati.daCollegare, fattore);
   const dentro = righeDiPreparazione(dati.componenti, dati.collegate, fattore);
   const serve = voce.servePer.map((id) => nomi.get(id)).filter(Boolean).join(", ");
+  if (dati.errore) {
+    return (
+      <div className={scheda}>
+        <h2 className="font-display testo-sala-titolo text-b58-charcoal">{voce.nome}</h2>
+        <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+          Non riesco a leggere questa preparazione: {dati.errore}
+        </p>
+        <button type="button" onClick={onRiprova} className="tocco-bottone testo-sala text-b58-charcoal underline">
+          Riprova
+        </button>
+      </div>
+    );
+  }
   return (
     <>
       <div className={scheda}>
@@ -104,6 +117,11 @@ function Preparazione({ voce, nomi, studio, isTitolare, onApri, onStacca, passoD
             : `Ricetta intera ×${numeroDose(Number(fattore.toPrecision(3)))}`}
           {staccato !== null ? ", quantità scelta a parte dal piatto" : perQui !== null ? ", quello che serve qui" : ""}
         </p>
+        {dati.resa?.yield_quantity != null && fattore !== 1 && (
+          <p className="testo-sala text-b58-charcoal-soft">
+            La ricetta intera rende {quantoServe(dati.resa.yield_quantity, dati.resa.yield_unit)}.
+          </p>
+        )}
         {staccato === null && perQui === null && (
           <p className="testo-sala text-b58-terracotta-dark-testo">
             Non posso sapere quanto te ne serve (manca una dose o la resa, o le unità non si confrontano): sono le dosi
@@ -134,6 +152,9 @@ function Preparazione({ voce, nomi, studio, isTitolare, onApri, onStacca, passoD
               <span className="text-right font-medium tabular-nums text-b58-charcoal">{r.quanto}</span>
               <span className="text-b58-charcoal">
                 {r.nome}
+                {r.originale && (studio || r.incompleta) && (
+                  <span className="block testo-sala text-b58-ambra-dark-testo">{r.originale}</span>
+                )}
                 {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
                 {studio && <SegniDose riga={r.segni} />}
               </span>
@@ -194,6 +215,7 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
   const [errore, setErrore] = useState("");
   const [parte, setParte] = useState(recipe.id);
   const [staccati, setStaccati] = useState({});
+  const [giro, setGiro] = useState(0);
 
   useEffect(() => {
     let annullato = false;
@@ -207,7 +229,7 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
     return () => {
       annullato = true;
     };
-  }, [recipe.id]);
+  }, [recipe.id, giro]);
 
   const voci = albero ? alberoPreparazioni({ radiceId: recipe.id, ...albero, fattore, staccati }) : [];
   const righe = albero ? righeDiPreparazione(albero.radice.componenti, albero.radice.collegate, fattore) : null;
@@ -234,10 +256,16 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
   return (
     <>
       {errore && (
-        <p role="alert" className="mb-4 testo-sala text-b58-terracotta-dark-testo">
-          Non riesco a leggere le preparazioni: {errore}
-        </p>
+        <div className="mb-4">
+          <p role="alert" className="testo-sala text-b58-terracotta-dark-testo">
+            Non riesco a leggere le preparazioni: {errore}
+          </p>
+          <button type="button" onClick={() => setGiro((g) => g + 1)} className="tocco-bottone testo-sala text-b58-charcoal underline">
+            Riprova
+          </button>
+        </div>
       )}
+      {!albero && !errore && <p className="mb-2 testo-sala text-b58-charcoal-soft">Leggo le preparazioni…</p>}
       {conLinguette && (
         <div role="tablist" aria-label="Parti della ricetta" className="mb-3 flex flex-wrap gap-2 print:hidden">
           {linguette.map((l) => {
@@ -286,6 +314,7 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
             isTitolare={isTitolare}
             passoDaQui={passoDaQui}
             onApri={apri}
+            onRiprova={() => setGiro((g) => g + 1)}
             onStacca={(id, f) => setStaccati((s) => ({ ...s, [id]: f }))}
           />
         </div>

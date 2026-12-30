@@ -126,7 +126,7 @@ export default function LetturaRicetta({
                 </span>
                 <span>
                   <span className="text-b58-charcoal">{r.nome}</span>
-                  {originale && (studio || !q) && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
+                  {originale && (studio || !q || (!r.quanto_basta && !r.unita)) && <span className="block testo-sala text-b58-ambra-dark-testo">{originale}</span>}
                   {r.nota && <span className="block testo-sala text-b58-charcoal-soft/80">{r.nota}</span>}
                   {studio && <SegniDose riga={r} />}
                 </span>
@@ -275,7 +275,7 @@ export default function LetturaRicetta({
         <TagEStagioni tags={recipe.tags} stagioni={isSelezione ? [] : recipe.seasonality} modifica={false} />
 
         {isTitolare && (
-          <p className="mt-3 testo-sala text-b58-charcoal-soft">
+          <p className="mt-3 testo-sala text-b58-charcoal-soft empty:hidden">
             {studio && (
               <>
                 Food cost {cost ? formatEUR(isComponente ? cost.food_cost_base : perPorzione) : "—"}
@@ -283,18 +283,18 @@ export default function LetturaRicetta({
               </>
             )}
             {senzaStima.length > 0 && (
-              <span className="text-b58-terracotta-dark-testo"> · Parziale · q.b. senza stima: {senzaStima.join(", ")}</span>
+              <span className="text-b58-terracotta-dark-testo">{studio && " · "}Parziale · q.b. senza stima: {senzaStima.join(", ")}</span>
             )}
             {nonContate.length > 0 && (
               <span className="text-b58-terracotta-dark-testo">
-                {" "}
-                · Parziale · non contate: {nonContate.join(", ")}
+                {(studio || senzaStima.length > 0) && " · "}
+                Parziale · non contate: {nonContate.join(", ")}
               </span>
             )}
             {parziale && (
               <span className="text-b58-terracotta-dark-testo">
-                {" "}
-                · Parziale · {daCollegare.length} da collegare
+                {(studio || senzaStima.length > 0 || nonContate.length > 0) && " · "}
+                Parziale · {daCollegare.length} da collegare
                 <Didascalia>
                   Gli ingredienti non ancora collegati a un prodotto del magazzino non hanno un prezzo: il costo
                   li ignora, quindi è più basso del vero.

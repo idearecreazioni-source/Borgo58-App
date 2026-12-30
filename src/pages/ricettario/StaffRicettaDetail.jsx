@@ -65,7 +65,7 @@ export default function StaffRicettaDetail() {
           ...dc.map((r) => ({
             recipe_ingredient_id: `dc-${r.id}`,
             ingredient_name: r.nome,
-            prep_note: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+            prep_note: [r.nota, !r.quanto_basta && (r.quantita == null || !r.unita) ? rigaOriginale(r) : null].filter(Boolean).join(" · ") || null,
             dose_origine: r.dose_origine,
             da_provare: r.da_provare,
             dose_originale: r.dose_originale,
@@ -163,8 +163,8 @@ export default function StaffRicettaDetail() {
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mb-6">
         <h2 className="font-display testo-sala-titolo text-b58-charcoal mb-4">Ingredienti</h2>
         {preparazioni && <PreparazioniFraIngredienti righe={preparazioni} onApri={apri} />}
-        {ingredients.length === 0 ? (
-          <p className="testo-sala-grande text-b58-charcoal-soft">Nessun ingrediente.</p>
+        {ingredients.every((ri) => preparazioni && ri.is_preparation) ? (
+          !preparazioni?.length && <p className="testo-sala-grande text-b58-charcoal-soft">Nessun ingrediente.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full testo-sala-grande">

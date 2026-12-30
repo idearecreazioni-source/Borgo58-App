@@ -102,6 +102,14 @@ describe("la scheda a linguette", () => {
     expect([b.id, b.fattore, b.perQui]).toEqual(["b", 3, null]);
   });
 
+  it("nessuna dose sparisce: unità che non si confrontano, o un uso senza quantità", () => {
+    const vera = [{ component: fonduta, quantity: 400, unit: "g" }];
+    const [pezzi] = righeDiPreparazione(vera, [{ preparazione: fonduta, quantita: 2, unita: "pz", uso: "per guarnire" }]);
+    expect([pezzi.quanto, pezzi.nota]).toEqual(["2 pz", "in tutto 400 g"]);
+    const [mista] = righeDiPreparazione(vera, [usi[0], { preparazione: fonduta, quantita: null, unita: null, uso: "filo finale" }]);
+    expect([mista.quanto, mista.uso]).toEqual(["400 g", "250 g per mantecare, filo finale"]);
+  });
+
   it("senza dose scritta nel collegamento vale quella dell'ingrediente vero", () => {
     const [riga] = righeDiPreparazione(
       [{ component: fonduta, quantity: 400, unit: "g", prep_note: "tiepida" }],

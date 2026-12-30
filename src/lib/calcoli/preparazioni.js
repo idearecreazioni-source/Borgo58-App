@@ -102,7 +102,9 @@ export function ingredientiDiCucina(collegati = [], daCollegare = [], fattore = 
       quanto: r.quanto_basta
         ? "q.b."
         : (quantoServe(scala(r.quantita, fattore), r.unita) ?? (soloQuantoBasta(r) ? "q.b." : "da completare")),
-      nota: [r.nota, rigaOriginale(r)].filter(Boolean).join(" · ") || null,
+      nota: r.nota || null,
+      originale: rigaOriginale(r),
+      incompleta: !r.quanto_basta && (r.quantita == null || !r.unita),
       segni: r,
     })),
   ];
@@ -184,9 +186,16 @@ export function righeDiPreparazione(componenti = [], collegate = [], fattore = 1
     if (usi.length > 0 && (usi.every((u) => u.quantita != null) || !vera)) {
       righe = usi.map((u, i) => riga(i, dose(u.quantita, u.unita), u.uso ?? null));
     } else {
-      righe = [riga("vera", dose(vera?.quantity, vera?.unit), usi.map((u) => u.uso).filter(Boolean).join(", ") || null)];
+      const aMano = usi.map((u) => [dose(u.quantita, u.unita), u.uso].filter(Boolean).join(" ")).filter(Boolean);
+      righe = [riga("vera", dose(vera?.quantity, vera?.unit), aMano.join(", ") || null)];
     }
-    const totale = voce.usi.find((t) => t.startsWith("in tutto "));
+    // Il totale vero si dice quando le righe per uso non lo danno: non tornano,
+    // oppure sono in un'unità che non si confronta.
+    const inUsi = usi.length > 0 && usi.every((u) => u.quantita != null);
+    const nonConfrontabili = vera && inUsi && usi.some((u) => converti(1, u.unita, vera.unit) == null);
+    const totale =
+      voce.usi.find((t) => t.startsWith("in tutto ")) ??
+      (nonConfrontabili && dose(vera.quantity, vera.unit) ? `in tutto ${dose(vera.quantity, vera.unit)}` : null);
     righe[0].nota = [vera?.prep_note, totale].filter(Boolean).join(" · ") || null;
     return righe;
   });

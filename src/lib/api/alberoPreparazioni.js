@@ -31,7 +31,11 @@ export async function leggiAlbero(radiceId) {
       .filter((id) => id && !viste.has(id));
     const nuove = [...new Set(ids)];
     nuove.forEach((id) => viste.add(id));
-    daLeggere = await Promise.all(nuove.map(leggiUna));
+    daLeggere = await Promise.all(
+      nuove.map((id) =>
+        leggiUna(id).catch((e) => ({ errore: e.message, resa: null, righe: [], daCollegare: [], passi: [], componenti: [], collegate: [] }))
+      )
+    );
     nuove.forEach((id, i) => nodi.set(id, daLeggere[i]));
   }
   return { radice, nodi };
