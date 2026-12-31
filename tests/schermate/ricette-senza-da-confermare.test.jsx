@@ -23,7 +23,9 @@ vi.mock("../../src/lib/api/recipes", () => ({
   tagDellArchivio: () => Promise.resolve([]),
   duplicaRicetta: vi.fn(),
   createRecipe: vi.fn(),
+  listRicetteConBuchiDentro: () => Promise.resolve([]),
 }));
+vi.mock("../../src/lib/api/menus", () => ({ listRicetteIncomplete: () => Promise.resolve(new Set()) }));
 
 import RicetteList from "../../src/pages/ricettario/RicetteList";
 
