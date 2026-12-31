@@ -95,13 +95,13 @@ create or replace function auth.jwt() returns jsonb language sql stable as $f$ s
 `;
 
 const CONTA = `
-select relname || ' = ' || (xpath('/row/c/text()', xml_count))[1]::text
+select case when nspname = 'public' then '' else nspname || '.' end || relname || ' = ' || (xpath('/row/c/text()', xml_count))[1]::text
 from (
-  select c.relname,
-         query_to_xml(format('select count(*) as c from public.%I', c.relname), false, true, '') as xml_count
+  select n.nspname, c.relname,
+         query_to_xml(format('select count(*) as c from %I.%I', n.nspname, c.relname), false, true, '') as xml_count
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relkind = 'r'
-) s order by relname;
+  where n.nspname in ('public', 'casa_privata') and c.relkind = 'r'
+) s order by nspname, relname;
 `;
 
 /** Gli errori che su Supabase non sono errori: permessi della piattaforma. */

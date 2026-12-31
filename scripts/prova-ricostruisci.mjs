@@ -173,7 +173,7 @@ if (azzera) {
      end $pulizia$;`,
     "La rimozione dei lavori pianificati"
   );
-  sql("drop schema if exists public cascade; create schema public;", "Lo svuotamento");
+  sql("drop schema if exists casa_privata cascade; drop schema if exists public cascade; create schema public;", "Lo svuotamento");
   sql("grant usage on schema public to anon, authenticated, service_role;", "I permessi di base");
   sql("delete from vault.secrets where name in ('notifiche_firma', 'chiave_anon');", "La pulizia del Vault");
   console.log("   fatto");
