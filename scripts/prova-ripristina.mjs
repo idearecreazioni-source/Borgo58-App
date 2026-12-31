@@ -14,7 +14,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { REGOLE_DEI_FILE } from "./regole-dei-file.mjs";
+import { REGOLE_DEI_FILE, REGOLE_FOTO_CASA } from "./regole-dei-file.mjs";
 import {
   leggiConfigurazione,
   obbligatorio,
@@ -183,6 +183,7 @@ for (const [file, descrizione] of [
     // segnalazioni con immagine cadono con «row-level security» (visto il 29/11 dopo il ripristino di Prova).
     // ⚠️ Sono le stesse di `20260910000003_il_deposito_dei_documenti_riapre.sql`: una prova le tiene allineate.
     sql(REGOLE_DEI_FILE, "Il rimontaggio delle regole dei file");
+    sql(REGOLE_FOTO_CASA, "Il rimontaggio delle regole delle foto di casa");
   }
 }
 

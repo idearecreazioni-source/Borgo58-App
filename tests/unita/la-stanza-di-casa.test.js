@@ -3,10 +3,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { righePerTabella } from "../../scripts/backup-verifica.mjs";
+import { REGOLE_FOTO_CASA } from "../../scripts/regole-dei-file.mjs";
 
 const CARTELLA = "supabase/migrations";
 // Le sole migrazioni che possono nominare lo schema `casa_privata`.
-const DI_CASA = ["20261230000003_la_stanza_di_casa.sql"];
+const DI_CASA = ["20261230000003_la_stanza_di_casa.sql", "20261231000005_gli_scontrini_di_casa.sql"];
 const senzaCommenti = (sql) => sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("La stanza di casa", () => {
@@ -28,6 +29,13 @@ describe("La stanza di casa", () => {
     for (const file of ["scripts/prova-ripristina.mjs", "scripts/prova-ricostruisci.mjs"]) {
       expect(readFileSync(file, "utf8"), file).toContain("drop schema if exists casa_privata cascade");
     }
+  });
+
+  it("dopo un ripristino di Prova le foto di casa tornano apribili dal solo proprietario", () => {
+    const righe = (testo) => testo.replace(/\s+/g, " ").match(/create policy casa_foto_[^;]+;/g);
+    const migrazione = readFileSync(`${CARTELLA}/20261231000005_gli_scontrini_di_casa.sql`, "utf8");
+    expect(righe(REGOLE_FOTO_CASA)).toHaveLength(3);
+    expect(righe(REGOLE_FOTO_CASA)).toEqual(righe(migrazione));
   });
 
   it("le righe di casa si contano col loro nome", () => {

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import FotoSpesa from "../../components/FotoSpesa";
-import { listSpeseDaCollocare } from "../../lib/api/speseDaCollocare";
 import {
   CATEGORIE_ENTRATA,
   CATEGORIE_USCITA,
@@ -19,6 +18,7 @@ import { fraseMovimentoDaCollocare } from "../../lib/calcoli/daCollocare";
 import { INDIRIZZO_MEMO } from "../../lib/calcoli/ritornoMemo";
 import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
 import { DI_CASA } from "./archivi";
+import FotografaScontrino from "./FotografaScontrino";
 import RateDiCasa from "./RateDiCasa";
 import RigaScontrino from "./RigaScontrino";
 import useStoriaNegozi from "./useStoriaNegozi";
@@ -50,16 +50,21 @@ export default function ContiDiCasa({ archivio = DI_CASA }) {
   // Le spese fotografate o dette a MEMO che non sono ancora nei conti.
   const [inAttesa, setInAttesa] = useState([]);
   const [avviso, setAvviso] = useState("");
-  const [storia, ricorda] = useStoriaNegozi(archivio.conScontrini);
+  const [storia, ricorda] = useStoriaNegozi(true, archivio.scontrini.storia);
   // Cambia quando una rata torna da pagare, per farla rileggere.
   const [giroRate, setGiroRate] = useState(0);
 
+  const rileggiScontrini = useCallback(
+    () =>
+      archivio.scontrini
+        .leggi()
+        .then(setInAttesa)
+        .catch((e) => setErrore(`Non so se ci sono spese da mettere nei conti: ${e.message}`)),
+    [archivio],
+  );
   useEffect(() => {
-    if (!archivio.conScontrini) return;
-    listSpeseDaCollocare()
-      .then(setInAttesa)
-      .catch((e) => setErrore(`Non so se ci sono spese da mettere nei conti: ${e.message}`));
-  }, [archivio]);
+    rileggiScontrini();
+  }, [rileggiScontrini]);
 
   const rileggi = useCallback(
     async (id) => {
@@ -168,20 +173,21 @@ export default function ContiDiCasa({ archivio = DI_CASA }) {
         <section aria-label="Da confermare" className="space-y-3">
           <h2 className="font-semibold text-b58-charcoal">Da confermare</h2>
           <ul className="space-y-3">
-            {inAttesa.slice(0, SCONTRINI_IN_VISTA).map((s) => (
+            {(archivio.scontrini.tutti ? inAttesa.slice(0, SCONTRINI_IN_VISTA) : inAttesa).map((s) => (
               <RigaScontrino
                 key={s.id}
                 spesa={s}
                 storia={storia}
                 onUsata={ricorda}
-                foto={s.foto_path && <FotoSpesa path={s.foto_path} />}
+                scontrini={archivio.scontrini}
+                foto={s.foto_path && <FotoSpesa path={s.foto_path} indirizzo={archivio.scontrini.urlFoto} />}
                 onCollocata={scontrinoRegistrato}
                 onTolta={scontrinoTolto}
               />
             ))}
           </ul>
-          {inAttesa.length > SCONTRINI_IN_VISTA && (
-            <Link to="/cassa/da-collocare" className={`w-full inline-flex items-center justify-center ${bottone(false)}`}>
+          {archivio.scontrini.tutti && inAttesa.length > SCONTRINI_IN_VISTA && (
+            <Link to={archivio.scontrini.tutti} className={`w-full inline-flex items-center justify-center ${bottone(false)}`}>
               Tutti gli scontrini da registrare: {inAttesa.length}
             </Link>
           )}
@@ -215,7 +221,11 @@ export default function ContiDiCasa({ archivio = DI_CASA }) {
         Altro movimento
       </button>
 
-      {archivio.conScontrini && (
+      {archivio.scontrini.fotografa && (
+        <FotografaScontrino onFotografa={archivio.scontrini.fotografa} onFatto={rileggiScontrini} />
+      )}
+
+      {archivio.conMemo && (
         <>
       <div className="flex flex-wrap gap-2">
         <Link to={INDIRIZZO_MEMO} className={`flex-1 inline-flex items-center justify-center ${bottone(false)}`}>

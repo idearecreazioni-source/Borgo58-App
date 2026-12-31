@@ -1,8 +1,8 @@
 // DOVE LEGGE E SCRIVE LA SCHERMATA «CONTI» (31/12/2026).
 //
 // La schermata è una sola, gli archivi sono due: su Casa la prima nota di quel
-// database, dentro work la stanza privata. `conScontrini` dice se ci sono anche
-// scontrini, foto e MEMO (nella stanza arrivano al passo 3).
+// database, dentro work la stanza privata. `scontrini` dice da dove vengono le
+// foto da confermare; `conMemo` se ci sono anche MEMO e gli scontrini registrati.
 
 import { getEntities } from "../../lib/api/entities";
 import {
@@ -22,10 +22,13 @@ import {
   riapriScadenzaPrevista,
 } from "../../lib/api/cash";
 import * as stanza from "../../lib/api/contiPrivati";
+import * as foto from "../../lib/api/scontriniPrivati";
+import { SCONTRINI_DI_CASA } from "./scontriniDiCasa";
 
 export const DI_CASA = {
   titolo: "Conti di casa",
-  conScontrini: true,
+  conMemo: true,
+  scontrini: { ...SCONTRINI_DI_CASA, tutti: "/cassa/da-collocare" },
   apri: async () => (await getEntities()).srls.id,
   movimenti: (entityId) => listMovimentiDiCasa(entityId),
   registra: (campi) => registraDiCasa(campi),
@@ -48,7 +51,15 @@ export const DI_CASA = {
 
 export const PRIVATO = {
   titolo: "Conti di casa",
-  conScontrini: false,
+  conMemo: false,
+  scontrini: {
+    leggi: () => foto.listScontriniPrivati(),
+    storia: () => foto.storiaNegoziPrivati(),
+    urlFoto: (path) => foto.urlFotoPrivata(path),
+    fotografa: (pronta, chiave) => foto.fotografaScontrino(pronta, chiave),
+    togli: (spesa) => foto.eliminaScontrinoPrivato(spesa),
+    registra: (spesa, campi) => foto.registraScontrinoPrivato(spesa, campi),
+  },
   apri: async () => "privato",
   movimenti: () => stanza.listMovimentiPrivati(),
   registra: (campi) => stanza.registraPrivato(campi),

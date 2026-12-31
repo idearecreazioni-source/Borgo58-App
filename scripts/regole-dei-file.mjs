@@ -28,3 +28,22 @@ create policy documents_update_titolare on storage.objects for update to authent
 create policy documents_delete_titolare on storage.objects for delete to authenticated
   using (bucket_id = 'documents' and (select is_titolare()));
 `;
+
+// Le regole delle foto di casa (31/12/2026): chiamano `casa_privata.sono_io()`, quindi
+// `drop schema casa_privata cascade` le porta via. Sono quelle di
+// `20261231000005_gli_scontrini_di_casa.sql`. Una copia senza la stanza non le rimette.
+export const REGOLE_FOTO_CASA = `
+do $foto$
+begin
+  if to_regprocedure('casa_privata.sono_io()') is null then return; end if;
+  drop policy if exists casa_foto_leggi on storage.objects;
+  drop policy if exists casa_foto_carica on storage.objects;
+  drop policy if exists casa_foto_togli on storage.objects;
+  create policy casa_foto_leggi on storage.objects for select to authenticated
+    using (bucket_id = 'casa-scontrini' and (select casa_privata.sono_io()));
+  create policy casa_foto_carica on storage.objects for insert to authenticated
+    with check (bucket_id = 'casa-scontrini' and (select casa_privata.sono_io()));
+  create policy casa_foto_togli on storage.objects for delete to authenticated
+    using (bucket_id = 'casa-scontrini' and (select casa_privata.sono_io()));
+end $foto$;
+`;

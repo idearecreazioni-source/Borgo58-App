@@ -237,6 +237,8 @@ Deno.serve(async (req) => {
   let immagine = "";
   let tipo = "";
   let genere = "qualunque";
+  // Uno scontrino della stanza di casa: solo il proprietario, e nel registro
+  // dell'azienda resta il costo senza una parola di quello che c'era scritto.
   try {
     const corpo = await req.json();
     immagine = String(corpo?.immagine ?? "");
@@ -260,6 +262,16 @@ Deno.serve(async (req) => {
       "La foto è troppo grande per essere mandata. Riprova: il gestionale la rimpicciolisce da sé prima di spedirla."
     );
   }
+
+  const riservata = genere === "casa";
+  if (riservata) {
+    const { data: mia, error: erroreStanza } = await supabase.schema("casa_privata").rpc("sono_io");
+    if (erroreStanza || mia !== true) {
+      return errore(403, "stanza", "La stanza di casa non è aperta per questo accesso.");
+    }
+    genere = "qualunque";
+  }
+  const nelRegistro = (testo: string | null) => (riservata ? null : testo);
 
   // -------------------------------------------------------------------
   // 2. Il tetto, PRIMA di spendere
@@ -313,7 +325,7 @@ Deno.serve(async (req) => {
   let usoDomanda = 0;
   // Gli elenchi si leggono PRIMA di chiamare il modello: chiederli dopo
   // vorrebbe dire aver già speso.
-  const elenchi = await elenchiPerIlPrompt(supabase);
+  const elenchi = riservata ? "" : await elenchiPerIlPrompt(supabase);
 
   let usoRisposta = 0;
 
@@ -365,7 +377,7 @@ Deno.serve(async (req) => {
       p_genere: genere,
       p_esito: "errore",
       p_bytes: bytes,
-      p_messaggio: (e as Error).message,
+      p_messaggio: nelRegistro((e as Error).message),
     });
     return errore(
       502,
@@ -389,7 +401,7 @@ Deno.serve(async (req) => {
       p_token_domanda: usoDomanda,
       p_token_risposta: usoRisposta,
       p_bytes: bytes,
-      p_messaggio: `Risposta non leggibile: ${(e as Error).message}`,
+      p_messaggio: nelRegistro(`Risposta non leggibile: ${(e as Error).message}`),
     });
     return errore(502, "formato", "L'assistente ha risposto in un modo che non si riesce a leggere.");
   }
@@ -429,7 +441,7 @@ Deno.serve(async (req) => {
     p_token_domanda: usoDomanda,
     p_token_risposta: usoRisposta,
     p_bytes: bytes,
-    p_messaggio: messaggio,
+    p_messaggio: nelRegistro(messaggio),
   });
 
   // La spesa aggiornata torna insieme alla risposta: così la schermata può
