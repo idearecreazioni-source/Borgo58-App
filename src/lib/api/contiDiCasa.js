@@ -20,6 +20,28 @@ export async function listMovimentiDiCasa(entityId) {
   });
 }
 
+// Negozio e categoria delle ultime spese registrate da uno scontrino. La
+// categoria è quella di adesso, quindi vale anche se poi è stata corretta.
+export async function storiaNegozi(quante = 100) {
+  const { data, error } = await supabase
+    .from("spese_da_collocare")
+    .select("controparte, movimento_id")
+    .eq("collocata_in", "prima_nota")
+    .not("controparte", "is", null)
+    .not("movimento_id", "is", null)
+    .order("collocata_il", { ascending: false })
+    .limit(quante);
+  if (error) throw error;
+  if (!data?.length) return [];
+  const { data: movimenti, error: err } = await supabase
+    .from("cash_movements")
+    .select("id, causale:causale_id(label)")
+    .in("id", data.map((s) => s.movimento_id));
+  if (err) throw err;
+  const categorie = new Map((movimenti ?? []).map((m) => [m.id, m.causale?.label]));
+  return data.map((s) => ({ negozio: s.controparte, categoria: categorie.get(s.movimento_id) }));
+}
+
 // La categoria di casa nasce la prima volta che si usa: aprire la schermata
 // non scrive niente.
 export async function idCategoria(label, kind) {
