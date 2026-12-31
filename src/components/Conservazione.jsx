@@ -101,15 +101,28 @@ export function CampiConservazione({ ricetta, diPreparazione, onSalva }) {
                 onSave={(v) => salva(t.chiave, { durata: v })}
               />
             )}
-            {grado.stato && (
+            {grado.stato === "si" && (
               <CampoAutosalvato
+                key="come"
                 value={grado.come ?? ""}
-                etichetta={`${grado.stato === "no" ? "Perché no" : "Come"}, ${t.titolo}`}
-                placeholder={grado.stato === "no" ? "perché no" : "come, es. in contenitore chiuso"}
+                etichetta={`Come, ${t.titolo}`}
+                placeholder="come, es. in contenitore chiuso"
                 righe={2}
                 maxLength={400}
                 className={campo}
                 onSave={(v) => salva(t.chiave, { come: v })}
+              />
+            )}
+            {grado.stato === "no" && (
+              <CampoAutosalvato
+                key="perche"
+                value={grado.perche ?? ""}
+                etichetta={`Perché no, ${t.titolo}`}
+                placeholder="perché no"
+                righe={2}
+                maxLength={400}
+                className={campo}
+                onSave={(v) => salva(t.chiave, { perche: v })}
               />
             )}
           </div>

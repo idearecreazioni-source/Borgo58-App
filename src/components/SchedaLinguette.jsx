@@ -325,7 +325,7 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
         {...(conLinguette ? { role: "tabpanel", id: `parte-${recipe.id}`, "aria-labelledby": `linguetta-${recipe.id}` } : {})}
         className={aperta === recipe.id ? "" : "hidden print:block"}
       >
-        {conLinguette && (
+        {conLinguette && recipe.recipe_type === "piatto_finito" && (
           <h2 className="hidden print:block mb-2 font-display testo-sala-titolo text-b58-charcoal">Finitura del piatto</h2>
         )}
         {children({ righe, apri, tabellaInStampa: daTabella.length > 0 })}

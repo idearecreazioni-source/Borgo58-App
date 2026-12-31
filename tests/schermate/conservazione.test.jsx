@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 const gradi = {
   positivo: { stato: "si", durata: "24 ore", come: "In un contenitore chiuso." },
-  ambiente: { stato: "no", come: "si altera" },
+  ambiente: { stato: "no", perche: "si altera" },
 };
 
 describe("la conservazione a tre temperature", () => {
@@ -45,6 +45,16 @@ describe("la conservazione a tre temperature", () => {
     expect(gradiDopo(null, "positivo", { stato: "si" })).toEqual({ positivo: { stato: "si" } });
     expect(gradiDopo({ positivo: { stato: "si" } }, "positivo", { stato: "" })).toBeNull();
     expect(gradiDopo(gradi, "momento", "  ")).toEqual(gradi);
+  });
+
+  it("«non detto» e il cambio fra sì e no non lasciano uscire il testo dell'altra scelta", () => {
+    const si = { stato: "si", durata: "3 giorni", come: "chiuso" };
+    for (const stato of ["", "no"]) {
+      const { container } = render(<NoteCucina ricetta={{ conservazione_gradi: gradiDopo({ positivo: si, ambiente: { stato: "no" } }, "positivo", { stato }) }} />);
+      expect(container.textContent).not.toContain("3 giorni");
+      expect(container.textContent).not.toContain("chiuso");
+      cleanup();
+    }
   });
 
   it("si salva l'oggetto intero senza perdere le altre temperature; se non riesce lo dice", async () => {

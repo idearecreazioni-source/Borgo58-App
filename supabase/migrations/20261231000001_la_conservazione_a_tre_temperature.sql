@@ -52,12 +52,12 @@ begin
   begin  -- <<< la sotto-transazione che verrà annullata
     perform set_config('request.jwt.claims', json_build_object('sub', v_titolare, 'role', 'authenticated')::text, true);
     insert into recipes (name, category, recipe_type, portions_yield, conservazione_gradi)
-    values ('ZZ verifica gradi', 'primo', 'piatto_finito', 2, '{"negativo":{"stato":"no","come":"si separa"}}')
+    values ('ZZ verifica gradi', 'primo', 'piatto_finito', 2, '{"negativo":{"stato":"no","perche":"si separa"}}')
     returning id into v_ricetta;
 
     v_copia := duplica_ricetta(v_ricetta, 'ZZ verifica gradi - copia');
     if not exists (select 1 from recipes where id = (v_copia ->> 'id')::uuid
-                    and conservazione_gradi -> 'negativo' ->> 'come' = 'si separa') then
+                    and conservazione_gradi -> 'negativo' ->> 'perche' = 'si separa') then
       raise exception 'VERIFICA (1): la copia ha perso la conservazione.'; end if;
 
     begin

@@ -12,10 +12,11 @@ const scritto = (t) => String(t ?? "").trim();
 
 /** Quello che c'è da dire per una temperatura, o `null` se non è detto. */
 export function voceGrado(grado) {
-  if (grado?.stato === "no") return { no: true, quanto: "", come: scritto(grado.come) };
-  const quanto = scritto(grado?.durata);
-  const come = scritto(grado?.come);
-  return grado?.stato === "si" || quanto || come ? { no: false, quanto, come } : null;
+  // Conta solo quello della scelta fatta: il «perché no» e il «come» sono due
+  // caselle diverse, così cambiando idea non si perde e non si mescola niente.
+  if (grado?.stato === "no") return { no: true, quanto: "", come: scritto(grado.perche) };
+  if (grado?.stato === "si") return { no: false, quanto: scritto(grado.durata), come: scritto(grado.come) };
+  return null;
 }
 
 export const momentoDi = (ricetta) => scritto(ricetta?.conservazione_gradi?.momento);
