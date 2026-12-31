@@ -6,7 +6,7 @@ import { righePerTabella } from "../../scripts/backup-verifica.mjs";
 
 const CARTELLA = "supabase/migrations";
 // Le sole migrazioni che possono nominare lo schema `casa_privata`.
-const DI_CASA = ["20261230000003_la_stanza_di_casa.sql"];
+const DI_CASA = ["20261230000003_la_stanza_di_casa.sql", "20261231000005_gli_scontrini_di_casa.sql"];
 const senzaCommenti = (sql) => sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("La stanza di casa", () => {

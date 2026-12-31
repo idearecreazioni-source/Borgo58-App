@@ -11,7 +11,22 @@ const finte = vi.hoisted(() => ({
   rate: vi.fn(),
   pagata: vi.fn(),
   azienda: vi.fn(),
+  scontrini: vi.fn(),
+  registraScontrino: vi.fn(),
+  togliScontrino: vi.fn(),
+  fotografa: vi.fn(),
+  prepara: vi.fn(),
 }));
+
+vi.mock("../../src/lib/api/scontriniPrivati", () => ({
+  listScontriniPrivati: finte.scontrini,
+  storiaNegoziPrivati: async () => [],
+  urlFotoPrivata: async () => "https://esempio.invalid/f.jpg",
+  fotografaScontrino: finte.fotografa,
+  eliminaScontrinoPrivato: finte.togliScontrino,
+  registraScontrinoPrivato: finte.registraScontrino,
+}));
+vi.mock("../../src/lib/api/assistenteFoto", () => ({ preparaFoto: finte.prepara }));
 
 vi.mock("../../src/lib/api/contiPrivati", () => ({
   laStanzaEMia: finte.mia,
@@ -43,6 +58,10 @@ describe("La stanza di casa in work", () => {
     finte.rate.mockResolvedValue([]);
     finte.registra.mockResolvedValue("m1");
     finte.pagata.mockResolvedValue();
+    finte.scontrini.mockResolvedValue([]);
+    finte.registraScontrino.mockResolvedValue();
+    finte.fotografa.mockResolvedValue({ avviso: null });
+    finte.prepara.mockResolvedValue({ base64: "AA==", tipo: "image/jpeg" });
   });
   afterEach(() => {
     cleanup();
@@ -56,12 +75,13 @@ describe("La stanza di casa in work", () => {
     expect(finte.lista).not.toHaveBeenCalled();
   });
 
-  it("al proprietario mostra i conti, senza scontrini né MEMO e senza toccare l'azienda", async () => {
+  it("al proprietario mostra i conti, senza MEMO e senza toccare l'azienda", async () => {
     const { container } = apri();
     await screen.findByRole("heading", { name: "Conti di casa" });
     await screen.findByRole("region", { name: "Bollette a rate" });
     expect(screen.queryByRole("link", { name: "Dillo a MEMO" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Fotografa uno scontrino" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Scontrini registrati" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Fotografa uno scontrino" })).toBeTruthy();
     expect(finte.azienda).not.toHaveBeenCalled();
     expect(container.querySelector("[data-riservato] h1")).toBeTruthy();
   });
@@ -73,6 +93,35 @@ describe("La stanza di casa in work", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pagata in contanti" }));
     await waitFor(() => expect(finte.pagata).toHaveBeenCalledWith("r1", "m1"));
     expect(finte.registra.mock.calls[0][0]).toMatchObject({ importo: 30, rata: "r1", mezzo: "cassa" });
+  });
+
+  it("uno scontrino si registra con l'importo, il giorno e la categoria scelti", async () => {
+    finte.scontrini.mockResolvedValue([
+      { id: "s1", importo: 12.5, data: "2026-12-30", controparte: "Negozio finto", creata_il: "2026-12-30T10:00:00Z" },
+    ]);
+    apri();
+    fireEvent.click(await screen.findByRole("button", { name: "Spesa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pagato con carta c/c: registra" }));
+    await waitFor(() => expect(finte.registraScontrino).toHaveBeenCalled());
+    expect(finte.registraScontrino.mock.calls[0][1]).toMatchObject({
+      importo: "12.5",
+      data: "2026-12-30",
+      categoria: "Spesa",
+      carta: true,
+    });
+    expect(finte.azienda).not.toHaveBeenCalled();
+  });
+
+  it("se la foto non si salva, «Riprova» ripassa la stessa chiave", async () => {
+    finte.fotografa.mockRejectedValueOnce(new Error("Rete assente"));
+    const { container } = apri();
+    await screen.findByRole("button", { name: "Fotografa uno scontrino" });
+    fireEvent.change(container.querySelector('input[type="file"]'), {
+      target: { files: [new File(["x"], "s.jpg", { type: "image/jpeg" })] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Riprova" }));
+    await waitFor(() => expect(finte.fotografa).toHaveBeenCalledTimes(2));
+    expect(finte.fotografa.mock.calls[1][1]).toBe(finte.fotografa.mock.calls[0][1]);
   });
 
   it("una segnalazione non copia il testo marcato riservato", () => {

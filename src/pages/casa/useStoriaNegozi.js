@@ -6,16 +6,16 @@ import { storiaNegozi } from "../../lib/api/contiDiCasa";
  * `storia` è null finché non è arrivata: nel frattempo non si propone niente,
  * o il bottone acceso cambierebbe sotto il dito.
  */
-export default function useStoriaNegozi(attiva = true) {
+export default function useStoriaNegozi(attiva = true, leggi = storiaNegozi) {
   const [storia, setStoria] = useState(null);
   useEffect(() => {
     if (!attiva) return;
     // SILENZIO MOTIVATO: è solo un suggerimento; senza, si propone dalle parole
     // dello scontrino o si sceglie a mano.
-    storiaNegozi()
+    leggi()
       .then(setStoria)
       .catch(() => setStoria([]));
-  }, [attiva]);
+  }, [attiva, leggi]);
   const ricorda = useCallback((negozio, categoria) => setStoria((s) => [{ negozio, categoria }, ...(s ?? [])]), []);
   return [storia, ricorda];
 }
