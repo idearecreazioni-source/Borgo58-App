@@ -50,6 +50,7 @@ export default function LetturaRicetta({
   daCollegare,
   senzaStima = [],
   nonContate = [],
+  daCompletare = [],
   steps,
   videos,
   allergens,
@@ -289,6 +290,12 @@ export default function LetturaRicetta({
               <span className="text-b58-terracotta-dark-testo">
                 {(studio || senzaStima.length > 0) && " · "}
                 Parziale · non contate: {nonContate.join(", ")}
+              </span>
+            )}
+            {daCompletare.length > 0 && (
+              <span className="text-b58-terracotta-dark-testo">
+                {(studio || senzaStima.length > 0 || nonContate.length > 0) && " · "}
+                Parziale · dentro le preparazioni manca: {daCompletare.join("; ")}
               </span>
             )}
             {parziale && (

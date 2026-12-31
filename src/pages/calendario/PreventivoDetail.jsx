@@ -15,6 +15,7 @@ import {
   salvaPreventivo,
 } from "../../lib/api/preventivi";
 import { listRecipes } from "../../lib/api/recipes";
+import { listRicetteIncomplete } from "../../lib/api/menus";
 import { leggi, nonLetto } from "../../lib/calcoli/letture";
 import { puoAndareInCarta } from "../../lib/calcoli/carta";
 import { formatDate, formatEUR, qtaConUnita } from "../../lib/constants";
@@ -46,6 +47,13 @@ export default function PreventivoDetail() {
   const { id } = useParams();
   const [prev, setPrev] = useState(null);
   const [prezzo, setPrezzo] = useState(null);
+  // Le ricette col costo incompleto: il «Cibo» che le contiene è più basso del vero.
+  const [incomplete, setIncomplete] = useState(() => new Set());
+  useEffect(() => {
+    listRicetteIncomplete()
+      .then(setIncomplete)
+      .catch((e) => setErrore(senzaInglese(e.message)));
+  }, []);
   const [fabbisogno, setFabbisogno] = useState([]);
   const [piatti, setPiatti] = useState([]);
   // 🔴 SI PARTE SEMPRE DALLA VISTA DEL CLIENTE, e non è prudenza: è il
@@ -780,6 +788,11 @@ function VistaCosto({
           <Numero etichetta="Extra" valore={prezzo?.extra_totale} />
           <Numero etichetta="Prezzo a persona" valore={prezzo?.prezzo_a_persona} forte />
         </div>
+        {(prev?.righe ?? []).some((r) => r.natura === "cibo" && incomplete.has(r.recipe_id)) && (
+          <p className="mt-2 testo-sala text-b58-terracotta-dark-testo">
+            Parziale: in qualche piatto mancano dei collegamenti al magazzino, il costo del cibo è più basso del vero.
+          </p>
+        )}
 
         <div className="mt-4">
           <label className="block testo-sala uppercase tracking-wide text-b58-charcoal-soft mb-1" htmlFor="pv-prezzo">

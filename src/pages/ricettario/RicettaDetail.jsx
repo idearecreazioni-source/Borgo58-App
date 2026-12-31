@@ -205,7 +205,7 @@ export default function RicettaDetail() {
   const passoDaQui = (nome) => ({ percorso: percorsoEntrando(percorso, { id, nome }) });
   const [preparationUsage, setPreparationUsage] = useState([]);
   const [rowCosts, setRowCosts] = useState({});
-  const [{ senzaStima, nonContate }, setParziale] = useState({ senzaStima: [], nonContate: [] });
+  const [{ senzaStima, nonContate, daCompletare = [] }, setParziale] = useState({ senzaStima: [], nonContate: [] });
   // La riga su cui «q.b.» non si può togliere: il perché si legge lì accanto.
   const [qbDaCompletare, setQbDaCompletare] = useState(null);
   // L'errore sta sotto il suo passaggio: in cima alla pagina non si vede.
@@ -1014,6 +1014,7 @@ export default function RicettaDetail() {
         <LetturaRicetta
           senzaStima={senzaStima}
           nonContate={nonContate}
+          daCompletare={daCompletare}
           recipe={recipe}
           righe={recipeIngredients}
           daCollegare={daCollegare}
@@ -1079,6 +1080,11 @@ export default function RicettaDetail() {
             {nonContate.length > 0 && (
               <div className="testo-sala text-b58-terracotta-dark-testo">
                 Parziale · non contate: {nonContate.join(", ")}
+              </div>
+            )}
+            {daCompletare.length > 0 && (
+              <div className="testo-sala text-b58-terracotta-dark-testo mt-1 max-w-[16rem]">
+                Parziale · dentro le preparazioni manca: {daCompletare.join("; ")}
               </div>
             )}
             {senzaStima.length > 0 && (

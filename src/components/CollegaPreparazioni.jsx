@@ -62,7 +62,8 @@ export default function CollegaPreparazioni({ recipeId, preparazioni, unita, onC
     <div className="print:hidden mb-4 rounded-lg border border-b58-charcoal/10 bg-b58-campo/60 p-3">
       <h3 className="font-medium text-b58-charcoal">Preparazioni collegate per cucinare</h3>
       <p className="mb-2 testo-sala text-b58-charcoal-soft">
-        Si aprono nella scheda. Non contano nel costo né nel magazzino.
+        Si aprono nella scheda. Non contano nel costo né nel magazzino. Se sai quanta ne serve, aggiungila fra gli
+        ingredienti: conta nel costo.
       </p>
       {errore && <p className="mb-2 testo-sala text-b58-terracotta-dark-testo">{errore}</p>}
       {collegate.length > 0 && (
