@@ -280,6 +280,7 @@ begin
   execute replace(v_def, v_prima, v_dopo);
 end $$;
 
+-- rete-guardie: vieta_da_collegare_su_ricetta_in_uso — cambia il testo del rifiuto: non basta più stare dentro un'altra ricetta, deve essere in uso.
 create or replace function vieta_da_collegare_su_ricetta_in_uso()
 returns trigger
 language plpgsql
