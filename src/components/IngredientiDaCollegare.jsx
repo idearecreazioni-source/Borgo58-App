@@ -76,7 +76,7 @@ export default function IngredientiDaCollegare({ righe, prodotti, unita, modific
         <Didascalia>
           Sono scritti come li hai scritti tu. Non entrano nel costo né negli allergeni finché non li
           colleghi a un prodotto del magazzino. Servono collegati per segnare la ricetta pronta per la
-          carta, per metterla in un menu o per usarla dentro un'altra ricetta.
+          carta e per metterla in un menu, anche quando è dentro un'altra ricetta.
         </Didascalia>
       </h3>
       {/* 🔴 UNA VOLTA SOLA, NON SOTTO OGNI RIGA (25/10/2026, Alessio: «ci sono

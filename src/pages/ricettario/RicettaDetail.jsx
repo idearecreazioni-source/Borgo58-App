@@ -205,7 +205,8 @@ export default function RicettaDetail() {
   const passoDaQui = (nome) => ({ percorso: percorsoEntrando(percorso, { id, nome }) });
   const [preparationUsage, setPreparationUsage] = useState([]);
   const [rowCosts, setRowCosts] = useState({});
-  const [{ senzaStima, nonContate }, setParziale] = useState({ senzaStima: [], nonContate: [] });
+  const [{ senzaStima, nonContate, daCompletare = [] }, setParziale] = useState({ senzaStima: [], nonContate: [] });
+  const [incomplete, setIncomplete] = useState(() => new Set());
   // La riga su cui «q.b.» non si può togliere: il perché si legge lì accanto.
   const [qbDaCompletare, setQbDaCompletare] = useState(null);
   // L'errore sta sotto il suo passaggio: in cima alla pagina non si vede.
@@ -240,15 +241,17 @@ export default function RicettaDetail() {
   // una lettura in più; un numero vecchio accanto a uno nuovo no.
   const ricaricaRighe = async (elencoComponenti = preparations) => {
     const idFinger = elencoComponenti.filter((p) => p.recipe_type === "finger").map((p) => p.id);
-    const [ri, costi, c, cf, dc, ss] = await Promise.all([
+    const [ri, costi, c, cf, dc, ss, inc] = await Promise.all([
       listRecipeIngredients(id),
       getRecipeRowCosts(id),
       getRecipeCost(id),
       listRecipeCostsFor(idFinger),
       listDaCollegare(id),
       getCostoParziale(id),
+      listRicetteIncomplete(),
     ]);
     setParziale(ss);
+    setIncomplete(inc);
     setRecipeIngredients(ri);
     setDaCollegare(dc);
     setRowCosts(costi);
@@ -1014,6 +1017,7 @@ export default function RicettaDetail() {
         <LetturaRicetta
           senzaStima={senzaStima}
           nonContate={nonContate}
+          daCompletare={daCompletare}
           recipe={recipe}
           righe={recipeIngredients}
           daCollegare={daCollegare}
@@ -1079,6 +1083,11 @@ export default function RicettaDetail() {
             {nonContate.length > 0 && (
               <div className="testo-sala text-b58-terracotta-dark-testo">
                 Parziale · non contate: {nonContate.join(", ")}
+              </div>
+            )}
+            {daCompletare.length > 0 && (
+              <div className="testo-sala text-b58-terracotta-dark-testo mt-1 max-w-[16rem]">
+                Parziale · dentro le preparazioni manca: {daCompletare.join("; ")}
               </div>
             )}
             {senzaStima.length > 0 && (
@@ -1205,7 +1214,8 @@ export default function RicettaDetail() {
                   food cost che il prezzo già scritto produce davvero. */}
               {bis && (
                 <p className="testo-sala text-b58-charcoal-soft/80 mt-1">
-                  {bis.proposto != null && (
+                  {bis.proposto != null && incomplete.has(id) && <>Il costo è parziale: non propongo un prezzo. </>}
+                  {bis.proposto != null && !incomplete.has(id) && (
                     <>
                       Con un food cost del {formatPercento(bis.obiettivo_percento, 0)} verrebbe{" "}
                       <button
@@ -1719,6 +1729,7 @@ export default function RicettaDetail() {
                       <span className="flex-1 testo-sala-grande text-b58-charcoal">{f.name}</span>
                       <span className="testo-sala-grande text-b58-charcoal-soft">
                         {formatEUR(costiFinger[f.id])}
+                        {incomplete.has(f.id) && <span className="text-b58-terracotta-dark-testo"> parziale</span>}
                       </span>
                     </button>
                   );

@@ -58,15 +58,15 @@ export async function listRecipeIngredientsDisplay(recipeId) {
 }
 
 // Cosa il costo di una ricetta lascia fuori: i «q.b.» senza stima e le
-// preparazioni collegate solo per cucinare.
+// preparazioni collegate solo per cucinare, e quello che manca più in fondo.
 export async function getCostoParziale(recipeId) {
   const { data, error } = await supabase
     .from("v_ricette_costo_parziale")
-    .select("senza_stima, preparazioni_non_contate")
+    .select("senza_stima, preparazioni_non_contate, da_completare")
     .eq("recipe_id", recipeId)
     .maybeSingle();
   if (error) throw error;
-  return { senzaStima: data?.senza_stima ?? [], nonContate: data?.preparazioni_non_contate ?? [] };
+  return { senzaStima: data?.senza_stima ?? [], nonContate: data?.preparazioni_non_contate ?? [], daCompletare: data?.da_completare ?? [] };
 }
 
 // ⚠️ CODICE MORTO DAL 20/08/2026: l'unico chiamante era il calcolo del

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { listRecipes, listAllRecipeCosts, listAllRecipeAllergens, listRicetteDaCollegare } from "../../lib/api/recipes";
+import { listRecipes, listAllRecipeCosts, listAllRecipeAllergens, listRicetteDaCollegare, listRicetteConBuchiDentro } from "../../lib/api/recipes";
+import { listRicetteIncomplete } from "../../lib/api/menus";
 import { allergeniDellaRicetta, eSenza, tagUsati } from "../../lib/calcoli/archivioRicette";
 import {
   ALLERGENS,
@@ -70,6 +71,9 @@ export default function RicetteList() {
   const [tag, setTag] = useState("");
   // Le ricette con ingredienti ancora da collegare (l'archivio, 25/10/2026).
   const [daCollegare, setDaCollegare] = useState(new Set());
+  // Il costo è parziale a qualsiasi profondità, non solo per le righe proprie.
+  const [incomplete, setIncomplete] = useState(new Set());
+  const [dentro, setDentro] = useState(new Set());
   const navigate = useNavigate();
   const { isTitolare } = useAuth();
 
@@ -131,10 +135,12 @@ export default function RicetteList() {
     };
     // Il food cost è riservato al titolare — lo staff non lo carica nemmeno.
     const jobs = isTitolare
-      ? Promise.all([listRecipes(filters), listAllRecipeCosts(), listAllRecipeAllergens(), listRicetteDaCollegare()])
-      : Promise.all([listRecipes(filters), Promise.resolve([]), listAllRecipeAllergens(), listRicetteDaCollegare()]);
+      ? Promise.all([listRecipes(filters), listAllRecipeCosts(), listAllRecipeAllergens(), listRicetteDaCollegare(), listRicetteIncomplete(), listRicetteConBuchiDentro()])
+      : Promise.all([listRecipes(filters), Promise.resolve([]), listAllRecipeAllergens(), listRicetteDaCollegare(), listRicetteIncomplete(), listRicetteConBuchiDentro()]);
     jobs
-      .then(([recipeData, costData, allergenData, daCollegareData]) => {
+      .then(([recipeData, costData, allergenData, daCollegareData, incompleteData, dentroData]) => {
+        setIncomplete(incompleteData);
+        setDentro(new Set(dentroData.map((d) => d.recipe_id)));
         setDaCollegare(new Set(daCollegareData.map((d) => d.recipe_id)));
         setRecipes(recipeData);
         setCosts(Object.fromEntries(costData.map((c) => [c.recipe_id, c])));
@@ -178,12 +184,12 @@ export default function RicetteList() {
         // 🔴 E una ricetta d'ARCHIVIO (ingredienti da collegare) non si
         // giudica dai soli prodotti collegati: lo decide
         // `allergeniDellaRicetta`, in un posto solo (25/10/2026).
-        return eSenza(allergeniDellaRicetta(x, allergeni[x.id], daCollegare.has(x.id)), senzaAllergene);
+        return eSenza(allergeniDellaRicetta(x, allergeni[x.id], daCollegare.has(x.id), dentro.has(x.id)), senzaAllergene);
       });
     }
 
     return r;
-  }, [recipes, stagione, tag, senzaAllergene, allergeni, daCollegare]);
+  }, [recipes, stagione, tag, senzaAllergene, allergeni, daCollegare, dentro]);
 
   // ⚠️ Quante restano fuori perché non si sa: si DICHIARA, non si tace.
   // Un filtro che ne nasconde nove senza dirlo fa credere che ce ne sia
@@ -197,8 +203,8 @@ export default function RicetteList() {
         })
       : recipes;
     if (tag) base = base.filter((x) => (x.tags ?? []).includes(tag));
-    return base.filter((x) => !allergeniDellaRicetta(x, allergeni[x.id], daCollegare.has(x.id)).noti).length;
-  }, [recipes, senzaAllergene, stagione, tag, allergeni, daCollegare]);
+    return base.filter((x) => !allergeniDellaRicetta(x, allergeni[x.id], daCollegare.has(x.id), dentro.has(x.id)).noti).length;
+  }, [recipes, senzaAllergene, stagione, tag, allergeni, daCollegare, dentro]);
 
   // I tag si scelgono fra quelli usati: un elenco chiuso a mano invecchierebbe
   // al primo tag nuovo.
@@ -381,7 +387,7 @@ export default function RicetteList() {
                       {statusInfo.label}
                     </span>
                   </div>
-                  {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id], incompleto: daCollegare.has(r.id) }).map((c) => (
+                  {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id], incompleto: incomplete.has(r.id) }).map((c) => (
                     <p key={c.chiave} className="testo-sala-grande">
                       <span className="text-b58-charcoal-soft">{c.etichetta}: </span>
                       {c.valore ? (
@@ -425,7 +431,7 @@ export default function RicetteList() {
                         {r.name}
                         {daConfermare(r) && <div className="mt-1">{scrittaDaConfermare}</div>}
                       </td>
-                      {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id], incompleto: daCollegare.has(r.id) }).map((c) => (
+                      {campiRicetta(r, { porta: suSelezioni ? "piatto_finito" : porta.value, isTitolare, costo: costs[r.id], incompleto: incomplete.has(r.id) }).map((c) => (
                         <td
                           key={c.chiave}
                           className={`px-4 py-3 ${c.forte ? "text-b58-charcoal" : "text-b58-charcoal-soft"}`}
