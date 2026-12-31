@@ -275,6 +275,9 @@ describe("nessuna lettura resta muta", () => {
       //    riesce a chiedere se è aperta, la voce di menu non compare, e la
       //    pagina della stanza lo dice a chi la apre.
       "src/components/useStanzaDiCasa.js",
+      //    · gli scontrini della stanza: la foto rimasta si toglie alla volta
+      //      dopo, e la spesa intanto è scritta.
+      "src/lib/api/scontriniPrivati.js",
     ].sort();
 
     const trovati = tuttiIFile(RADICE)
