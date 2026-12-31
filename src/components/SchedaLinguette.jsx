@@ -4,7 +4,7 @@ import TestoPasso from "./TestoPasso";
 import { NoteCucina } from "./NoteCucina";
 import { SegniDose } from "./SegnoDose";
 import AppuntiRicetta from "./AppuntiRicetta";
-import { TabellaConservazione } from "./Conservazione";
+import { TabellaConservazione } from "./TabellaConservazione";
 import { haConservazione } from "../lib/calcoli/conservazione";
 import { leggiAlbero } from "../lib/api/alberoPreparazioni";
 import { alberoPreparazioni, ingredientiDiCucina, quantoServe, righeDiPreparazione } from "../lib/calcoli/preparazioni";

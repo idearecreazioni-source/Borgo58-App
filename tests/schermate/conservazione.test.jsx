@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NoteCucina } from "../../src/components/NoteCucina";
-import { CampiConservazione, TabellaConservazione } from "../../src/components/Conservazione";
+import { CampiConservazione } from "../../src/components/Conservazione";
+import { TabellaConservazione } from "../../src/components/TabellaConservazione";
 import { gradiDopo, haConservazione } from "../../src/lib/calcoli/conservazione";
 
 afterEach(cleanup);
