@@ -65,6 +65,13 @@ export async function listRicetteDaCollegare() {
   return data ?? [];
 }
 
+/** Le ricette in cui manca qualcosa DENTRO una preparazione. */
+export async function listRicetteConBuchiDentro() {
+  const { data, error } = await supabase.from("v_ricette_mancanze").select("recipe_id").gt("profondita", 0);
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function getRecipe(id) {
   const { data, error } = await supabase.from("recipes").select("*").eq("id", id).single();
   if (error) throw error;

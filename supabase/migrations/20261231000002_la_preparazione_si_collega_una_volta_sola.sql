@@ -10,6 +10,21 @@
 --   * una preparazione incompleta non si produce;
 --   * i collegamenti «per cucinare» che hanno la quantità diventano ingredienti.
 
+-- Fin qui la dose di una preparazione si leggeva nell'unità della resa, quale
+-- che fosse l'unità scritta. Se sono diverse si ferma tutto: convertendo,
+-- il numero cambierebbe di significato.
+do $esame$
+declare v_nomi text;
+begin
+  if exists (select 1 from applied_migrations where version = '20261231000002') then return; end if;
+  select string_agg(distinct '«' || p.name || '»', ', ') into v_nomi
+    from recipe_ingredients ri join recipes p on p.id = ri.component_recipe_id
+   where p.yield_unit is not null and ri.unit is distinct from p.yield_unit;
+  if v_nomi is not null then
+    raise exception 'Preparazioni usate con un''unità diversa da quella della resa: %. Vanno guardate prima.', v_nomi;
+  end if;
+end $esame$;
+
 -- ---- la quantità nell'unità della resa -------------------------------------
 -- `null` = non si può sapere (niente resa, o unità che non si convertono).
 create or replace function quantita_in_resa(p_quantita numeric, p_unita unit_type, p_preparazione uuid)
@@ -208,6 +223,7 @@ security invoker
 set search_path = public
 as $$
 begin
+  perform pg_advisory_xact_lock(hashtext('ricette_collegamenti'));
   if exists (select 1 from recipe_ingredients where component_recipe_id = old.recipe_id)
      and not exists (select 1 from recipe_ingredients where recipe_id = old.recipe_id)
      and ricetta_in_uso(old.recipe_id) then
@@ -229,6 +245,7 @@ security invoker
 set search_path = public
 as $$
 begin
+  perform pg_advisory_xact_lock(hashtext('ricette_collegamenti'));
   if exists (select 1 from recipe_ingredients ri
               where ri.component_recipe_id = new.id
                 and (new.yield_quantity is null or new.yield_quantity <= 0
@@ -310,6 +327,25 @@ select pg_temp.sostituisci('public.fabbisogno_conto(uuid)'::regprocedure,
   'e.multiplier * ri2.quantity / nullif(comp.yield_quantity, 0),',
   'e.multiplier * case when ri2.component_recipe_id is null then ri2.quantity else quantita_in_resa(ri2.quantity, ri2.unit, ri2.component_recipe_id) end / nullif(comp.yield_quantity, 0),');
 
+select pg_temp.sostituisci('public.prodotti_troppo_piccoli()'::regprocedure,
+  'ri.quantity / nullif(r.portions_yield, 0) as mult,',
+  'case when ri.component_recipe_id is null then ri.quantity else quantita_in_resa(ri.quantity, ri.unit, ri.component_recipe_id) end / nullif(r.portions_yield, 0) as mult,');
+select pg_temp.sostituisci('public.prodotti_troppo_piccoli()'::regprocedure,
+  'e.mult * ri2.quantity / nullif(c.yield_quantity, 0),',
+  'e.mult * case when ri2.component_recipe_id is null then ri2.quantity else quantita_in_resa(ri2.quantity, ri2.unit, ri2.component_recipe_id) end / nullif(c.yield_quantity, 0),');
+
+-- Cambiare la sola unità ora cambia il costo: va nello storico.
+select pg_temp.sostituisci('public.storico_al_cambio_riga()'::regprocedure,
+  'elsif new.quantity is distinct from old.quantity then',
+  'elsif new.quantity is distinct from old.quantity or new.unit is distinct from old.unit then');
+select pg_temp.sostituisci('public.storico_al_cambio_ricetta()'::regprocedure,
+  'if new.yield_quantity is distinct from old.yield_quantity then',
+  'if new.yield_quantity is distinct from old.yield_quantity or new.yield_unit is distinct from old.yield_unit then');
+drop trigger if exists trg_storico_ricetta on recipes;
+create trigger trg_storico_ricetta
+  after update of yield_quantity, yield_unit, portions_yield on recipes
+  for each row execute function storico_al_cambio_ricetta();
+
 -- Lo storico dei costi segna parziale anche quello che manca.
 select pg_temp.sostituisci('public.registra_storico_costi(uuid[], text, text)'::regprocedure,
   'where i.current_price = 0;',
@@ -335,7 +371,14 @@ with da_fare as (
     join recipes p on p.id = c.preparazione_id
    where not exists (select 1 from recipe_ingredients ri
                       where ri.recipe_id = c.recipe_id and ri.component_recipe_id = c.preparazione_id)
-     and quantita_in_resa(c.quantita, c.unita, c.preparazione_id) > 0
+     and round(quantita_in_resa(c.quantita, c.unita, c.preparazione_id), 4) > 0
+     and p.recipe_type in ('preparazione', 'finger')
+     -- Se un altro uso della stessa preparazione non ha quantità, restano
+     -- tutti «per cucinare»: diventando ingrediente uno, l'altro sparirebbe
+     -- dal conto senza dirlo.
+     and not exists (select 1 from recipe_preparazioni_collegate s
+                      where s.recipe_id = c.recipe_id and s.preparazione_id = c.preparazione_id
+                        and s.quantita is null)
 ), messi as (
   insert into recipe_ingredients (recipe_id, component_recipe_id, quantity, unit, prep_note)
   select recipe_id, preparazione_id, quantita, yield_unit, uso from da_fare
@@ -348,6 +391,7 @@ do $verifica$
 declare
   v_foto     jsonb := foto_righe();
   v_titolare uuid;
+  v_ente     uuid;
   v_ing      uuid;
   v_base     uuid;
   v_prep     uuid;
@@ -362,7 +406,9 @@ begin
 
   begin  -- <<< la sotto-transazione che verrà annullata
     perform set_config('request.jwt.claims', json_build_object('sub', v_titolare, 'role', 'authenticated')::text, true);
-    insert into ingredients (name, unit, current_price) values ('ZZ verifica riso', 'kg', 4) returning id into v_ing;
+    select id into v_ente from entities order by created_at limit 1;
+    insert into ingredients (name, unit, category, entity_id, alimentare, current_price)
+    values ('ZZ verifica riso', 'kg', 'pesce', v_ente, true, 4) returning id into v_ing;
     insert into recipes (name, category, recipe_type, portions_yield, yield_quantity, yield_unit)
     values ('ZZ verifica succo', 'primo', 'preparazione', 1, 1, 'kg') returning id into v_base;
     insert into ricetta_ingredienti_da_collegare (recipe_id, nome) values (v_base, 'ZZ zucca');
