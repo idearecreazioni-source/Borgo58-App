@@ -50,6 +50,7 @@ export default function LetturaRicetta({
   daCollegare,
   senzaStima = [],
   nonContate = [],
+  daCompletare = [],
   steps,
   videos,
   allergens,
@@ -176,6 +177,11 @@ export default function LetturaRicetta({
       )}
 
       <Scheda titolo="Allergeni">
+        {parziale && allergens.daVerificare && daCompletare.length > 0 && (
+          <p className="mb-2 testo-sala text-red-800">
+            Da verificare: dentro le preparazioni manca qualcosa, gli allergeni qui sotto possono non essere tutti.
+          </p>
+        )}
         {parziale ? (
           // 🔴 Con ingredienti da collegare, i prodotti non bastano a dire gli
           //    allergeni: vale l'elenco della ricetta intera (detto da te o
@@ -291,9 +297,15 @@ export default function LetturaRicetta({
                 Parziale · non contate: {nonContate.join(", ")}
               </span>
             )}
-            {parziale && (
+            {daCompletare.length > 0 && (
               <span className="text-b58-terracotta-dark-testo">
                 {(studio || senzaStima.length > 0 || nonContate.length > 0) && " · "}
+                Parziale · dentro le preparazioni manca: {daCompletare.join("; ")}
+              </span>
+            )}
+            {parziale && (
+              <span className="text-b58-terracotta-dark-testo">
+                {(studio || senzaStima.length > 0 || nonContate.length > 0 || daCompletare.length > 0) && " · "}
                 Parziale · {daCollegare.length} da collegare
                 <Didascalia>
                   Gli ingredienti non ancora collegati a un prodotto del magazzino non hanno un prezzo: il costo

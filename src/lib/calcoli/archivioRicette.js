@@ -63,13 +63,17 @@ export function tagUsati(righe) {
  *    contati (un allergene trovato nei prodotti collegati non sparisce perché
  *    l'archivio l'ha dimenticato).
  *
+ *  · `dentroIncompleto`: in una preparazione manca qualcosa. L'elenco
+ *    d'archivio del piatto non basta a dire cosa c'è là dentro: «non si sa».
+ *
  * Restituisce `{ noti, elenco, origine }` — `origine` è «prodotti»,
  * «proposti» (MEMO, da confermare) o «confermati».
  */
-export function allergeniDellaRicetta(ricetta, vista, haDaCollegare) {
+export function allergeniDellaRicetta(ricetta, vista, haDaCollegare, dentroIncompleto = false) {
   if (haDaCollegare) {
     if (ricetta?.allergeni_archivio == null) return { noti: false, elenco: [], origine: null };
     const elenco = [...new Set([...(vista?.allergens ?? []), ...ricetta.allergeni_archivio])].sort();
+    if (dentroIncompleto && vista?.allergeni_da_verificare) return { noti: false, elenco, origine: null };
     return { noti: true, elenco, origine: ricetta.allergeni_archivio_origine };
   }
   if (!vista || vista.allergeni_da_verificare) return { noti: false, elenco: vista?.allergens ?? [], origine: null };
