@@ -11,10 +11,11 @@
 // Non tocca MAI il database vero: scrive solo dove punta DB_URL_PROVA, e
 // `soloProva()` interrompe il programma se quella stringa e' quella vera.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { REGOLE_DEI_FILE, REGOLE_FOTO_CASA } from "./regole-dei-file.mjs";
+import { attesiSenzaCasa, senzaDatiDiCasa } from "./senza-casa.mjs";
 import {
   leggiConfigurazione,
   obbligatorio,
@@ -70,6 +71,23 @@ for (const necessario of ["01_schema.sql", "02_dati.sql", "05_conteggi.txt"]) {
 
 console.log(`Ripristino della copia: ${cartella}`);
 console.log("Destinazione: progetto di PROVA (il database vero non viene toccato).");
+
+// La copia dichiara da dove viene; senza dichiarazione è di work.
+const origineDichiarata = existsSync(path.join(cartella, "00_origine.txt"))
+  ? readFileSync(path.join(cartella, "00_origine.txt"), "utf8").trim()
+  : null;
+const loScenario = Boolean(origineDichiarata?.includes("scenario"));
+
+// Da una copia di work i conti di casa non si caricano.
+let datiDaCaricare = path.join(cartella, "02_dati.sql");
+if (!loScenario) {
+  const temporanea = mkdtempSync(path.join(os.tmpdir(), "ripristino-"));
+  // Ci sono i dati veri dell'azienda: si toglie anche se il ripristino si ferma.
+  process.on("exit", () => rmSync(temporanea, { recursive: true, force: true }));
+  const filtrati = path.join(temporanea, "02_dati.sql");
+  writeFileSync(filtrati, senzaDatiDiCasa(readFileSync(datiDaCaricare, "utf8")), "utf8");
+  datiDaCaricare = filtrati;
+}
 
 function sql(comando, descrizione) {
   const r = esegui(psql, ["-v", "ON_ERROR_STOP=1", "-d", url, "-c", comando], { silenzioso: true });
@@ -139,7 +157,7 @@ for (const [file, descrizione] of [
   // riaccadere.
   const r = esegui(
     psql,
-    ["-d", url, "-c", "set session_replication_role = 'replica'", "-f", path.join(cartella, file)],
+    ["-d", url, "-c", "set session_replication_role = 'replica'", "-f", file === "02_dati.sql" ? datiDaCaricare : path.join(cartella, file)],
     { silenzioso: true }
   );
   const errori = r.uscita
@@ -201,7 +219,8 @@ function inMappa(testo) {
   return m;
 }
 
-const origine = inMappa(readFileSync(path.join(cartella, "05_conteggi.txt"), "utf8"));
+const contati = inMappa(readFileSync(path.join(cartella, "05_conteggi.txt"), "utf8"));
+const origine = loScenario ? contati : attesiSenzaCasa(contati);
 const ripristino = inMappa(interroga(url, SQL_CONTEGGI));
 
 const differenze = [];
@@ -242,11 +261,7 @@ console.log("");
 // insegue: era giusta quando e' stata scritta, e nessuno l'ha riletta quando
 // il mondo intorno e' cambiato. La cura non e' ricordarsene: e' che **la
 // copia dichiari da dove viene**, e che sia lei a decidere cosa dire.
-const origineDichiarata = existsSync(path.join(cartella, "00_origine.txt"))
-  ? readFileSync(path.join(cartella, "00_origine.txt"), "utf8").trim()
-  : null;
-
-if (origineDichiarata?.includes("scenario")) {
+if (loScenario) {
   console.log("Lo scenario di collaudo e' tornato al suo posto.");
   console.log("");
   console.log("  Sono dati finti: nessun nome e nessun numero vero.");
@@ -256,7 +271,8 @@ if (origineDichiarata?.includes("scenario")) {
   console.log("Prova di ripristino superata.");
   console.log("");
   console.log("  ATTENZIONE: il progetto di prova adesso contiene i dati VERI,");
-  console.log("  nomi e telefoni dei clienti compresi. Va rimesso a posto subito:");
+  console.log("  nomi e telefoni dei clienti compresi (i conti di casa no).");
+  console.log("  Va rimesso a posto subito:");
   console.log("");
   console.log("    npm run prova:rimetti      (rimette lo scenario finto del 23/08)");
   console.log("    npm run prova:migra -- <le migrazioni uscite dopo lo scenario>");

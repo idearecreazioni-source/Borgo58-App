@@ -21,6 +21,7 @@ Finché mancano, la voce non compare e nessuno entra.
 
 ## Limiti
 - Chi amministra il database (chiave di servizio, pannello, copie) può leggere i dati.
-- La copia di work su Prova (`scripts/prova-copia.mjs`) porta anche la stanza:
-  da decidere prima del trasloco dei dati veri (passo 4).
+- La prova di ripristino su Prova (`npm run prova:ripristina`) non carica le
+  righe della stanza: le tabelle restano vuote (`scripts/senza-casa.mjs`).
+  Il salvataggio di work le contiene. Nessun trasloco da home: si parte da zero.
 - Le prove usano un finto database: la stanza vera non è ancora stata aperta.

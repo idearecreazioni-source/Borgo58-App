@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { righePerTabella } from "../../scripts/backup-verifica.mjs";
 import { REGOLE_FOTO_CASA } from "../../scripts/regole-dei-file.mjs";
+import { attesiSenzaCasa, senzaDatiDiCasa } from "../../scripts/senza-casa.mjs";
 
 const CARTELLA = "supabase/migrations";
 // Le sole migrazioni che possono nominare lo schema `casa_privata`.
@@ -36,6 +37,26 @@ describe("La stanza di casa", () => {
     const migrazione = readFileSync(`${CARTELLA}/20261231000005_gli_scontrini_di_casa.sql`, "utf8");
     expect(righe(REGOLE_FOTO_CASA)).toHaveLength(3);
     expect(righe(REGOLE_FOTO_CASA)).toEqual(righe(migrazione));
+  });
+
+  it("su Prova non arriva nessuna riga di casa, il resto sì", () => {
+    for (const a of ["\n", "\r\n"]) {
+      const sql = [
+        "COPY casa_privata.movimenti (id, importo) FROM stdin;", "segreto-1\t10", "segreto-2\t20", "\\.", "",
+        "COPY casa_privata.rate (id) FROM stdin;", "\\.", "",
+        "COPY public.tasks (id) FROM stdin;", "azienda-1", "\\.", "",
+        "COPY casa_privata.scontrini (id) FROM stdin;", "segreto-3", "\\.", "",
+      ].join(a);
+      const uscita = senzaDatiDiCasa(sql);
+      expect(uscita).not.toContain("segreto");
+      expect(uscita).not.toContain("casa_privata");
+      expect(uscita).toContain(["COPY public.tasks (id) FROM stdin;", "azienda-1", "\\."].join(a));
+    }
+    expect([...attesiSenzaCasa(new Map([["casa_privata.movimenti", 2], ["tasks", 1]]))]).toEqual([
+      ["casa_privata.movimenti", 0],
+      ["tasks", 1],
+    ]);
+    expect(readFileSync("scripts/prova-ripristina.mjs", "utf8")).toContain("senzaDatiDiCasa(");
   });
 
   it("le righe di casa si contano col loro nome", () => {

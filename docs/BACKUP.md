@@ -199,6 +199,9 @@ prova** (mai su quello vero: il comando si ferma da solo se qualcuno
 sbaglia indirizzo) e confronta riga per riga il prima e il dopo. Se anche
 una sola tabella non torna, te lo dice e si ferma.
 
+Le righe dei conti di casa (`casa_privata`) non si caricano su Prova: le
+tabelle si ricreano vuote. La copia su disco le contiene.
+
 Da fare **almeno una volta ogni cambio importante** — e la prima volta
 subito, perché è quella che dimostra che il sistema funziona.
 
