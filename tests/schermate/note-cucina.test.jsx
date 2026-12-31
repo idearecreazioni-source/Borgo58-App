@@ -18,7 +18,7 @@ describe("le note di cucina", () => {
   it("il peso scritto male si rifiuta e non si salva; con la virgola vale", () => {
     const onSalva = vi.fn();
     render(<CampiNoteCucina ricetta={{}} diPreparazione={false} onSalva={onSalva} />);
-    const campo = screen.getByRole("textbox");
+    const campo = screen.getByLabelText("Peso a porzione, in grammi");
     fireEvent.change(campo, { target: { value: "boh" } });
     fireEvent.blur(campo);
     expect(screen.getByRole("alert").textContent).toContain("grammi");

@@ -52,7 +52,7 @@ const CAMPI = {
   opened_at: "aperto il", paid_at: "pagato il", sent_at: "inviato il", voided_at: "stornato il", prepared_at: "preparato il",
   purchased_at: "comprato il", changed_at: "cambiato il", detected_at: "rilevato il", distributed_at: "distribuito il",
   remind_at: "promemoria il", reminder_sent_at: "promemoria mandato il", notes_internal: "note interne", source: "origine",
-  source_type: "tipo di origine", destination: "destinazione", direction: "verso", location: "posto", storage_type: "conservazione",
+  source_type: "tipo di origine", destination: "destinazione", direction: "verso", location: "posto", storage_type: "conservazione", conservazione_gradi: "conservazione a tre temperature",
   producer: "produttore", supplier_id: "fornitore", ingredient_id: "ingrediente", recipe_id: "ricetta", component_recipe_id: "preparazione usata",
   menu_id: "menu", daily_menu_id: "menu del giorno", event_menu_id: "menu dell'evento", bar_item_id: "voce del bar",
   order_id: "conto", order_item_id: "voce del conto", reservation_id: "prenotazione", customer_id: "scheda del cliente", employee_id: "dipendente",

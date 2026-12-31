@@ -85,7 +85,7 @@ export default function LetturaRicetta({
   // Origine delle dosi, appunti e costo si vedono solo accendendo la casella.
   const [studio, setStudio] = useState(false);
 
-  const corpo = ({ righe: preparazioni, apri }) => (
+  const corpo = ({ righe: preparazioni, apri, tabellaInStampa }) => (
     <>
       <Scheda titolo={isSelezione ? "Finger" : "Ingredienti"}>
         {preparazioni && <PreparazioniFraIngredienti righe={preparazioni} onApri={apri} />}
@@ -170,7 +170,7 @@ export default function LetturaRicetta({
 
       {!isSelezione && (
         <div className="mb-4 space-y-3 empty:hidden">
-          <NoteCucina ricetta={recipe} studio={studio} />
+          <NoteCucina ricetta={recipe} studio={studio} tabellaInStampa={tabellaInStampa} />
           {studio && isTitolare && <AppuntiRicetta key={`appunti-${recipe.id}`} recipeId={recipe.id} />}
         </div>
       )}

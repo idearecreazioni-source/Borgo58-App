@@ -52,15 +52,15 @@ import {
 import { conteggiDichiarati, differenze } from "./backup-verifica.mjs";
 
 const SQL_CONTEGGI = `
-select relname || ' = ' || (xpath('/row/c/text()', xml_count))[1]::text as riga
+select case when nspname = 'public' then '' else nspname || '.' end || relname || ' = ' || (xpath('/row/c/text()', xml_count))[1]::text as riga
 from (
-  select c.relname,
-         query_to_xml(format('select count(*) as c from public.%I', c.relname), false, true, '') as xml_count
+  select n.nspname, c.relname,
+         query_to_xml(format('select count(*) as c from %I.%I', n.nspname, c.relname), false, true, '') as xml_count
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relkind = 'r'
+  where n.nspname in ('public', 'casa_privata') and c.relkind = 'r'
 ) s
-order by relname;
+order by nspname, relname;
 `;
 
 const config = leggiConfigurazione();
@@ -106,11 +106,11 @@ function dump(nomeFile, argomenti, descrizione) {
   console.log(`   ${nomeFile} — ${kb} KB`);
 }
 
-dump("01_schema.sql", ["--schema-only", "--schema=public"], "Forma del database");
+dump("01_schema.sql", ["--schema-only", "--schema=public", "--schema=casa_privata"], "Forma del database");
 // I controlli si spengono al RIPRISTINO, non qui (vedi prova-ripristina):
 // `--disable-triggers` produrrebbe comandi che su Supabase nessuno ha il
 // diritto di eseguire, perché toccano i trigger di sistema.
-dump("02_dati.sql", ["--data-only", "--schema=public"], "Contenuto delle tabelle");
+dump("02_dati.sql", ["--data-only", "--schema=public", "--schema=casa_privata"], "Contenuto delle tabelle");
 dump(
   "03_accessi.sql",
   ["--data-only", "--table=auth.users", "--table=auth.identities"],

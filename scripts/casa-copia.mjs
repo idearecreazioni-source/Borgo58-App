@@ -89,7 +89,7 @@ const SQL_CONTEGGI =
   "(xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text, ',' " +
   "order by table_schema, table_name) " +
   "|| ',vault.leggibili=' || (select count(*) from vault.decrypted_secrets where decrypted_secret is not null) " +
-  "from information_schema.tables where table_schema in ('public', 'auth') and table_type = 'BASE TABLE'";
+  "from information_schema.tables where table_schema in ('public', 'auth', 'casa_privata') and table_type = 'BASE TABLE'";
 
 const impronta = (buf) => createHash("sha256").update(buf).digest("hex");
 
