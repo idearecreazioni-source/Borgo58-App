@@ -68,7 +68,9 @@ function blobDaBase64(base64, tipo) {
 }
 
 async function campiLetti(pronta) {
-  const esito = await leggiFoto({ base64: pronta.base64, tipo: pronta.tipo, riservata: true });
+  // «casa»: niente di quello che c'è scritto finisce nel registro dell'azienda.
+  // Una funzione non ancora ripubblicata quel genere non lo sa registrare.
+  const esito = await leggiFoto({ base64: pronta.base64, tipo: pronta.tipo, genere: "casa" });
   if (!esito?.acquisto) {
     return { incertezza: "Qui non ho letto una spesa: scrivi tu importo e giorno, oppure toglila." };
   }
@@ -114,7 +116,9 @@ export async function registraScontrinoPrivato(spesa, { importo, data, categoria
 // Prima la foto, poi la riga: se il secondo passo fallisce la riga resta e si ritocca.
 export async function eliminaScontrinoPrivato(spesa) {
   if (spesa.foto_path) await togliDalDeposito(spesa.foto_path);
-  await fatto(scontrini().delete().eq("id", spesa.id).is("confermato_il", null));
+  const tolte = await fatto(scontrini().delete().eq("id", spesa.id).is("confermato_il", null).select("id"));
+  // Da una pagina vecchia: intanto è diventato una spesa, e va detto.
+  if (!tolte.length) throw new Error("Questo scontrino era già registrato o tolto: controlla i conti.");
 }
 
 export async function urlFotoPrivata(path) {

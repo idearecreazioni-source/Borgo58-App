@@ -90,10 +90,9 @@ export async function preparaFoto(file) {
  *    l'assistente resta libero di dire che sta guardando altro, ed e' il
  *    caso che questo mandato tiene aperto apposta.
  */
-export async function leggiFoto({ base64, tipo, genere = "qualunque", riservata = false }) {
+export async function leggiFoto({ base64, tipo, genere = "qualunque" }) {
   const { data, error } = await supabase.functions.invoke("leggi-foto", {
-    // `riservata`: uno scontrino della stanza di casa, che non lascia testo nel registro.
-    body: { immagine: base64, tipo, genere, ...(riservata ? { riservata: true } : {}) },
+    body: { immagine: base64, tipo, genere },
   });
 
   if (error) {

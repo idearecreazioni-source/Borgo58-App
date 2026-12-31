@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const passi = vi.hoisted(() => []);
-const finte = vi.hoisted(() => ({ leggi: vi.fn(), carica: vi.fn(), inserisci: vi.fn() }));
+const finte = vi.hoisted(() => ({ leggi: vi.fn(), carica: vi.fn(), inserisci: vi.fn(), tolte: vi.fn() }));
 
 vi.mock("../../src/lib/api/assistenteFoto", () => ({ leggiFoto: finte.leggi }));
 vi.mock("../../src/lib/supabase", () => ({
@@ -37,10 +37,12 @@ vi.mock("../../src/lib/supabase", () => ({
         }),
         delete: () => ({
           eq: () => ({
-            is: async () => {
-              passi.push(["cancella", tabella]);
-              return { error: null };
-            },
+            is: () => ({
+              select: async () => {
+                passi.push(["cancella", tabella]);
+                return { data: finte.tolte(), error: null };
+              },
+            }),
           }),
         }),
       }),
@@ -57,6 +59,7 @@ describe("Gli scontrini privati", () => {
     passi.length = 0;
     finte.carica.mockReturnValue({ error: null });
     finte.inserisci.mockReturnValue({ error: null });
+    finte.tolte.mockReturnValue([{ id: "k1" }]);
     finte.leggi.mockResolvedValue({ acquisto: { importo: 7.4, data: "2026-12-30", esercente: "Negozio finto" } });
   });
 
@@ -65,7 +68,7 @@ describe("Gli scontrini privati", () => {
     expect(passi.map((p) => p[0])).toEqual(["carica", "inserisci", "aggiorna"]);
     expect(passi[0]).toEqual(["carica", "casa-scontrini", "k1.jpg"]);
     expect(passi[1].slice(1, 3)).toEqual(["casa_privata", "scontrini"]);
-    expect(finte.leggi.mock.calls[0][0]).toMatchObject({ riservata: true });
+    expect(finte.leggi.mock.calls[0][0]).toMatchObject({ genere: "casa" });
     expect(passi[2][1]).toMatchObject({ importo: 7.4, data: "2026-12-30", negozio: "Negozio finto" });
   });
 
@@ -81,6 +84,11 @@ describe("Gli scontrini privati", () => {
     finte.inserisci.mockReturnValue({ error: { code: "23505" } });
     await fotografaScontrino(pronta, "k1");
     expect(passi.at(-1)[0]).toBe("aggiorna");
+  });
+
+  it("se intanto era stato registrato, togliendolo lo si dice", async () => {
+    finte.tolte.mockReturnValue([]);
+    await expect(eliminaScontrinoPrivato({ id: "k1" })).rejects.toThrow("già registrato");
   });
 
   it("togliendolo se ne vanno prima la foto e poi la riga", async () => {

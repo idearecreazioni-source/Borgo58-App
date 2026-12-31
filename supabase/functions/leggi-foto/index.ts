@@ -239,13 +239,11 @@ Deno.serve(async (req) => {
   let genere = "qualunque";
   // Uno scontrino della stanza di casa: solo il proprietario, e nel registro
   // dell'azienda resta il costo senza una parola di quello che c'era scritto.
-  let riservata = false;
   try {
     const corpo = await req.json();
     immagine = String(corpo?.immagine ?? "");
     tipo = String(corpo?.tipo ?? "image/jpeg");
     if (typeof corpo?.genere === "string") genere = corpo.genere;
-    riservata = corpo?.riservata === true;
   } catch {
     return errore(400, "corpo", "La richiesta non è leggibile.");
   }
@@ -265,6 +263,7 @@ Deno.serve(async (req) => {
     );
   }
 
+  const riservata = genere === "casa";
   if (riservata) {
     const { data: mia, error: erroreStanza } = await supabase.schema("casa_privata").rpc("sono_io");
     if (erroreStanza || mia !== true) {
