@@ -50,10 +50,8 @@ export default function PreventivoDetail() {
   // Le ricette col costo incompleto: il «Cibo» che le contiene è più basso del vero.
   const [incomplete, setIncomplete] = useState(() => new Set());
   useEffect(() => {
-    listRicetteIncomplete()
-      .then(setIncomplete)
-      // Un controllo non riuscito non si confonde con gli errori del salvataggio.
-      .catch(() => setIncomplete(null));
+    // Un controllo non riuscito non si confonde con gli errori del salvataggio.
+    leggi(listRicetteIncomplete()).then(setIncomplete);
   }, []);
   const [fabbisogno, setFabbisogno] = useState([]);
   const [piatti, setPiatti] = useState([]);
@@ -791,12 +789,12 @@ function VistaCosto({
           <Numero etichetta="Extra" valore={prezzo?.extra_totale} />
           <Numero etichetta="Prezzo a persona" valore={prezzo?.prezzo_a_persona} forte />
         </div>
-        {incomplete === null && (
+        {nonLetto(incomplete) && (
           <p className="mt-2 testo-sala text-b58-terracotta-dark-testo">
             Non riesco a controllare se il costo del cibo è completo.
           </p>
         )}
-        {(prev?.righe ?? []).some((r) => r.natura === "cibo" && incomplete?.has(r.recipe_id)) && (
+        {(prev?.righe ?? []).some((r) => r.natura === "cibo" && !nonLetto(incomplete) && incomplete.has(r.recipe_id)) && (
           <p className="mt-2 testo-sala text-b58-terracotta-dark-testo">
             Parziale: in qualche piatto mancano dei collegamenti al magazzino, il costo del cibo è più basso del vero.
           </p>
