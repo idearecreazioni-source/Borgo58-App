@@ -6,7 +6,14 @@
 
 const DI_CASA = /^COPY casa_privata\.[^\n]*FROM stdin;\r?\n(?:(?!\\\.\r?$)[^\n]*\n)*\\\.\r?$/gm;
 
-export const senzaDatiDiCasa = (sql) => sql.replace(DI_CASA, "");
+export function senzaDatiDiCasa(sql) {
+  const uscita = sql.replace(DI_CASA, "");
+  // Un blocco senza la sua fine (copia troncata) passerebbe: meglio fermarsi.
+  if (/^COPY casa_privata\./m.test(uscita)) {
+    throw new Error("Nella copia c'è un blocco dei conti di casa incompleto: non carico niente.");
+  }
+  return uscita;
+}
 
 /** I conteggi attesi: le tabelle di casa devono risultare vuote. */
 export const attesiSenzaCasa = (conteggi) =>

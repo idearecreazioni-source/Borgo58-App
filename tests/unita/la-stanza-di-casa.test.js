@@ -56,7 +56,10 @@ describe("La stanza di casa", () => {
       ["casa_privata.movimenti", 0],
       ["tasks", 1],
     ]);
-    expect(readFileSync("scripts/prova-ripristina.mjs", "utf8")).toContain("senzaDatiDiCasa(");
+    for (const file of ["scripts/prova-ripristina.mjs", "scripts/backup-ripristina.mjs"]) {
+      expect(readFileSync(file, "utf8"), file).toContain("senzaDatiDiCasa(");
+    }
+    expect(() => senzaDatiDiCasa("COPY casa_privata.movimenti (id) FROM stdin;\nsegreto\n")).toThrow("incompleto");
   });
 
   it("le righe di casa si contano col loro nome", () => {
