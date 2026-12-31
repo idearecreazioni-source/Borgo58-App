@@ -271,6 +271,10 @@ describe("nessuna lettura resta muta", () => {
       //     dalle parole dello scontrino o si sceglie a mano.
       "src/components/FotoSpesa.jsx",
       "src/pages/casa/useStoriaNegozi.js",
+      // ⚠️ AGGIUNTO IL 31/12/2026 con la stanza di casa dentro work: se non si
+      //    riesce a chiedere se è aperta, la voce di menu non compare, e la
+      //    pagina della stanza lo dice a chi la apre.
+      "src/components/useStanzaDiCasa.js",
     ].sort();
 
     const trovati = tuttiIFile(RADICE)

@@ -4,6 +4,7 @@ import Icon from "./Icon";
 import { MODULES, VOCI_DI_CASA } from "../data/modules";
 import { ambienteCorrente } from "../lib/ambiente";
 import { useAuth } from "../context/AuthContext";
+import useStanzaDiCasa from "./useStanzaDiCasa";
 import { INDIRIZZO_MEMO, statoVersoMemo } from "../lib/calcoli/ritornoMemo";
 import { SCELTE_TEMA, useTema } from "../lib/tema";
 
@@ -47,6 +48,7 @@ function SceltaTema() {
 export default function Sidebar({ onNavigate, sopra = null }) {
   const { logout, isTitolare } = useAuth();
   const location = useLocation();
+  const stanza = useStanzaDiCasa(isTitolare && ambienteCorrente().genere !== "casa");
 
   // Lo staff vede solo i moduli a lui consentiti — le voci riservate non
   // compaiono affatto (§3.5), non sono solo bloccate.
@@ -159,6 +161,13 @@ export default function Sidebar({ onNavigate, sopra = null }) {
             <span className="truncate">{m.name}</span>
           </NavLink>
         ))}
+
+        {stanza === "mia" && (
+          <NavLink to="/stanza-casa" onClick={onNavigate} className={linkClasses}>
+            <Icon name="box" className="w-4 h-4" />
+            Casa (privato)
+          </NavLink>
+        )}
 
         {daParte.length > 0 && (
           <div className="pt-4 pb-1 px-3 testo-sala font-medium uppercase tracking-wide text-b58-charcoal-soft/60">

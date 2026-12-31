@@ -23,11 +23,12 @@ function titoloDi(h1) {
 
 // ⚠️ E dal testo si toglie ciò che è marcato `data-fuori-dalla-foto`: sul
 //    computer il pulsante «Segnala» sta dentro <main>, e la fotografia
-//    cominciava con la sua stessa parola.
-function testoDi(main) {
+//    cominciava con la sua stessa parola. E ciò che è `data-riservato` (i
+//    conti privati di casa non finiscono in una segnalazione).
+export function testoDi(main) {
   if (!main) return "";
   let testo = main.innerText ?? "";
-  main.querySelectorAll("[data-fuori-dalla-foto]").forEach((el) => {
+  main.querySelectorAll("[data-fuori-dalla-foto], [data-riservato]").forEach((el) => {
     const via = el.innerText;
     if (via) testo = testo.replace(via, "");
   });
