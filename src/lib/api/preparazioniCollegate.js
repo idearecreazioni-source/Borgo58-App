@@ -45,5 +45,5 @@ export async function scollegaPreparazione(id) {
 }
 
 export async function getResa(recipeId) {
-  return esito(await supabase.from("recipes").select("yield_quantity, yield_unit, resa_nota, produzione_grande, conservazione, rigenerazione, buste").eq("id", recipeId).single());
+  return esito(await supabase.from("recipes").select("yield_quantity, yield_unit, resa_nota, produzione_grande, conservazione, conservazione_gradi, rigenerazione, buste").eq("id", recipeId).single());
 }

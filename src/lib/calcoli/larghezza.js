@@ -92,6 +92,8 @@
 export const PER_LA_CARTA = [
   "src/pages/haccp/ManualeCompleto.jsx",
   "src/pages/agenda/StampaAdempimenti.jsx",
+  // La conservazione sul foglio della ricetta: esce solo in stampa.
+  "src/components/TabellaConservazione.jsx",
 ];
 
 // 🔴 LE TABELLE ANCORA LARGHE AL 29/08/2026, con lo sbordo misurato a 375
