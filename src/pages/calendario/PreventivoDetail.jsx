@@ -52,7 +52,8 @@ export default function PreventivoDetail() {
   useEffect(() => {
     listRicetteIncomplete()
       .then(setIncomplete)
-      .catch((e) => setErrore(senzaInglese(e.message)));
+      // Un controllo non riuscito non si confonde con gli errori del salvataggio.
+      .catch(() => setIncomplete(null));
   }, []);
   const [fabbisogno, setFabbisogno] = useState([]);
   const [piatti, setPiatti] = useState([]);
@@ -514,6 +515,7 @@ export default function PreventivoDetail() {
           onVersione={nuovaVersione}
           onAccetta={accetta}
           accettando={inCorso === "accetta"}
+          incomplete={incomplete}
         />
         </div>
       )}
@@ -763,6 +765,7 @@ function VistaCosto({
   onVersione,
   onAccetta,
   accettando,
+  incomplete,
 }) {
   const [nuovoPiatto, setNuovoPiatto] = useState("");
   const [extraNome, setExtraNome] = useState("");
@@ -788,7 +791,12 @@ function VistaCosto({
           <Numero etichetta="Extra" valore={prezzo?.extra_totale} />
           <Numero etichetta="Prezzo a persona" valore={prezzo?.prezzo_a_persona} forte />
         </div>
-        {(prev?.righe ?? []).some((r) => r.natura === "cibo" && incomplete.has(r.recipe_id)) && (
+        {incomplete === null && (
+          <p className="mt-2 testo-sala text-b58-terracotta-dark-testo">
+            Non riesco a controllare se il costo del cibo è completo.
+          </p>
+        )}
+        {(prev?.righe ?? []).some((r) => r.natura === "cibo" && incomplete?.has(r.recipe_id)) && (
           <p className="mt-2 testo-sala text-b58-terracotta-dark-testo">
             Parziale: in qualche piatto mancano dei collegamenti al magazzino, il costo del cibo è più basso del vero.
           </p>
