@@ -157,7 +157,7 @@ export default function StaffRicettaDetail() {
       />
 
       <SchedaLinguette key={`schede-${recipe.id}`} recipe={recipe} fattore={fattore}>
-        {({ righe: preparazioni, apri }) => (
+        {({ righe: preparazioni, apri, tabellaInStampa }) => (
           <>
       {/* Ingredienti (senza prezzi) */}
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mb-6">
@@ -249,7 +249,7 @@ export default function StaffRicettaDetail() {
       </div>
 
       <div className="mb-6 empty:hidden">
-        <NoteCucina ricetta={recipe} studio={false} />
+        <NoteCucina ricetta={recipe} studio={false} tabellaInStampa={tabellaInStampa} />
       </div>
 
       {/* Video ricetta */}

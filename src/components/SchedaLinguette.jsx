@@ -4,6 +4,8 @@ import TestoPasso from "./TestoPasso";
 import { NoteCucina } from "./NoteCucina";
 import { SegniDose } from "./SegnoDose";
 import AppuntiRicetta from "./AppuntiRicetta";
+import { TabellaConservazione } from "./TabellaConservazione";
+import { haConservazione } from "../lib/calcoli/conservazione";
 import { leggiAlbero } from "../lib/api/alberoPreparazioni";
 import { alberoPreparazioni, ingredientiDiCucina, quantoServe, righeDiPreparazione } from "../lib/calcoli/preparazioni";
 import { fattoreDa, numeroDose, scala } from "../lib/calcoli/moltiplicatore";
@@ -198,7 +200,7 @@ function Preparazione({ voce, nomi, studio, isTitolare, onApri, onStacca, onRipr
       )}
 
       <div className="mb-4 space-y-3 empty:hidden">
-        <NoteCucina ricetta={dati.resa} studio={studio} />
+        <NoteCucina ricetta={dati.resa} studio={studio} tabellaInStampa />
         {studio && isTitolare && <AppuntiRicetta key={voce.id} recipeId={voce.id} />}
       </div>
     </>
@@ -252,6 +254,12 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
   };
 
   const conLinguette = voci.length > 0;
+  // La tabella di stampa: le preparazioni nell'ordine di lavoro, poi il piatto.
+  const daTabella = conLinguette
+    ? [...voci.map((v) => ({ id: v.id, nome: v.nome, ricetta: v.dati.resa })), { id: recipe.id, nome: recipe.name, ricetta: recipe }].filter(
+        (x) => x.ricetta && haConservazione(x.ricetta)
+      )
+    : [];
 
   return (
     <>
@@ -293,12 +301,6 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
           })}
         </div>
       )}
-      <div
-        {...(conLinguette ? { role: "tabpanel", id: `parte-${recipe.id}`, "aria-labelledby": `linguetta-${recipe.id}` } : {})}
-        className={aperta === recipe.id ? "" : "hidden print:block"}
-      >
-        {children({ righe, apri })}
-      </div>
       {voci.map((v) => (
         <div
           key={v.id}
@@ -319,6 +321,16 @@ export default function SchedaLinguette({ recipe, fattore = 1, studio = false, i
           />
         </div>
       ))}
+      <div
+        {...(conLinguette ? { role: "tabpanel", id: `parte-${recipe.id}`, "aria-labelledby": `linguetta-${recipe.id}` } : {})}
+        className={aperta === recipe.id ? "" : "hidden print:block"}
+      >
+        {conLinguette && recipe.recipe_type === "piatto_finito" && (
+          <h2 className="hidden print:block mb-2 font-display testo-sala-titolo text-b58-charcoal">Finitura del piatto</h2>
+        )}
+        {children({ righe, apri, tabellaInStampa: daTabella.length > 0 })}
+      </div>
+      <TabellaConservazione parti={daTabella} />
     </>
   );
 }
