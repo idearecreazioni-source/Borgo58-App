@@ -2,17 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import FotoSpesa from "../../components/FotoSpesa";
-import { getEntities } from "../../lib/api/entities";
 import { listSpeseDaCollocare } from "../../lib/api/speseDaCollocare";
-import {
-  cancellaDiCasa,
-  correggiDiCasa,
-  listMovimentiDiCasa,
-  registraConCarta,
-  registraDiCasa,
-  sposta,
-} from "../../lib/api/contiDiCasa";
-import { riapriScadenzaPrevista } from "../../lib/api/cash";
 import {
   CATEGORIE_ENTRATA,
   CATEGORIE_USCITA,
@@ -28,6 +18,7 @@ import {
 import { fraseMovimentoDaCollocare } from "../../lib/calcoli/daCollocare";
 import { INDIRIZZO_MEMO } from "../../lib/calcoli/ritornoMemo";
 import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
+import { DI_CASA } from "./archivi";
 import RateDiCasa from "./RateDiCasa";
 import RigaScontrino from "./RigaScontrino";
 import useStoriaNegozi from "./useStoriaNegozi";
@@ -49,7 +40,7 @@ const bottone = (acceso) =>
     acceso ? "bg-b58-azione text-b58-sul-colore" : "text-b58-charcoal ring-1 ring-b58-charcoal/15"
   }`;
 
-export default function ContiDiCasa() {
+export default function ContiDiCasa({ archivio = DI_CASA }) {
   const [entityId, setEntityId] = useState("");
   const [movimenti, setMovimenti] = useState(null);
   const [errore, setErrore] = useState("");
@@ -59,29 +50,34 @@ export default function ContiDiCasa() {
   // Le spese fotografate o dette a MEMO che non sono ancora nei conti.
   const [inAttesa, setInAttesa] = useState([]);
   const [avviso, setAvviso] = useState("");
-  const [storia, ricorda] = useStoriaNegozi();
+  const [storia, ricorda] = useStoriaNegozi(archivio.conScontrini);
   // Cambia quando una rata torna da pagare, per farla rileggere.
   const [giroRate, setGiroRate] = useState(0);
 
   useEffect(() => {
+    if (!archivio.conScontrini) return;
     listSpeseDaCollocare()
       .then(setInAttesa)
       .catch((e) => setErrore(`Non so se ci sono spese da mettere nei conti: ${e.message}`));
-  }, []);
+  }, [archivio]);
 
-  const rileggi = useCallback(async (id) => {
-    setMovimenti(await listMovimentiDiCasa(id));
-    setErrore("");
-  }, []);
+  const rileggi = useCallback(
+    async (id) => {
+      setMovimenti(await archivio.movimenti(id));
+      setErrore("");
+    },
+    [archivio],
+  );
 
   useEffect(() => {
-    getEntities()
-      .then((e) => {
-        setEntityId(e.srls.id);
-        return rileggi(e.srls.id);
+    archivio
+      .apri()
+      .then((id) => {
+        setEntityId(id);
+        return rileggi(id);
       })
       .catch((e) => setErrore(e.message));
-  }, [rileggi]);
+  }, [archivio, rileggi]);
 
   if (!movimenti) {
     return (
@@ -131,7 +127,7 @@ export default function ContiDiCasa() {
   const cancella = async (ids, rata) => {
     setErrore("");
     try {
-      await cancellaDiCasa(ids);
+      await archivio.cancella(ids);
     } catch (e) {
       setErrore(
         fraseMovimentoDaCollocare(e)
@@ -143,7 +139,7 @@ export default function ContiDiCasa() {
     await dopoLaScrittura();
     if (!rata) return;
     try {
-      await riapriScadenzaPrevista(rata);
+      await archivio.riapriRata(rata);
       setGiroRate((n) => n + 1);
     } catch (e) {
       setErrore(`Cancellato, ma la rata risulta ancora pagata (${e.message}).`);
@@ -152,7 +148,7 @@ export default function ContiDiCasa() {
 
   return (
     <div className="testo-sala max-w-xl mx-auto pb-16 space-y-4">
-      <h1 className="font-serif text-2xl text-b58-charcoal">Conti di casa</h1>
+      <h1 className="font-serif text-2xl text-b58-charcoal">{archivio.titolo}</h1>
 
       <section className={scheda} aria-label="Quanto ho">
         <Voce nome="Contanti" valore={quanto.contanti} />
@@ -207,7 +203,7 @@ export default function ContiDiCasa() {
       </div>
 
       {gesto && (
-        <Modulo key={gesto} gesto={gesto} entityId={entityId} pensione={ultimaPensione(movimenti)} onFatto={dopoLaScrittura} />
+        <Modulo key={gesto} archivio={archivio} gesto={gesto} entityId={entityId} pensione={ultimaPensione(movimenti)} onFatto={dopoLaScrittura} />
       )}
 
       <button
@@ -219,6 +215,8 @@ export default function ContiDiCasa() {
         Altro movimento
       </button>
 
+      {archivio.conScontrini && (
+        <>
       <div className="flex flex-wrap gap-2">
         <Link to={INDIRIZZO_MEMO} className={`flex-1 inline-flex items-center justify-center ${bottone(false)}`}>
           Dillo a MEMO
@@ -230,8 +228,10 @@ export default function ContiDiCasa() {
       <Link to="/cassa/da-collocare" className="tocco-bottone inline-flex items-center text-b58-charcoal-soft underline">
         Scontrini registrati
       </Link>
+        </>
+      )}
 
-      {entityId && <RateDiCasa key={giroRate} entityId={entityId} onPagata={dopoLaScrittura} />}
+      {entityId && <RateDiCasa key={giroRate} archivio={archivio} entityId={entityId} onPagata={dopoLaScrittura} />}
 
       {errore && (
         <p role="alert" className="rounded-lg bg-b58-terracotta/10 px-3 py-2 text-b58-terracotta-dark-testo">
@@ -285,7 +285,7 @@ export default function ContiDiCasa() {
                 {aperta === m.id && (
                   <div className="pb-2 space-y-2">
                     {!r.spostamento && (
-                      <Correzione movimento={m} gemella={r.carta ? r.ids[1] : null} onFatto={dopoLaScrittura} />
+                      <Correzione archivio={archivio} movimento={m} gemella={r.carta ? r.ids[1] : null} onFatto={dopoLaScrittura} />
                     )}
                     <ConfermaDistruttiva
                       etichetta="Cancella"
@@ -382,7 +382,7 @@ function useSalvataggio(form, onFatto, scrivi) {
   return { salvando, errore, invia };
 }
 
-function Modulo({ gesto, entityId, pensione, onFatto }) {
+function Modulo({ archivio, gesto, entityId, pensione, onFatto }) {
   const [form, setForm] = useState({
     importo: gesto === "pensione" ? pensione : "",
     data: oggiLocale(),
@@ -395,12 +395,12 @@ function Modulo({ gesto, entityId, pensione, onFatto }) {
   const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
   const { salvando, errore, invia } = useSalvataggio(form, onFatto, async (importo) => {
     const comune = { entityId, importo, data: form.data, nota: form.nota };
-    if (gesto === "prelievo") return sposta({ ...comune, versoIlLibretto: false });
-    if (gesto === "pensione") return registraDiCasa({ ...comune, direction: "entrata", mezzo: "banca", categoria: PENSIONE });
-    if (gesto === "altro" && form.versamento) return sposta({ ...comune, versoIlLibretto: true });
+    if (gesto === "prelievo") return archivio.sposta({ ...comune, versoIlLibretto: false });
+    if (gesto === "pensione") return archivio.registra({ ...comune, direction: "entrata", mezzo: "banca", categoria: PENSIONE });
+    if (gesto === "altro" && form.versamento) return archivio.sposta({ ...comune, versoIlLibretto: true });
     if (!form.categoria) throw new Error(gesto === "uscita" ? "Scegli per cosa." : "Scegli che entrata è.");
-    if (gesto === "uscita" && form.carta) return registraConCarta({ ...comune, categoria: form.categoria });
-    return registraDiCasa({
+    if (gesto === "uscita" && form.carta) return archivio.conCarta({ ...comune, categoria: form.categoria });
+    return archivio.registra({
       ...comune,
       direction: gesto === "uscita" ? "uscita" : "entrata",
       // Dal libretto non si paga: si può soltanto prelevare.
@@ -465,7 +465,7 @@ function Modulo({ gesto, entityId, pensione, onFatto }) {
   );
 }
 
-function Correzione({ movimento, gemella, onFatto }) {
+function Correzione({ archivio, movimento, gemella, onFatto }) {
   const attuale = movimento.causale?.label ?? "";
   const note = movimento.direction === "uscita" ? CATEGORIE_USCITA : CATEGORIE_ENTRATA;
   const categorie = attuale && !note.includes(attuale) ? [attuale, ...note] : note;
@@ -478,7 +478,7 @@ function Correzione({ movimento, gemella, onFatto }) {
   });
   const cambia = (chiave, valore) => setForm((f) => ({ ...f, [chiave]: valore }));
   const { salvando, errore, invia } = useSalvataggio(form, onFatto, (importo) =>
-    correggiDiCasa(movimento, { ...form, importo }, gemella),
+    archivio.correggi(movimento, { ...form, importo }, gemella),
   );
 
   return (

@@ -123,6 +123,7 @@ const Cessioni = lazy(() => import("./pages/agricolo/Cessioni"));
 const Stampanti = lazy(() => import("./pages/comande/Stampanti"));
 const CodaCasa = lazy(() => import("./pages/casa/CodaCasa"));
 const ContiDiCasa = lazy(() => import("./pages/casa/ContiDiCasa"));
+const StanzaDiCasa = lazy(() => import("./pages/casa/StanzaDiCasa"));
 const Impostazioni = lazy(() => import("./pages/Impostazioni"));
 import { getModule } from "./data/modules";
 
@@ -334,6 +335,10 @@ function AppRoutes() {
         <Route path="/fatture-fornitori" element={<RequireTitolare><FattureFornitoriHome /></RequireTitolare>} />
         <Route path="/fatture-clienti" element={<RequireTitolare><FattureClientiHome /></RequireTitolare>} />
         <Route path="/fatture-fornitori/da-file" element={<RequireTitolare><Suspense fallback={<Caricamento />}><ImportaFatturaElettronica /></Suspense></RequireTitolare>} />
+
+        {/* La stanza privata di casa: oltre al titolare, la pagina controlla il
+            proprietario (31/12/2026). Su Casa i conti sono già la pagina iniziale. */}
+        <Route path="/stanza-casa" element={CASA ? <Navigate to={INIZIO} replace /> : <RequireTitolare><StanzaDiCasa /></RequireTitolare>} />
 
         {/* Cassa, Banca e Prima Nota (solo titolare — §3.5) */}
         <Route path="/cassa" element={<RequireTitolare>{CASA ? <ContiDiCasa /> : <CassaHome />}</RequireTitolare>} />
