@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
-import { aggiornaScadenzaPrevista, chiudiScadenzaPrevista, listScadenzePreviste } from "../../lib/api/cash";
-import { cancellaRata, creaRate, registraConCarta, registraDiCasa } from "../../lib/api/contiDiCasa";
 import { leggiImporto } from "../../lib/calcoli/contiDiCasa";
 import { dividiInRate, quandoScade } from "../../lib/calcoli/rateDiCasa";
 import { formatDate, formatEUR, oggiLocale } from "../../lib/constants";
@@ -36,7 +34,7 @@ function Errore({ testo }) {
   );
 }
 
-export default function RateDiCasa({ entityId, onPagata }) {
+export default function RateDiCasa({ archivio, entityId, onPagata }) {
   const [rate, setRate] = useState(null);
   const [errore, setErrore] = useState("");
   const [nuova, setNuova] = useState(false);
@@ -46,14 +44,11 @@ export default function RateDiCasa({ entityId, onPagata }) {
 
   const rileggi = useCallback(async () => {
     try {
-      // Solo le rate nate qui: una scadenza che si ripete, segnata a MEMO, non si
-      // chiude con «Pagata» (finirebbe per sempre).
-      const tutteLeScadenze = await listScadenzePreviste(entityId);
-      setRate(tutteLeScadenze.filter((s) => s.ogni_mesi === 0 && s.mezzo === "cassa"));
+      setRate(await archivio.rate.leggi(entityId));
     } catch (e) {
       setErrore(`Non riesco a leggere le rate: ${e.message}`);
     }
-  }, [entityId]);
+  }, [archivio, entityId]);
 
   useEffect(() => {
     rileggi();
@@ -73,20 +68,21 @@ export default function RateDiCasa({ entityId, onPagata }) {
       categoria: CATEGORIA_RATE,
       rata: r.id,
     };
+    let movimentoId;
     try {
-      if (carta) await registraConCarta(spesa);
-      else await registraDiCasa({ ...spesa, direction: "uscita", mezzo: "cassa" });
+      if (carta) movimentoId = await archivio.conCarta(spesa);
+      else movimentoId = await archivio.registra({ ...spesa, direction: "uscita", mezzo: "cassa" });
     } catch (e) {
       setErrore(e.message);
       setLavoro(false);
       return;
     }
     try {
-      await chiudiScadenzaPrevista(r.id);
+      await archivio.rate.pagata(r.id, movimentoId);
       // Via subito: se la rilettura fallisce non deve restare da ripagare.
       setRate((elenco) => elenco.filter((x) => x.id !== r.id));
     } catch (e) {
-      setErrore(`La spesa è nei conti, ma la rata risulta ancora da pagare (${e.message}): non ripremere «Pagata», cancella la rata.`);
+      setErrore(e.giaChiusa ? e.message : `La spesa è nei conti, ma la rata risulta ancora da pagare (${e.message}): non ripremere «Pagata», cancella la rata.`);
     }
     setAperta(null);
     await rileggi();
@@ -97,7 +93,7 @@ export default function RateDiCasa({ entityId, onPagata }) {
   const cancella = async (id) => {
     setErrore("");
     try {
-      await cancellaRata(id);
+      await archivio.rate.cancella(id);
       setAperta(null);
       await rileggi();
     } catch (e) {
@@ -142,6 +138,7 @@ export default function RateDiCasa({ entityId, onPagata }) {
                     </button>
                   </div>
                   <CorrezioneRata
+                    archivio={archivio}
                     rata={r}
                     onFatto={async () => {
                       setAperta(null);
@@ -174,6 +171,7 @@ export default function RateDiCasa({ entityId, onPagata }) {
       </button>
       {nuova && (
         <NuovaRateazione
+          archivio={archivio}
           entityId={entityId}
           onFatto={async () => {
             setNuova(false);
@@ -186,7 +184,7 @@ export default function RateDiCasa({ entityId, onPagata }) {
   );
 }
 
-function NuovaRateazione({ entityId, onFatto }) {
+function NuovaRateazione({ archivio, entityId, onFatto }) {
   const [form, setForm] = useState({ nome: "", totale: "", quante: "", prima: "" });
   const [salvando, setSalvando] = useState(false);
   const [errore, setErrore] = useState("");
@@ -206,7 +204,7 @@ function NuovaRateazione({ entityId, onFatto }) {
     setSalvando(true);
     setErrore("");
     try {
-      await creaRate(entityId, dividiInRate({ nome: form.nome, totale, quante, prima: form.prima }));
+      await archivio.rate.crea(entityId, dividiInRate({ nome: form.nome, totale, quante, prima: form.prima }));
     } catch (err) {
       setErrore(err.message);
       setSalvando(false);
@@ -230,7 +228,7 @@ function NuovaRateazione({ entityId, onFatto }) {
   );
 }
 
-function CorrezioneRata({ rata, onFatto }) {
+function CorrezioneRata({ archivio, rata, onFatto }) {
   const [form, setForm] = useState({ importo: String(rata.importo).replace(".", ","), scadeIl: rata.scade_il });
   const [salvando, setSalvando] = useState(false);
   const [errore, setErrore] = useState("");
@@ -245,7 +243,7 @@ function CorrezioneRata({ rata, onFatto }) {
     setSalvando(true);
     setErrore("");
     try {
-      await aggiornaScadenzaPrevista(rata.id, { importo, scadeIl: form.scadeIl });
+      await archivio.rate.correggi(rata.id, { importo, scadeIl: form.scadeIl });
     } catch (err) {
       setErrore(err.message);
       setSalvando(false);
