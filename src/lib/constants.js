@@ -428,6 +428,8 @@ export const CASH_DOCUMENT_TYPES = [
   // Affitto a un privato senza partita IVA: il documento è il contratto
   // registrato, la ricevuta è facoltativa. Deciso da Alessio il 01/01/2027.
   { value: "contratto_di_affitto", label: "Contratto di affitto" },
+  // Bene usato comprato da un privato: ricevuta di vendita firmata.
+  { value: "ricevuta_da_privato", label: "Ricevuta da privato" },
   // Le spese della banca (commissioni, canone): il documento è l'estratto
   // conto. Deciso da Alessio il 25/10/2026.
   { value: "estratto_conto", label: "Estratto conto" },
