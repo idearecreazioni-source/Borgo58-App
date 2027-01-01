@@ -58,6 +58,7 @@ import {
   strumento,
   titolo,
 } from "./comune.mjs";
+import { attesiSenzaCasa, senzaDatiDiCasa } from "./senza-casa.mjs";
 
 /** Il database usa-e-getta. Sempre lo stesso nome: si rifa' e si butta. */
 export const DATABASE_DI_PROVA = "ripristino_prova";
@@ -221,11 +222,15 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       problemi += 1;
       continue;
     }
+    // I conti di casa non vanno sul server di prova, nemmeno nel database usa-e-getta.
+    const filtrato =
+      file === "02_dati.sql" ? temporaneo("dati", senzaDatiDiCasa(readFileSync(percorso, "utf8"))) : null;
     const r = esegui(
       psql,
-      ["-d", url, "-c", "set session_replication_role = 'replica'", "-f", percorso],
+      ["-d", url, "-c", "set session_replication_role = 'replica'", "-f", filtrato ?? percorso],
       { silenzioso: true }
     );
+    if (filtrato) unlinkSync(filtrato);
     const errori = r.uscita
       .split(/\r?\n/)
       .filter((l) => /ERROR:/.test(l))
@@ -245,7 +250,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const letto = esegui(psql, ["-A", "-t", "-d", url, "-f", fConta], { silenzioso: true });
   unlinkSync(fConta);
   const dopo = leggiConteggi(letto.uscita.split(/\r?\n/).map((r) => r.trim()).join("\n"));
-  const attesi = leggiConteggi(readFileSync(path.join(cartella, "05_conteggi.txt"), "utf8"));
+  const attesi = attesiSenzaCasa(leggiConteggi(readFileSync(path.join(cartella, "05_conteggi.txt"), "utf8")));
   const diverse = differenzeDiRipristino(attesi, dopo);
 
   // 🔴 GLI UTENTI SONO LA DOMANDA CHE CONTA DI PIU': *«se dopo un
