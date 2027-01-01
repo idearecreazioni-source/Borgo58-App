@@ -418,13 +418,16 @@ export const CASH_DIRECTIONS = [
   { value: "uscita", label: "Uscita" },
 ];
 
-// solo fattura/scontrino/autofattura/documento_raccoglitore_occasionale
-// entrano nei calcoli fiscali (§3.4, §3.17)
+// ogni tipo diverso da «non documentato» vale come documento nei calcoli
+// fiscali (§3.4, §3.17)
 export const CASH_DOCUMENT_TYPES = [
   { value: "fattura", label: "Fattura" },
   { value: "scontrino", label: "Scontrino" },
   { value: "autofattura", label: "Autofattura" },
   { value: "documento_raccoglitore_occasionale", label: "Documento raccoglitore occasionale" },
+  // Affitto a un privato senza partita IVA: il documento è il contratto
+  // registrato, la ricevuta è facoltativa. Deciso da Alessio il 01/01/2027.
+  { value: "contratto_di_affitto", label: "Contratto di affitto" },
   // Le spese della banca (commissioni, canone): il documento è l'estratto
   // conto. Deciso da Alessio il 25/10/2026.
   { value: "estratto_conto", label: "Estratto conto" },
