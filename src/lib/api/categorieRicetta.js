@@ -51,8 +51,8 @@ export async function eliminaCategoriaRicetta(codice) {
   esito(await supabase.from("categorie_ricetta").delete().eq("codice", codice).select("codice").single());
 }
 
-export async function creaSottocategoriaRicetta({ categoria, nome, ordine }) {
-  esito(await supabase.from("sottocategorie_ricetta").insert({ categoria, nome: nome.trim(), ordine }));
+export async function creaSottocategoriaRicetta({ categoria, nome, ordine, madre = null }) {
+  esito(await supabase.from("sottocategorie_ricetta").insert({ categoria, nome: nome.trim(), ordine, madre }));
 }
 
 export async function aggiornaSottocategoriaRicetta(id, dati) {

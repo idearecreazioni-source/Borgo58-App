@@ -143,6 +143,8 @@ describe("nessuna lettura resta muta", () => {
       "src/lib/api/menus.js",
       "src/lib/useCategorieRicetta.js",
       "src/lib/useTagRicetta.js",
+      // 02/01/2027: la ricerca per ingrediente dice a schermo se cerca solo nei nomi.
+      "src/pages/ricettario/RicetteList.jsx",
       // Il modulo pubblico: il destinatario è un ospite, e senza le opzioni
       // torna all'orario libero — che è uno stato dichiarato della pagina,
       // non una rassicurazione.
