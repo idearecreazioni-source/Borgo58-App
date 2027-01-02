@@ -1,6 +1,5 @@
 import { supabase } from "../supabase";
 import { eseguiOperazione } from "../operazioni";
-import { tagUsati } from "../calcoli/archivioRicette";
 
 // statusFilter: "in_carta" | "pronta" | "in_sviluppo" | undefined (tutte)
 // 🔴 `selezioni` — 30/08/2026. Una SELEZIONE di finger è un `piatto_finito`
@@ -363,19 +362,4 @@ export async function catenaAllergeni(recipeId) {
   const { data, error } = await supabase.rpc("catena_allergeni", { p_recipe_id: recipeId });
   if (error) throw error;
   return data ?? [];
-}
-
-// I tag già usati nell'archivio (ricette e bozze), da proporre mentre se ne
-// scrive uno: così «siciliana» non nasce anche come «sicilia».
-// ⚠️ Il gateway restituisce al massimo mille righe per lettura, in silenzio:
-//    qui va bene, perché è un SUGGERIMENTO — un tag che manca si riscrive a
-//    mano. Non usarla per contare o filtrare.
-export async function tagDellArchivio() {
-  const [ricette, bozze] = await Promise.all([
-    supabase.from("recipes").select("tags").limit(1000),
-    supabase.from("bozze_ricetta").select("tags").limit(1000),
-  ]);
-  if (ricette.error) throw ricette.error;
-  if (bozze.error) throw bozze.error;
-  return tagUsati([...(ricette.data ?? []), ...(bozze.data ?? [])]);
 }

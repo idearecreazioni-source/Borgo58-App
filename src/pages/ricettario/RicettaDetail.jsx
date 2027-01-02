@@ -1,6 +1,6 @@
 import QuantitaDaMoltiplicare from "../../components/QuantitaDaMoltiplicare";
 import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
-import { daScegliere, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
+import { daScegliere, rientrata, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
 import { passoSenzaSegni, segniNonCapiti } from "../../lib/calcoli/quantitaNeiPassi";
 import { CampiNoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
@@ -84,7 +84,6 @@ import TastoQb from "../../components/TastoQb";
 import IngredientiDaCollegare from "../../components/IngredientiDaCollegare";
 import CollegaPreparazioni from "../../components/CollegaPreparazioni";
 import LetturaRicetta from "./LetturaRicetta";
-import { tagDellArchivio } from "../../lib/api/recipes";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 import { listDaCollegare } from "../../lib/api/ricettaDaCollegare";
 
@@ -155,17 +154,6 @@ export default function RicettaDetail() {
   // 🔴 LA RICETTA SI APRE DA LEGGERE (25/10/2026, Alessio): i campi
   //    compaiono solo dopo «Modifica». Vale anche per il titolare.
   const [modifica, setModifica] = useState(false);
-  // I tag già usati nell'archivio, per proporli scrivendo: si chiedono solo
-  // quando si entra in modifica.
-  const [tagSuggeriti, setTagSuggeriti] = useState([]);
-  useEffect(() => {
-    if (!modifica) return;
-    tagDellArchivio()
-      .then(setTagSuggeriti)
-      // SILENZIO MOTIVATO: un suggerimento mancante non ferma niente — il
-      // tag si scrive a mano, e nessun dato della ricetta dipende da qui.
-      .catch(() => setTagSuggeriti([]));
-  }, [modifica]);
   const [steps, setSteps] = useState([]);
   const [cost, setCost] = useState(null);
   const [allergens, setAllergens] = useState({ allergens: [], daVerificare: false, ingredienti: [], tracce: [] });
@@ -1143,7 +1131,7 @@ export default function RicettaDetail() {
               }}
               className={inputClass}
             >
-              {daScegliere(categorie, recipe.category).map((c) => (
+              {daScegliere(categorie, recipe.category, recipe.recipe_type).map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
@@ -1156,7 +1144,7 @@ export default function RicettaDetail() {
               >
                 <option value="">Nessuna sottocategoria</option>
                 {sottocategorieDi(sottocategorie, recipe.category, recipe.subcategory).map((s) => (
-                  <option key={s.id} value={s.nome}>{s.nome}</option>
+                  <option key={s.id} value={s.nome}>{rientrata(s)}</option>
                 ))}
               </select>
             )}
@@ -1551,7 +1539,7 @@ export default function RicettaDetail() {
         {/* I tag dell'archivio (25/10/2026): si cercano dall'elenco. */}
         <div className="mb-4">
           <label className={labelClass}>Tag</label>
-          <TagEStagioni tags={recipe.tags} modifica suggeriti={tagSuggeriti} onTags={salvaTag} />
+          <TagEStagioni tags={recipe.tags} modifica onTags={salvaTag} />
         </div>
 
         {/* ⚠️ NIENTE STAGIONALITÀ SU UN PIATTO DI FINGER FOOD (24/08,

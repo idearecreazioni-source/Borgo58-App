@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useTagRicetta } from "../lib/useTagRicetta";
 import { ALLERGENS, SEASONS, labelFor } from "../lib/constants";
 import { aggiungiTag, cambiaAllergene, togliTag } from "../lib/calcoli/archivioRicette";
 // ⚠️ La regola delle stagioni è quella della scheda ricetta (12/09/2026),
@@ -40,8 +41,8 @@ export function OrigineAllergeni({ origine }) {
   return null;
 }
 
-export function TagEStagioni({ tags, stagioni, modifica, suggeriti = [], onTags, onStagioni }) {
-  const [nuovo, setNuovo] = useState("");
+export function TagEStagioni({ tags, stagioni, modifica, onTags, onStagioni }) {
+  const { gruppi, tag } = useTagRicetta(modifica);
   const elenco = tags ?? [];
   const st = stagioni ?? [];
 
@@ -59,11 +60,11 @@ export function TagEStagioni({ tags, stagioni, modifica, suggeriti = [], onTags,
     );
   }
 
-  const aggiungi = () => {
-    const dopo = aggiungiTag(elenco, nuovo);
-    setNuovo("");
-    if (dopo !== elenco) onTags(dopo);
-  };
+  const liberi = tag.filter((t) => t.attivo && !elenco.includes(t.nome));
+  const blocchi = [
+    ...gruppi.filter((g) => g.attivo).map((g) => ({ id: g.id, nome: g.nome, voci: liberi.filter((t) => t.gruppo_id === g.id) })),
+    { id: "senza", nome: "Senza gruppo", voci: liberi.filter((t) => !t.gruppo_id) },
+  ].filter((b) => b.voci.length);
 
   return (
     <div className="mt-3 grid gap-3">
@@ -94,30 +95,24 @@ export function TagEStagioni({ tags, stagioni, modifica, suggeriti = [], onTags,
             #{t} ✕
           </button>
         ))}
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            aggiungi();
-          }}
+        <select
+          value=""
+          onChange={(e) => e.target.value && onTags(aggiungiTag(elenco, e.target.value))}
+          aria-label="Aggiungi un tag"
+          className="tocco-riga rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 text-b58-charcoal"
         >
-          <input
-            value={nuovo}
-            onChange={(e) => setNuovo(e.target.value)}
-            list="tag-archivio"
-            placeholder="nuovo tag"
-            aria-label="Nuovo tag"
-            className="tocco-riga w-40 rounded-lg border border-b58-charcoal/20 bg-b58-campo px-3 text-b58-charcoal"
-          />
-          <datalist id="tag-archivio">
-            {suggeriti.filter((t) => !elenco.includes(t)).map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-          <button type="submit" disabled={!nuovo.trim()} className="tocco-bottone rounded-lg border border-b58-charcoal/20 px-3 disabled:opacity-50">
-            Aggiungi
-          </button>
-        </form>
+          <option value="">Aggiungi un tag…</option>
+          {blocchi.map((b) => (
+            <optgroup key={b.id} label={b.nome}>
+              {b.voci.map((t) => (
+                <option key={t.id} value={t.nome}>{t.nome}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <Link to="/ricettario/categorie" className="tocco-inline underline testo-sala text-b58-terracotta-testo">
+          Gestisci i tag
+        </Link>
       </div>
     </div>
   );

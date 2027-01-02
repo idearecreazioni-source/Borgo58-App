@@ -1,6 +1,6 @@
 import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
-import { daScegliere, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
+import { daScegliere, rientrata, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
 import { STEP_PHASES, labelFor } from "../../lib/constants";
 import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, soloQuantoBasta, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
@@ -116,7 +116,6 @@ export default function SchedaBozza({
   cucina = false,
   anagrafica = [],
   unita = [],
-  tagSuggeriti = [],
   azioni = {},
 }) {
   const { categorie, sottocategorie } = useCategorieRicetta();
@@ -164,7 +163,7 @@ export default function SchedaBozza({
                 onChange={(e) => azioni.bozza({ categoria: e.target.value || null, sottocategoria: null })}
               >
                 <option value="">categoria da scegliere</option>
-                {daScegliere(categorie, bozza.categoria).filter((c) => c.value !== "finger_food").map((c) => (
+                {daScegliere(categorie, bozza.categoria, bozza.tipo).filter((c) => c.value !== "finger_food").map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
                   </option>
@@ -180,7 +179,7 @@ export default function SchedaBozza({
                   <option value="">nessuna sottocategoria</option>
                   {sottocategorieDi(sottocategorie, bozza.categoria, bozza.sottocategoria).map((s) => (
                     <option key={s.id} value={s.nome}>
-                      {s.nome}
+                      {rientrata(s)}
                     </option>
                   ))}
                 </select>
@@ -273,7 +272,6 @@ export default function SchedaBozza({
           tags={bozza.tags}
           stagioni={bozza.stagioni}
           modifica={modifica}
-          suggeriti={tagSuggeriti}
           onTags={(tags) => azioni.bozza({ tags })}
           onStagioni={(stagioni) => azioni.bozza({ stagioni })}
         />
