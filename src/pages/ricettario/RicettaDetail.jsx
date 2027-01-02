@@ -4,6 +4,7 @@ import { daScegliere, rientrata, sottocategorieDi } from "../../lib/calcoli/cate
 import { passoSenzaSegni, segniNonCapiti } from "../../lib/calcoli/quantitaNeiPassi";
 import { CampiNoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
+import AbbinamentiRicetta from "../../components/AbbinamentiRicetta";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -1910,6 +1911,7 @@ export default function RicettaDetail() {
                 await updateRecipe(id, dati);
               }}
             />
+            <AbbinamentiRicetta key={`abbinamenti-${id}`} recipeId={id} tipo={recipe.recipe_type} modificabile />
             <AppuntiRicetta key={`appunti-${id}`} recipeId={id} modificabile />
           </div>
         )}

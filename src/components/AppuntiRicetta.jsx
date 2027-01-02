@@ -4,6 +4,7 @@ import { aggiungiAppunto, listAppunti, togliAppunto } from "../lib/api/appuntiRi
 const TIPI = [
   { tipo: "cambiamento", titolo: "Cosa è cambiato e perché", nuovo: "Nuovo cambiamento" },
   { tipo: "dubbio", titolo: "Dubbi", nuovo: "Nuovo dubbio" },
+  { tipo: "nota", titolo: "Note", nuovo: "Nuova nota" },
 ];
 const data = (il) => new Date(`${il}T12:00:00`).toLocaleDateString("it-IT");
 

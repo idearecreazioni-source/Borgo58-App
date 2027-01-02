@@ -20,6 +20,7 @@ import { unaVoltaSola } from "../../lib/calcoli/voce";
 import { useUnita } from "../../lib/unita";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import Didascalia from "../../components/Didascalia";
+import CommentiBozza from "../../components/CommentiBozza";
 import SchedaBozza from "./SchedaBozza";
 
 // UNA BOZZA DI RICETTA — rivederla e confermarla (Ricettario Fase 1A).
@@ -218,6 +219,8 @@ export default function BozzaDetail() {
         unita={unita}
         azioni={azioni}
       />
+
+      {!promossa && <CommentiBozza key={bozza.id} bozzaId={bozza.id} />}
 
       {promossa && (
         <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-800">
