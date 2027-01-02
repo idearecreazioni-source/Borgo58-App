@@ -142,6 +142,7 @@ describe("nessuna lettura resta muta", () => {
       // 02/01/2027: le categorie del Ricettario ripiegano su quelle di partenza.
       "src/lib/api/menus.js",
       "src/lib/useCategorieRicetta.js",
+      "src/lib/useTagRicetta.js",
       // Il modulo pubblico: il destinatario è un ospite, e senza le opzioni
       // torna all'orario libero — che è uno stato dichiarato della pagina,
       // non una rassicurazione.
@@ -220,8 +221,6 @@ describe("nessuna lettura resta muta", () => {
       // («siciliana» già usato altrove). Se non si leggono, il tag si scrive
       // a mano e si salva lo stesso. La lettura della ricetta e della bozza
       // invece non ha nessun catch muto: se fallisce quella, si vede.
-      "src/pages/ricettario/BozzaDetail.jsx",
-      "src/pages/ricettario/RicettaDetail.jsx",
       // ⚠️ AGGIUNTO IL 29/08 con le cose da fare in cucina. Qui non manca
       // un dato: manca un'**AVVERTENZA** — quali ingredienti non bastano
       // per la preparazione che si sta per registrare. E quell'avvertenza

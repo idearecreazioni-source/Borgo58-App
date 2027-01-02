@@ -1,4 +1,5 @@
 import { supabase } from "../supabase";
+import { eseguiOperazione } from "../operazioni";
 
 // Le categorie del Ricettario sono dati (02/01/2027, migrazione 20261231000009):
 // scritture su una tabella sola, la RLS titolare-only è la barriera.
@@ -34,11 +35,11 @@ export const codiceDaNome = (nome) =>
 
 const codiceNuovo = (nome) => `${codiceDaNome(nome) || "categoria"}_${Math.random().toString(36).slice(2, 6)}`;
 
-export async function creaCategoriaRicetta({ nome, ordine }) {
+export async function creaCategoriaRicetta({ nome, ordine, per = "piatti" }) {
   esito(
     await supabase
       .from("categorie_ricetta")
-      .insert({ codice: codiceNuovo(nome), nome: nome.trim(), ordine }),
+      .insert({ codice: codiceNuovo(nome), nome: nome.trim(), ordine, per }),
   );
 }
 
@@ -60,4 +61,40 @@ export async function aggiornaSottocategoriaRicetta(id, dati) {
 
 export async function eliminaSottocategoriaRicetta(id) {
   esito(await supabase.from("sottocategorie_ricetta").delete().eq("id", id).select("id").single());
+}
+
+export async function listGruppiTag() {
+  return esito(await supabase.from("gruppi_tag_ricetta").select("*").order("ordine").order("nome"));
+}
+export async function listTagRicetta() {
+  return esito(await supabase.from("tag_ricetta").select("*").order("ordine").order("nome"));
+}
+export async function creaGruppoTag({ nome, ordine }) {
+  esito(await supabase.from("gruppi_tag_ricetta").insert({ nome: nome.trim(), ordine }));
+}
+export async function aggiornaGruppoTag(id, dati) {
+  esito(await supabase.from("gruppi_tag_ricetta").update(dati).eq("id", id).select("id").single());
+}
+export async function eliminaGruppoTag(id) {
+  esito(await supabase.from("gruppi_tag_ricetta").delete().eq("id", id).select("id").single());
+}
+export async function creaTagRicetta({ nome, gruppo_id, ordine }) {
+  esito(await supabase.from("tag_ricetta").insert({ nome, gruppo_id, ordine }));
+}
+export async function aggiornaTagRicetta(id, dati) {
+  esito(await supabase.from("tag_ricetta").update(dati).eq("id", id).select("id").single());
+}
+export async function eliminaTagRicetta(id) {
+  esito(await supabase.from("tag_ricetta").delete().eq("id", id).select("id").single());
+}
+
+// Unire due voci doppie: lo fa il database, tutto insieme.
+export async function unisciCategorie(da, verso) {
+  await eseguiOperazione("unisci_categorie_ricetta", { p_da: da, p_in: verso });
+}
+export async function unisciSottocategorie(da, verso) {
+  await eseguiOperazione("unisci_sottocategorie_ricetta", { p_da: da, p_in: verso });
+}
+export async function unisciTag(da, verso) {
+  await eseguiOperazione("unisci_tag_ricetta", { p_da: da, p_in: verso });
 }

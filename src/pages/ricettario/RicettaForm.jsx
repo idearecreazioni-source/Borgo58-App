@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { createRecipe } from "../../lib/api/recipes";
 import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
-import { daScegliere, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
+import { daScegliere, rientrata, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
 
 import { useDaVoce } from "../../lib/daVoce";
 import { conCampi } from "../../lib/calcoli/aMano";
@@ -178,7 +178,7 @@ export default function RicettaForm() {
                   className={inputClass}
                 >
                   <option value="" disabled>Seleziona…</option>
-                  {daScegliere(categorie, form.category).map((c) => (
+                  {daScegliere(categorie, form.category, chiave).map((c) => (
                     <option key={c.value} value={c.value}>{c.label}</option>
                   ))}
                 </select>
@@ -242,7 +242,7 @@ export default function RicettaForm() {
               >
                 <option value="">Nessuna</option>
                 {sottocategorieDi(sottocategorie, form.category, form.subcategory).map((s) => (
-                  <option key={s.id} value={s.nome}>{s.nome}</option>
+                  <option key={s.id} value={s.nome}>{rientrata(s)}</option>
                 ))}
               </select>
             </div>

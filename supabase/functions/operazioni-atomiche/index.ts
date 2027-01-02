@@ -211,6 +211,11 @@ const OPERAZIONI = new Set([
   // browser le chiama, ed è la forma che rende l'elenco controllabile.
   "annulla_prenotazione",
   "merge_customers",
+  // Unire due voci doppie del Ricettario (02/01/2027): sposta ricette, bozze e
+  // piatti e toglie la voce, tutto insieme.
+  "unisci_categorie_ricetta",
+  "unisci_sottocategorie_ricetta",
+  "unisci_tag_ricetta",
   // La caparra entra in cassa (26/08/2026). `registra_caparra` tocca DUE
   // tabelle — la caparra e il movimento di cassa che ne nasce — ed e'
   // tutto-o-niente per senso: a meta' resterebbe o un numero che il cassetto
