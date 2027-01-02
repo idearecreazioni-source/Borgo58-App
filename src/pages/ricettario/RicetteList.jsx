@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { listRecipes, listAllRecipeCosts, listAllRecipeAllergens, listRicetteDaCollegare, listRicetteConBuchiDentro } from "../../lib/api/recipes";
@@ -12,6 +12,9 @@ import {
 } from "../../lib/constants";
 import { useAuth } from "../../context/AuthContext";
 import { campiRicetta } from "../../lib/calcoli/ricette";
+import { righePerCercare } from "../../lib/api/ricercaRicette";
+import { categorieDelFiltro, corrisponde, indiceIngredienti, nomiSotto } from "../../lib/calcoli/ricercaRicette";
+import { alberoDi, rientrata, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
 
 // LE TRE PORTE (24/08/2026, blocco 2(b) del mandato del collaudo).
 //
@@ -58,7 +61,7 @@ const MODI_FINGER = [
 ];
 
 export default function RicetteList() {
-  const { categorie } = useCategorieRicetta();
+  const { categorie, sottocategorie } = useCategorieRicetta();
   const [recipes, setRecipes] = useState([]);
   const [costs, setCosts] = useState({});
   const [allergeni, setAllergeni] = useState({});
@@ -69,7 +72,11 @@ export default function RicetteList() {
   const [statusFilter, setStatusFilter] = useState("");
   const [stagione, setStagione] = useState("");
   const [senzaAllergene, setSenzaAllergene] = useState("");
-  const [tag, setTag] = useState("");
+  const [tags, setTags] = useState([]);
+  const [sotto, setSotto] = useState("");
+  // Le righe di ingredienti si leggono solo quando si comincia a cercare.
+  const [righe, setRighe] = useState(null);
+  const [righeNonLette, setRigheNonLette] = useState(false);
   // Le ricette con ingredienti ancora da collegare (l'archivio, 25/10/2026).
   const [daCollegare, setDaCollegare] = useState(new Set());
   // Il costo è parziale a qualsiasi profondità, non solo per le righe proprie.
@@ -125,8 +132,6 @@ export default function RicetteList() {
   useEffect(() => {
     setLoading(true);
     const filters = {
-      search: search || undefined,
-      category: category || undefined,
       statusFilter: statusFilter || undefined,
       // Una selezione è un `piatto_finito` nel database: si chiede quello,
       // e la si separa dagli altri piatti con la categoria.
@@ -149,7 +154,34 @@ export default function RicetteList() {
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [search, category, statusFilter, porta.value, suSelezioni, isTitolare]);
+  }, [statusFilter, porta.value, suSelezioni, isTitolare]);
+
+  const cerca = search.trim() !== "";
+  const inLettura = useRef(false);
+  useEffect(() => {
+    if (!cerca || righe || inLettura.current) return;
+    inLettura.current = true;
+    righePerCercare()
+      .then((r) => {
+        setRighe(r);
+        setRigheNonLette(false);
+      })
+      // SILENZIO MOTIVATO: lo dice la schermata — si cerca solo nei nomi.
+      .catch(() => setRigheNonLette(true))
+      .finally(() => (inLettura.current = false));
+  }, [cerca, search, righe]);
+  const parole = useMemo(() => (righe ? indiceIngredienti(righe) : null), [righe]);
+
+  const vociSotto = useMemo(() => sottocategorieDi(sottocategorie, category, sotto), [sottocategorie, category, sotto]);
+  // Ricerca, categoria, livello e tag: gli stessi per l'elenco e per il conto delle escluse.
+  const passa = useMemo(() => {
+    const livelli = sotto ? nomiSotto(alberoDi(sottocategorie, category), sotto) : null;
+    return (x) =>
+      corrisponde(x, search, parole) &&
+      (!category || x.category === category) &&
+      (!livelli || livelli.has(x.subcategory)) &&
+      tags.every((t) => (x.tags ?? []).includes(t));
+  }, [search, parole, category, sotto, sottocategorie, tags]);
 
   // I FILTRI SULLE CARATTERISTICHE (blocco 2(d)).
   //
@@ -160,7 +192,7 @@ export default function RicetteList() {
   // costringerebbe a rifare il filtro in SQL — mentre le ricette sono
   // decine, non migliaia.
   const filtrate = useMemo(() => {
-    let r = [...recipes].sort((a, b) => a.name.localeCompare(b.name));
+    let r = recipes.filter(passa).sort((a, b) => a.name.localeCompare(b.name));
 
     if (stagione) {
       r = r.filter((x) => {
@@ -170,8 +202,6 @@ export default function RicetteList() {
         return s.includes(stagione) || s.includes("tutto_anno");
       });
     }
-
-    if (tag) r = r.filter((x) => (x.tags ?? []).includes(tag));
 
     if (senzaAllergene) {
       r = r.filter((x) => {
@@ -190,22 +220,22 @@ export default function RicetteList() {
     }
 
     return r;
-  }, [recipes, stagione, tag, senzaAllergene, allergeni, daCollegare, dentro]);
+  }, [recipes, passa, stagione, senzaAllergene, allergeni, daCollegare, dentro]);
 
   // ⚠️ Quante restano fuori perché non si sa: si DICHIARA, non si tace.
   // Un filtro che ne nasconde nove senza dirlo fa credere che ce ne sia
   // solo una — e il numero è la ragione per andare a compilare le schede.
   const esclusePerchePocoChiare = useMemo(() => {
     if (!senzaAllergene) return 0;
-    let base = stagione
-      ? recipes.filter((x) => {
+    const trovate = recipes.filter(passa);
+    const base = stagione
+      ? trovate.filter((x) => {
           const s = x.seasonality ?? [];
           return s.includes(stagione) || s.includes("tutto_anno");
         })
-      : recipes;
-    if (tag) base = base.filter((x) => (x.tags ?? []).includes(tag));
+      : trovate;
     return base.filter((x) => !allergeniDellaRicetta(x, allergeni[x.id], daCollegare.has(x.id), dentro.has(x.id)).noti).length;
-  }, [recipes, senzaAllergene, stagione, tag, allergeni, daCollegare, dentro]);
+  }, [recipes, passa, senzaAllergene, stagione, allergeni, daCollegare, dentro]);
 
   // I tag si scelgono fra quelli usati: un elenco chiuso a mano invecchierebbe
   // al primo tag nuovo.
@@ -220,7 +250,7 @@ export default function RicetteList() {
     </span>
   );
 
-  const filtroAttivo = search || category || statusFilter || stagione || tag || senzaAllergene;
+  const filtroAttivo = search || category || statusFilter || stagione || tags.length > 0 || senzaAllergene;
   const selectClass =
     "tocco-riga rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 testo-sala text-b58-charcoal focus:outline-none focus:ring-2 focus:ring-b58-terracotta";
 
@@ -299,15 +329,31 @@ export default function RicetteList() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cerca per nome…"
+          placeholder="Cerca per nome o ingrediente…"
+          aria-label="Cerca per nome o ingrediente"
           className={`${selectClass} sm:flex-1 sm:min-w-[200px]`}
         />
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className={selectClass}>
+        <select
+          value={category}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            setSotto("");
+          }}
+          className={selectClass}
+        >
           <option value="">Tutte le categorie</option>
-          {categorie.map((c) => (
+          {categorieDelFiltro(categorie, tipoGuardato, recipes, category).map((c) => (
             <option key={c.value} value={c.value}>{c.label}</option>
           ))}
         </select>
+        {vociSotto.length > 0 && (
+          <select value={sotto} onChange={(e) => setSotto(e.target.value)} className={selectClass} aria-label="Sottocategoria">
+            <option value="">Tutte le sottocategorie</option>
+            {vociSotto.map((s) => (
+              <option key={s.id} value={s.nome}>{rientrata(s)}</option>
+            ))}
+          </select>
+        )}
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -324,10 +370,15 @@ export default function RicetteList() {
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
         </select>
-        {(tuttiITag.length > 0 || tag) && (
-          <select value={tag} onChange={(e) => setTag(e.target.value)} className={selectClass}>
-            <option value="">Tutti i tag</option>
-            {tuttiITag.map((t) => (
+        {(tuttiITag.length > 0 || tags.length > 0) && (
+          <select
+            value=""
+            onChange={(e) => e.target.value && setTags((v) => [...v, e.target.value])}
+            className={selectClass}
+            aria-label="Aggiungi un tag al filtro"
+          >
+            <option value="">{tags.length ? "Anche il tag…" : "Tutti i tag"}</option>
+            {tuttiITag.filter((t) => !tags.includes(t)).map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
           </select>
@@ -356,6 +407,26 @@ export default function RicetteList() {
         </p>
       )}
 
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-3">
+          {tags.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-label={`Togli il tag ${t} dal filtro`}
+              onClick={() => setTags((v) => v.filter((x) => x !== t))}
+              className="tocco-riga rounded-full border border-b58-terracotta px-4 testo-sala"
+            >
+              #{t} ✕
+            </button>
+          ))}
+        </div>
+      )}
+      {cerca && righeNonLette && !righe && (
+        <p role="alert" className="mb-3 testo-sala text-b58-terracotta-dark-testo">
+          Non riesco a leggere gli ingredienti: sto cercando solo nei nomi.
+        </p>
+      )}
       {error && <p className="testo-sala text-b58-terracotta-dark-testo mb-4">Errore: {error}</p>}
 
       {loading ? (

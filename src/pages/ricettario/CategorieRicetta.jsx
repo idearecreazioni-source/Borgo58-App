@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
 import { senzaInglese } from "../../lib/calcoli/erroriDiRete";
@@ -29,10 +29,31 @@ import { normalizzaTag } from "../../lib/calcoli/archivioRicette";
 const campo = "tocco-campo min-w-0 rounded-lg border border-b58-charcoal/15 bg-b58-campo px-3 testo-sala-grande";
 const tasto = "tocco-campo rounded-lg border border-b58-charcoal/15 px-3 testo-sala disabled:opacity-40";
 
+// L'avviso di errore esce vicino a ciò che si è toccato: ogni zona si segna
+// quando la si usa, e mostra l'errore se è toccato a lei.
+const Avvisi = createContext({ errore: null, tocco: () => {} });
+
+function Zona({ className, style, children }) {
+  const id = useId();
+  const { errore, tocco } = useContext(Avvisi);
+  const segna = () => tocco(id);
+  return (
+    <div className={className} style={style} onClickCapture={segna} onChangeCapture={segna} onSubmitCapture={segna}>
+      {children}
+      {errore?.dove === id && (
+        <p role="alert" className="mt-1 testo-sala-grande text-b58-terracotta-dark-testo">
+          {errore.testo}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Riga({ voce, prima, dopo, busy, onRinomina, onSposta, onNascondi, onElimina, children }) {
   const [nome, setNome] = useState(voce.nome);
   useEffect(() => setNome(voce.nome), [voce.nome]);
   return (
+    <Zona>
     <div className="flex flex-wrap items-center gap-2">
       <input
         aria-label={`Nome di ${voce.nome}`}
@@ -65,6 +86,7 @@ function Riga({ voce, prima, dopo, busy, onRinomina, onSposta, onNascondi, onEli
       )}
       {children}
     </div>
+    </Zona>
   );
 }
 
@@ -102,6 +124,7 @@ const ELENCHI = [
 function Nuova({ etichetta, busy, onCrea }) {
   const [nome, setNome] = useState("");
   return (
+    <Zona>
     <form
       className="flex flex-wrap gap-2"
       onSubmit={async (e) => {
@@ -114,6 +137,7 @@ function Nuova({ etichetta, busy, onCrea }) {
         Aggiungi
       </button>
     </form>
+    </Zona>
   );
 }
 
@@ -122,7 +146,9 @@ export default function CategorieRicetta() {
   const [sotto, setSotto] = useState([]);
   const [gruppi, setGruppi] = useState([]);
   const [tag, setTag] = useState([]);
-  const [errore, setErrore] = useState("");
+  const [errore, setErrore] = useState(null);
+  const ultimo = useRef(null);
+  const [figliaDi, setFigliaDi] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const leggi = useCallback(async () => {
@@ -139,22 +165,25 @@ export default function CategorieRicetta() {
   }, []);
 
   useEffect(() => {
-    leggi().catch((e) => setErrore(senzaInglese(e, "leggere le categorie")));
+    leggi().catch((e) => setErrore({ testo: senzaInglese(e, "leggere le categorie"), dove: null }));
   }, [leggi]);
 
   const fai = async (gesto) => {
     setBusy(true);
-    setErrore("");
+    setErrore(null);
+    // La voce toccata si fissa adesso: mentre si salva se ne può toccare un'altra.
+    const dove = ultimo.current;
+    const segnala = (testo) => setErrore({ testo, dove });
     try {
       await gesto();
       await leggi();
       return true;
     } catch (e) {
       // 23503 = la voce è usata; 23505 = il nome c'è già; P0001 = la frase la scrive il database.
-      if (e?.code === "23503") setErrore("È usata: non si cancella, si può nascondere o unire.");
-      else if (e?.code === "23505") setErrore("Questo nome c'è già: rinomina o unisci prima le due voci.");
-      else if (e?.code === "P0001") setErrore(e.message);
-      else setErrore(senzaInglese(e, "salvare la modifica"));
+      if (e?.code === "23503") segnala("È usata: non si cancella, si può nascondere o unire.");
+      else if (e?.code === "23505") segnala("Questo nome c'è già: rinomina o unisci prima le due voci.");
+      else if (e?.code === "P0001") segnala(e.message);
+      else segnala(senzaInglese(e, "salvare la modifica"));
       return false;
     } finally {
       setBusy(false);
@@ -171,14 +200,15 @@ export default function CategorieRicetta() {
   const ultimoOrdine = (elenco) => Math.max(0, ...elenco.map((x) => x.ordine)) + 10;
 
   return (
+    <Avvisi.Provider value={{ errore, tocco: (id) => (ultimo.current = id) }}>
     <div className="max-w-3xl mx-auto">
       <Link to="/ricettario/ricette" className="tocco-inline underline text-b58-terracotta-testo">
         ← Ricette
       </Link>
       <h1 className="font-display text-2xl text-b58-charcoal my-4">Categorie e tag del Ricettario</h1>
-      {errore && (
+      {errore && errore.dove === null && (
         <p role="alert" className="mb-3 testo-sala-grande text-b58-terracotta-dark-testo">
-          {errore}
+          {errore.testo}
         </p>
       )}
       {categorie === null ? (
@@ -214,6 +244,7 @@ export default function CategorieRicetta() {
                         )}
                       </Riga>
                       {c.codice !== "finger_food" && (
+                        <Zona>
                         <div className="flex flex-wrap items-center gap-4">
                           {(!c.di_sistema || c.codice === "pani_derivati") && (
                             <label className="flex items-center gap-2 testo-sala">
@@ -248,6 +279,7 @@ export default function CategorieRicetta() {
                             </label>
                           )}
                         </div>
+                        </Zona>
                       )}
                       {c.codice !== "finger_food" && (
                         <div className="space-y-2">
@@ -269,6 +301,15 @@ export default function CategorieRicetta() {
                                   onNascondi={() => fai(() => aggiornaSottocategoriaRicetta(s.id, { attiva: !s.attiva }))}
                                   onElimina={() => fai(() => eliminaSottocategoriaRicetta(s.id))}
                                 >
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    className={tasto}
+                                    aria-expanded={figliaDi === s.id}
+                                    onClick={() => setFigliaDi(figliaDi === s.id ? null : s.id)}
+                                  >
+                                    + Sotto {s.nome}
+                                  </button>
                                   <select
                                     aria-label={`Sposta ${s.nome} sotto`}
                                     className={campo}
@@ -300,6 +341,19 @@ export default function CategorieRicetta() {
                                     onUnisci={(verso) => fai(() => unisciSottocategorie(s.id, verso))}
                                   />
                                 </Riga>
+                                {figliaDi === s.id && (
+                                  <div className="ml-4 mt-2">
+                                    <Nuova
+                                      etichetta={`Nuova sottocategoria sotto ${s.nome}`}
+                                      busy={busy}
+                                      onCrea={(nome) =>
+                                        fai(() =>
+                                          creaSottocategoriaRicetta({ categoria: c.codice, nome, madre: s.id, ordine: ultimoOrdine(albero) }),
+                                        )
+                                      }
+                                    />
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
@@ -395,5 +449,6 @@ export default function CategorieRicetta() {
         </>
       )}
     </div>
+    </Avvisi.Provider>
   );
 }
