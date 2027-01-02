@@ -37,3 +37,7 @@ begin
     raise exception 'Le funzioni sono ancora aperte alla chiave pubblica.';
   end if;
 end $verifica$;
+
+insert into applied_migrations (version, name)
+values ('20261231000011', 'le_categorie_parlano_italiano')
+on conflict (version) do nothing;
