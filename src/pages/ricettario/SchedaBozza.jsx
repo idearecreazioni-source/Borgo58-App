@@ -163,9 +163,9 @@ export default function SchedaBozza({
                 onChange={(e) => azioni.bozza({ categoria: e.target.value || null, sottocategoria: null })}
               >
                 <option value="">categoria da scegliere</option>
-                {daScegliere(categorie, bozza.categoria, bozza.tipo).filter((c) => c.value !== "finger_food").map((c) => (
+                {daScegliere(categorie, bozza.categoria, bozza.tipo).map((c) => (
                   <option key={c.value} value={c.value}>
-                    {c.label}
+                    {c.value === "finger_food" ? `${c.label} (resta bozza)` : c.label}
                   </option>
                 ))}
               </select>
