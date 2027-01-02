@@ -1,4 +1,5 @@
 import { supabase } from "../supabase";
+import { eseguiOperazione } from "../operazioni";
 
 // Le categorie del Ricettario sono dati (02/01/2027, migrazione 20261231000009):
 // scritture su una tabella sola, la RLS titolare-only è la barriera.
@@ -89,11 +90,11 @@ export async function eliminaTagRicetta(id) {
 
 // Unire due voci doppie: lo fa il database, tutto insieme.
 export async function unisciCategorie(da, verso) {
-  esito(await supabase.rpc("unisci_categorie_ricetta", { p_da: da, p_in: verso }));
+  await eseguiOperazione("unisci_categorie_ricetta", { p_da: da, p_in: verso });
 }
 export async function unisciSottocategorie(da, verso) {
-  esito(await supabase.rpc("unisci_sottocategorie_ricetta", { p_da: da, p_in: verso }));
+  await eseguiOperazione("unisci_sottocategorie_ricetta", { p_da: da, p_in: verso });
 }
 export async function unisciTag(da, verso) {
-  esito(await supabase.rpc("unisci_tag_ricetta", { p_da: da, p_in: verso }));
+  await eseguiOperazione("unisci_tag_ricetta", { p_da: da, p_in: verso });
 }

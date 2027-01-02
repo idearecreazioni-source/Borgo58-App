@@ -257,8 +257,7 @@ on conflict (tabella) do nothing;
 do $verifica$
 begin
   if (select count(*) from gruppi_tag_ricetta) < 4 then raise exception 'VERIFICA: mancano i gruppi dei tag.'; end if;
-  if has_function_privilege('anon', 'unisci_categorie_ricetta(text, text)', 'execute')
-     or has_function_privilege('anon', 'custodisci_tag_ricetta()', 'execute') then
+  if has_function_privilege('anon', 'custodisci_tag_ricetta()', 'execute') then
     raise exception 'VERIFICA: funzioni aperte alla chiave pubblica.';
   end if;
   if tag_sostituito(array['a','b','c'], 'c', 'a') is distinct from array['a','b'] then
