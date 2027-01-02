@@ -3,6 +3,7 @@ import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
 import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { NoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
+import AbbinamentiRicetta from "../../components/AbbinamentiRicetta";
 import { SegniDose } from "../../components/SegnoDose";
 import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 import { Link } from "react-router-dom";
@@ -174,6 +175,7 @@ export default function LetturaRicetta({
       {!isSelezione && (
         <div className="mb-4 space-y-3 empty:hidden">
           <NoteCucina ricetta={recipe} studio={studio} tabellaInStampa={tabellaInStampa} />
+          {studio && isTitolare && <AbbinamentiRicetta key={`abbinamenti-${recipe.id}`} recipeId={recipe.id} tipo={recipe.recipe_type} />}
           {studio && isTitolare && <AppuntiRicetta key={`appunti-${recipe.id}`} recipeId={recipe.id} />}
         </div>
       )}
