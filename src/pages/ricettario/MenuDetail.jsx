@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
+import { sezioniDelMenu } from "../../lib/calcoli/categorieRicetta";
 import { puoAndareInCarta } from "../../lib/calcoli/carta";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -18,13 +20,6 @@ import { senzaFoodCostInBreve, senzaFoodCost } from "../../lib/calcoli/inCarta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
 import { fuoriDalleSezioni, percheNonEntraNelMenu } from "../../lib/calcoli/sezioniMenu";
 
-const SECTIONS = [
-  { category: "antipasto", label: "Antipasti" },
-  { category: "primo", label: "Primi" },
-  { category: "secondo", label: "Secondi" },
-  { category: "dolce", label: "Dolci" },
-];
-
 const LEVEL_CLASS = {
   ok: "text-b58-olive-dark-testo",
   warning: "text-yellow-700",
@@ -33,6 +28,9 @@ const LEVEL_CLASS = {
 };
 
 export default function MenuDetail() {
+  const { categorie, pronte } = useCategorieRicetta();
+  const SECTIONS = useMemo(() => sezioniDelMenu(categorie), [categorie]);
+  const chiaviSezioni = useMemo(() => SECTIONS.map((s) => s.category), [SECTIONS]);
   const { id } = useParams();
   const [menu, setMenu] = useState(null);
   const [items, setItems] = useState([]);
@@ -109,13 +107,13 @@ export default function MenuDetail() {
   // pianta: senza, ricaricando la pagina il piatto tornerebbe a
   // riproporsi anche dopo essere stato messo in carta.
   useEffect(() => {
-    if (!daAggiungere || loading) return;
+    if (!daAggiungere || loading || !pronte) return;
     const r = allRecipes.find((x) => x.id === daAggiungere);
     if (r) {
       const gia = items.some((i) => i.recipe_id === r.id);
       // ⚠️ Senza questa riga un finger food finiva in un modulo che nessuna
       //    sezione disegna: nessun errore, e nessun modulo (12/09/2026).
-      const senzaPosto = percheNonEntraNelMenu(r.category);
+      const senzaPosto = percheNonEntraNelMenu(r.category, chiaviSezioni);
       if (gia) setError(`«${r.name}» è già in questo menu.`);
       else if (senzaPosto) setError(`«${r.name}»: ${senzaPosto}`);
       else setAddForms((f) => ({ ...f, [r.category]: { recipe_id: r.id, selling_price: "" } }));
@@ -126,13 +124,13 @@ export default function MenuDetail() {
     senza.delete("aggiungi");
     setRicerca(senza, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daAggiungere, loading, allRecipes, items]);
+  }, [daAggiungere, loading, allRecipes, items, pronte]);
 
   const itemsByCategory = useMemo(() => {
-    const map = { antipasto: [], primo: [], secondo: [], dolce: [] };
+    const map = Object.fromEntries(chiaviSezioni.map((k) => [k, []]));
     items.forEach((i) => map[i.category]?.push(i));
     return map;
-  }, [items]);
+  }, [items, chiaviSezioni]);
 
   const categoryAverages = useMemo(() => {
     const result = {};
@@ -149,7 +147,7 @@ export default function MenuDetail() {
       result[category] = { avgPct, avgMargin };
     });
     return result;
-  }, [itemsByCategory]);
+  }, [itemsByCategory, SECTIONS]);
 
   const summary = useMemo(() => {
     const present = SECTIONS.map((s) => categoryAverages[s.category]).filter(Boolean);
@@ -186,7 +184,7 @@ export default function MenuDetail() {
     const overThreshold = items.filter((i) => foodCostLevel(i.economics?.food_cost_pct) === "danger");
 
     return { weightedFoodCost, weightedMargin, best, worst, overThreshold };
-  }, [categoryAverages, items]);
+  }, [categoryAverages, items, SECTIONS]);
 
   // --- Simulatore what-if ---
   const [simMode, setSimMode] = useState("prezzo_ingrediente");
@@ -451,7 +449,7 @@ export default function MenuDetail() {
       {/* 🔴 LE VOCI CHE NESSUNA SEZIONE MOSTRA (12/09/2026). Un finger food
           messo in questo menu prima del divieto c'è, e qui sotto non
           compariva da nessuna parte: si dichiara, non si tocca. */}
-      {fuoriDalleSezioni(items).length > 0 && (
+      {fuoriDalleSezioni(items, chiaviSezioni).length > 0 && (
         <div className="rounded-xl bg-b58-gold/15 ring-1 ring-b58-gold-dark/30 px-4 py-3 mb-6">
           <p className="testo-sala-grande text-b58-charcoal">
             <strong>Non compaiono in questa scheda né nel foglio stampato:</strong>
@@ -460,7 +458,7 @@ export default function MenuDetail() {
               su righe vicine si toccavano (misurato a 390 punti), e un dito
               fra le due righe apriva il piatto accanto. */}
           <ul>
-            {fuoriDalleSezioni(items).map((i) => (
+            {fuoriDalleSezioni(items, chiaviSezioni).map((i) => (
               <li key={i.id}>
                 <Link
                   to={`/ricettario/ricette/${i.recipe_id}`}

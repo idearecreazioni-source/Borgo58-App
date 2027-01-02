@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
+import { daScegliere } from "../../lib/calcoli/categorieRicetta";
 import { puoAndareInCarta } from "../../lib/calcoli/carta";
 import { Link } from "react-router-dom";
 import {
@@ -10,7 +12,7 @@ import {
   removeDailyMenuItem,
 } from "../../lib/api/dailyMenu";
 import { listRecipes } from "../../lib/api/recipes";
-import { RECIPE_CATEGORIES, formatDate, formatEUR, labelFor, oggiLocale } from "../../lib/constants";
+import { formatDate, formatEUR, labelFor, oggiLocale } from "../../lib/constants";
 import PrintButton from "../../components/PrintButton";
 import Didascalia from "../../components/Didascalia";
 import ConfermaDistruttiva from "../../components/ConfermaDistruttiva";
@@ -19,6 +21,7 @@ const today = oggiLocale;
 
 
 export default function PiattiDelGiorno() {
+  const { categorie } = useCategorieRicetta();
   const [dailyMenus, setDailyMenus] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [items, setItems] = useState([]);
@@ -190,7 +193,7 @@ export default function PiattiDelGiorno() {
                   <li key={it.id} className="flex items-center justify-between gap-2 testo-sala-grande">
                     <span className="text-b58-charcoal">
                       {itemName(it)}
-                      {it.category && <span className="testo-sala text-b58-charcoal-soft"> · {labelFor(RECIPE_CATEGORIES, it.category)}</span>}
+                      {it.category && <span className="testo-sala text-b58-charcoal-soft"> · {labelFor(categorie, it.category)}</span>}
                       {it.price != null && <span className="text-b58-charcoal-soft"> · {formatEUR(it.price)}</span>}
                     </span>
                     <button onClick={() => handleRemoveItem(it.id)} className="tocco-testo testo-sala text-b58-charcoal-soft hover:text-b58-terracotta-dark-testo">Rimuovi</button>
@@ -220,7 +223,7 @@ export default function PiattiDelGiorno() {
                 )}
                 <select value={itemForm.category} onChange={(e) => setItemForm((f) => ({ ...f, category: e.target.value }))} className={inputClass}>
                   <option value="">Categoria…</option>
-                  {RECIPE_CATEGORIES.map((c) => (
+                  {daScegliere(categorie, itemForm.category).filter((c) => c.inMenu || c.value === itemForm.category).map((c) => (
                     <option key={c.value} value={c.value}>{c.label}</option>
                   ))}
                 </select>
@@ -248,7 +251,7 @@ export default function PiattiDelGiorno() {
               <li key={it.id} className="flex items-baseline justify-between gap-3">
                 <span className="text-b58-charcoal">
                   {itemName(it)}
-                  {it.category && <span className="testo-sala text-b58-charcoal-soft/70"> · {labelFor(RECIPE_CATEGORIES, it.category)}</span>}
+                  {it.category && <span className="testo-sala text-b58-charcoal-soft/70"> · {labelFor(categorie, it.category)}</span>}
                 </span>
                 {it.price != null && <span className="text-b58-charcoal-soft whitespace-nowrap">{formatEUR(it.price)}</span>}
               </li>

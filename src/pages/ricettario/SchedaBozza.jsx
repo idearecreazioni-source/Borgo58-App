@@ -1,5 +1,7 @@
 import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
-import { RECIPE_CATEGORIES, STEP_PHASES, labelFor } from "../../lib/constants";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
+import { daScegliere, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
+import { STEP_PHASES, labelFor } from "../../lib/constants";
 import { ORIGINI_BOZZA, TIPI_BOZZA, quantitaDalCampo, rigaOriginale, soloQuantoBasta, statoLeggibile } from "../../lib/calcoli/bozzeRicetta";
 import CampoAutosalvato from "../../components/CampoAutosalvato";
 import { SegniDose, CampiDose } from "../../components/SegnoDose";
@@ -25,7 +27,6 @@ import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicett
 // ⚠️ Il collegamento al magazzino compare solo «in cucina» (`cucina`): nel
 //    ricettario virtuale non è un campo da compilare.
 
-const CATEGORIE_BOZZA = RECIPE_CATEGORIES.filter((c) => c.value !== "finger_food");
 
 // 25/10/2026, Alessio: *«tra le categorie disponibili non c'è preparazioni o
 // finger»*. Non sono categorie (antipasto, primo…) ma il TIPO di ricetta, ed è
@@ -118,6 +119,7 @@ export default function SchedaBozza({
   tagSuggeriti = [],
   azioni = {},
 }) {
+  const { categorie, sottocategorie } = useCategorieRicetta();
   const video = bozza.sunto?.match(VIDEO)?.[1] ?? null;
   const sunto = bozza.sunto && !VIDEO.test(bozza.sunto) ? bozza.sunto : null;
   const link = /^https?:\/\//.test(bozza.origine_riferimento ?? "") ? bozza.origine_riferimento : null;
@@ -159,15 +161,30 @@ export default function SchedaBozza({
                 value={bozza.categoria ?? ""}
                 aria-label="Categoria"
                 className={piccolo}
-                onChange={(e) => azioni.bozza({ categoria: e.target.value || null })}
+                onChange={(e) => azioni.bozza({ categoria: e.target.value || null, sottocategoria: null })}
               >
                 <option value="">categoria da scegliere</option>
-                {CATEGORIE_BOZZA.map((c) => (
+                {daScegliere(categorie, bozza.categoria).filter((c) => c.value !== "finger_food").map((c) => (
                   <option key={c.value} value={c.value}>
                     {c.label}
                   </option>
                 ))}
               </select>
+              {sottocategorieDi(sottocategorie, bozza.categoria, bozza.sottocategoria).length > 0 && (
+                <select
+                  value={bozza.sottocategoria ?? ""}
+                  aria-label="Sottocategoria"
+                  className={piccolo}
+                  onChange={(e) => azioni.bozza({ sottocategoria: e.target.value || null })}
+                >
+                  <option value="">nessuna sottocategoria</option>
+                  {sottocategorieDi(sottocategorie, bozza.categoria, bozza.sottocategoria).map((s) => (
+                    <option key={s.id} value={s.nome}>
+                      {s.nome}
+                    </option>
+                  ))}
+                </select>
+              )}
               <select
                 value={bozza.tipo ?? "piatto_finito"}
                 aria-label="Tipo"
@@ -223,7 +240,10 @@ export default function SchedaBozza({
           ) : (
             <>
               {bozza.categoria ? (
-                <Chip>{labelFor(RECIPE_CATEGORIES, bozza.categoria)}</Chip>
+                <Chip>
+                  {labelFor(categorie, bozza.categoria)}
+                  {bozza.sottocategoria ? ` · ${bozza.sottocategoria}` : ""}
+                </Chip>
               ) : (
                 <Chip tenue>categoria da scegliere</Chip>
               )}
