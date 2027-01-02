@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
 import { useChiudiConEsc } from "../../lib/chiudiConEsc";
 import {
   addDraftItem,
@@ -39,7 +40,7 @@ import { esitoDelTocco } from "../../lib/calcoli/selezione";
 import { etichettaTurno, righePerTurno } from "../../lib/calcoli/turni";
 import { listBarItems } from "../../lib/api/barItems";
 import { fingerBissabili } from "../../lib/api/recipes";
-import { ALLERGENS, RECIPE_CATEGORIES, formatDate, formatEUR, labelFor } from "../../lib/constants";
+import { ALLERGENS, formatDate, formatEUR, labelFor } from "../../lib/constants";
 import { useAuth } from "../../context/AuthContext";
 import CalibrazioneTocco from "./CalibrazioneTocco";
 import CloseOrderModal from "./CloseOrderModal";
@@ -118,6 +119,7 @@ function CampoCoperti({ valore, busy, onSalva }) {
 }
 
 export default function Sala() {
+  const { categorie } = useCategorieRicetta();
   const { isTitolare } = useAuth();
 
   const [sagome, setSagome] = useState([]);
@@ -1096,7 +1098,12 @@ export default function Sala() {
 
   // Menu raggruppato per portata, nell'ordine in cui si mangia — non in
   // ordine alfabetico, che in sala non serve a nessuno.
-  const menuByCategory = RECIPE_CATEGORIES.map((c) => ({
+  // ⚠️ Un piatto di una categoria che non si è potuta leggere si vede lo
+  //    stesso: senza, non si potrebbe ordinare e nessuno lo direbbe.
+  const altre = [...new Set(menu.map((mi) => mi.category))]
+    .filter((v) => !categorie.some((c) => c.value === v))
+    .map((v) => ({ value: v, label: "Altri piatti" }));
+  const menuByCategory = [...categorie, ...altre].map((c) => ({
     ...c,
     items: menu.filter((mi) => mi.category === c.value),
   })).filter((c) => c.items.length > 0);

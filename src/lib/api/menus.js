@@ -1,6 +1,7 @@
 import { supabase } from "../supabase";
 import { eseguiOperazione } from "../operazioni";
-import { percheNonEntraNelMenu } from "../calcoli/sezioniMenu";
+import { percheNonEntraNelMenu, SEZIONI_DEL_MENU } from "../calcoli/sezioniMenu";
+import { listCategorieRicetta } from "./categorieRicetta";
 
 export async function listMenus() {
   const { data, error } = await supabase
@@ -73,7 +74,14 @@ export async function piattiIncompletiDelMenu(menuId) {
 }
 
 export async function addMenuItem(menuId, payload) {
-  const senzaPosto = percheNonEntraNelMenu(payload?.category);
+  // Quali categorie vanno nel menu lo decide Alessio; se la lettura non
+  // torna, valgono le quattro di partenza.
+  // Un finger food non ha sezione comunque: si rifiuta senza leggere niente.
+  const sezioni = payload?.category === "finger_food" ? SEZIONI_DEL_MENU : await listCategorieRicetta()
+    // SILENZIO MOTIVATO: se l'elenco non torna valgono le quattro sezioni di partenza.
+    .then((c) => c.filter((x) => x.in_menu).map((x) => x.codice))
+    .catch(() => SEZIONI_DEL_MENU);
+  const senzaPosto = percheNonEntraNelMenu(payload?.category, sezioni);
   if (senzaPosto) throw new Error(senzaPosto);
   const { data, error } = await supabase
     .from("menu_items")

@@ -24,6 +24,7 @@ const CAMPI_BOZZA = [
   "origine_riferimento",
   "sunto",
   "categoria",
+  "sottocategoria",
   "porzioni",
   // 25/10/2026: che cosa diventerà, e quanto ne viene (migrazione 20261025000050).
   // ⚠️ Senza queste tre righe il campo si vedrebbe e non arriverebbe al

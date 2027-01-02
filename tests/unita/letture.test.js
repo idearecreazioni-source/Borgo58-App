@@ -139,6 +139,9 @@ describe("nessuna lettura resta muta", () => {
       // di MENO (non dichiara la serata), invece di affermarla su un'ora
       // che nessuno ha detto.
       "src/lib/giornataOperativa.js",
+      // 02/01/2027: le categorie del Ricettario ripiegano su quelle di partenza.
+      "src/lib/api/menus.js",
+      "src/lib/useCategorieRicetta.js",
       // Il modulo pubblico: il destinatario è un ospite, e senza le opzioni
       // torna all'orario libero — che è uno stato dichiarato della pagina,
       // non una rassicurazione.

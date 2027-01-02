@@ -4,7 +4,7 @@ import { creaBozzaManuale, importaRicettaDaLink, listBozzeRicetta } from "../../
 import ImportaInBlocco from "../../components/ImportaInBlocco";
 import { STATI_BOZZA, TIPI_BOZZA, nuovoGesto } from "../../lib/calcoli/bozzeRicetta";
 import { filtraBozze, raggruppaPerCategoria, tagUsati } from "../../lib/calcoli/archivioRicette";
-import { RECIPE_CATEGORIES } from "../../lib/constants";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import Didascalia from "../../components/Didascalia";
 
@@ -17,6 +17,7 @@ import Didascalia from "../../components/Didascalia";
 // ⚠️ Il gesto dell'importazione si tiene finche' il link non cambia: un
 //    secondo tocco sullo stesso link riceve la stessa bozza, non una copia.
 export default function BozzeList() {
+  const { categorie } = useCategorieRicetta();
   const navigate = useNavigate();
   const [bozze, setBozze] = useState(null);
   const [errore, setErrore] = useState("");
@@ -32,7 +33,7 @@ export default function BozzeList() {
   const tuttiITag = useMemo(() => tagUsati(bozze ?? []), [bozze]);
   const mostrate = useMemo(() => filtraBozze(bozze ?? [], filtri), [bozze, filtri]);
   const filtroAttivo = Object.values(filtri).some(Boolean);
-  const gruppi = useMemo(() => raggruppaPerCategoria(mostrate, RECIPE_CATEGORIES), [mostrate]);
+  const gruppi = useMemo(() => raggruppaPerCategoria(mostrate, categorie), [mostrate, categorie]);
   const [apriFiltri, setApriFiltri] = useState(false);
   const [aggiungi, setAggiungi] = useState(false);
   const [inBlocco, setInBlocco] = useState(false);
@@ -130,7 +131,7 @@ export default function BozzeList() {
             <div className="mt-2 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap [&>select]:w-full sm:[&>select]:w-auto">
               <select value={filtri.categoria} onChange={filtra("categoria")} aria-label="Categoria" className="tocco-riga rounded border border-stone-300 px-3">
                 <option value="">Tutte le categorie</option>
-                {RECIPE_CATEGORIES.map((c) => (
+                {categorie.map((c) => (
                   <option key={c.value} value={c.value}>{c.label}</option>
                 ))}
               </select>

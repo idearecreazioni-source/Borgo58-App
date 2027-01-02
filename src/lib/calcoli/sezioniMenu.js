@@ -37,14 +37,15 @@ export const FINGER_NON_PREVISTI =
   "I finger food non sono ancora previsti nel menu: non comparirebbero né nella scheda del menu né nel foglio stampato.";
 
 // La ragione per cui una portata non entra, o `null` se entra.
-export function percheNonEntraNelMenu(category) {
-  if (SEZIONI_DEL_MENU.includes(category)) return null;
+export function percheNonEntraNelMenu(category, sezioni = SEZIONI_DEL_MENU) {
+  if (sezioni.includes(category)) return null;
   if (category === "finger_food") return FINGER_NON_PREVISTI;
   return "Questa portata non ha ancora un posto nel menu: non comparirebbe né nella scheda del menu né nel foglio stampato.";
 }
 
-export const entraNelMenu = (category) => percheNonEntraNelMenu(category) === null;
+export const entraNelMenu = (category, sezioni) => percheNonEntraNelMenu(category, sezioni) === null;
 
 // Le voci già in un menu che nessuna sezione mostra: si dichiarano, non si
 // toccano.
-export const fuoriDalleSezioni = (voci) => (voci ?? []).filter((v) => !entraNelMenu(v.category));
+export const fuoriDalleSezioni = (voci, sezioni) =>
+  (voci ?? []).filter((v) => !entraNelMenu(v.category, sezioni));

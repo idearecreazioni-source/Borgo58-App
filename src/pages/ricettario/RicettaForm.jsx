@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { createRecipe } from "../../lib/api/recipes";
-import { RECIPE_CATEGORIES } from "../../lib/constants";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
+import { daScegliere, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
 
 import { useDaVoce } from "../../lib/daVoce";
 import { conCampi } from "../../lib/calcoli/aMano";
@@ -76,6 +77,7 @@ const PORTE = {
 };
 
 export default function RicettaForm() {
+  const { categorie, sottocategorie } = useCategorieRicetta();
   // Le unita' si chiedono al database, non a un elenco scritto qui: la
   // ragione per esteso sta in src/lib/unita.js.
   const UNITS = useUnita();
@@ -172,11 +174,11 @@ export default function RicettaForm() {
                 <select
                   required
                   value={form.category}
-                  onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                  onChange={(e) => setForm((f) => ({ ...f, category: e.target.value, subcategory: "" }))}
                   className={inputClass}
                 >
                   <option value="" disabled>Seleziona…</option>
-                  {RECIPE_CATEGORIES.map((c) => (
+                  {daScegliere(categorie, form.category).map((c) => (
                     <option key={c.value} value={c.value}>{c.label}</option>
                   ))}
                 </select>
@@ -232,12 +234,17 @@ export default function RicettaForm() {
           {!eSelezione && (
             <div>
               <label className={labelClass}>Sottocategoria (facoltativa)</label>
-              <input
+              <select
+                aria-label="Sottocategoria"
                 value={form.subcategory}
                 onChange={(e) => setForm((f) => ({ ...f, subcategory: e.target.value }))}
-                placeholder='Es. "pesce", "vegetariano"'
                 className={inputClass}
-              />
+              >
+                <option value="">Nessuna</option>
+                {sottocategorieDi(sottocategorie, form.category, form.subcategory).map((s) => (
+                  <option key={s.id} value={s.nome}>{s.nome}</option>
+                ))}
+              </select>
             </div>
           )}
         </div>

@@ -1,21 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
+import { sezioniDelMenu } from "../../lib/calcoli/categorieRicetta";
 import { Link } from "react-router-dom";
 import { listMenus, listMenuItemsFull } from "../../lib/api/menus";
 import { listAllergensForRecipes } from "../../lib/api/dailyMenu";
-import { ALLERGENS, RECIPE_CATEGORIES, formatEUR, labelFor } from "../../lib/constants";
+import { ALLERGENS, formatEUR, labelFor } from "../../lib/constants";
 import PrintButton from "../../components/PrintButton";
 import Didascalia from "../../components/Didascalia";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import FoglioCarta, { Masthead, Sprig, TitoloSezione } from "../../components/FoglioCarta";
 import { leggi, nonLetto } from "../../lib/calcoli/letture";
-
-// Intestazioni al plurale per il menu stampato.
-const CATEGORY_ORDER = [
-  { value: "antipasto", label: "Antipasti" },
-  { value: "primo", label: "Primi" },
-  { value: "secondo", label: "Secondi" },
-  { value: "dolce", label: "Dolci" },
-];
 
 // 🔴 GLI ALLERGENI SI LEGGONO COL SEGNO «NON LETTO» (12/09/2026, mandato
 //    esteso, priorità 1). Prima una lettura fallita finiva nel `catch` dei
@@ -27,6 +21,9 @@ const leggiAllergeni = (piatti) =>
   leggi(listAllergensForRecipes(piatti.map((i) => i.recipe_id).filter(Boolean)));
 
 export default function EditorMenuHome() {
+  const { categorie } = useCategorieRicetta();
+  // Le sezioni del foglio stampato: le categorie che vanno nel menu.
+  const CATEGORY_ORDER = useMemo(() => sezioniDelMenu(categorie), [categorie]);
   const [menus, setMenus] = useState([]);
   const [menuId, setMenuId] = useState("");
   const [items, setItems] = useState([]);
@@ -78,7 +75,7 @@ export default function EditorMenuHome() {
         (map[i.category] ??= []).push(i);
       });
     return map;
-  }, [items, excluded]);
+  }, [items, excluded, CATEGORY_ORDER]);
 
   // Quanti piatti sono stati tolti da QUESTA stampa: si conta dagli stessi
   // piatti che si vedono nell'elenco, non da un secondo posto.
@@ -293,7 +290,7 @@ export default function EditorMenuHome() {
                           («finger_food»). Il nome si prende allora dall'elenco
                           di tutte le categorie delle ricette (11/09/2026). */}
                       ({CATEGORY_ORDER.find((c) => c.value === i.category)?.label ??
-                        labelFor(RECIPE_CATEGORIES, i.category)})
+                        labelFor(categorie, i.category)})
                     </span>
                   </span>
                   <button

@@ -1,4 +1,6 @@
 import QuantitaDaMoltiplicare from "../../components/QuantitaDaMoltiplicare";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
+import { daScegliere, sottocategorieDi } from "../../lib/calcoli/categorieRicetta";
 import { passoSenzaSegni, segniNonCapiti } from "../../lib/calcoli/quantitaNeiPassi";
 import { CampiNoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
@@ -55,7 +57,6 @@ import { leggi, nonLetto } from "../../lib/calcoli/letture";
 import {
   ALLERGENS,
   COOKING_TECHNIQUES,
-  RECIPE_CATEGORIES,
   eComponente,
   etichettaStato,
   SEASONS,
@@ -133,6 +134,7 @@ const RIENTRI = {
 };
 
 export default function RicettaDetail() {
+  const { categorie, sottocategorie } = useCategorieRicetta();
   // Le unita' si chiedono al database, non a un elenco scritto qui: la
   // ragione per esteso sta in src/lib/unita.js.
   const UNITS = useUnita();
@@ -647,7 +649,7 @@ export default function RicettaDetail() {
     if (stato === "in_carta") {
       // 🔴 UN FINGER FOOD NON HA ANCORA UN POSTO NEL MENU (12/09/2026): viene
       // prima di tutto il resto, perché nessun altro gesto lo sblocca.
-      const senzaPosto = percheNonEntraNelMenu(r.category);
+      const senzaPosto = percheNonEntraNelMenu(r.category, categorie.filter((c) => c.inMenu).map((c) => c.value));
       if (senzaPosto) return { stato, impedito: senzaPosto };
       // 🔴 IL FOOD COST MANCANTE MORDE QUI E NON PRIMA — 30/08, decisione di
       // Alessio. Sulla scheda di un piatto appena inventato l'avviso resta e
@@ -1135,13 +1137,29 @@ export default function RicettaDetail() {
             <label className={labelClass}>Categoria</label>
             <select
               value={recipe.category}
-              onChange={(e) => handleHeaderChange("category", e.target.value)}
+              onChange={(e) => {
+                handleHeaderChange("category", e.target.value);
+                handleHeaderChange("subcategory", null);
+              }}
               className={inputClass}
             >
-              {RECIPE_CATEGORIES.map((c) => (
+              {daScegliere(categorie, recipe.category).map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
+            {sottocategorieDi(sottocategorie, recipe.category, recipe.subcategory).length > 0 && (
+              <select
+                aria-label="Sottocategoria"
+                value={recipe.subcategory ?? ""}
+                onChange={(e) => handleHeaderChange("subcategory", e.target.value || null)}
+                className={`${inputClass} mt-2`}
+              >
+                <option value="">Nessuna sottocategoria</option>
+                {sottocategorieDi(sottocategorie, recipe.category, recipe.subcategory).map((s) => (
+                  <option key={s.id} value={s.nome}>{s.nome}</option>
+                ))}
+              </select>
+            )}
           </div>
           {isComponente ? (
             <div className="grid grid-cols-2 gap-2">
@@ -1465,7 +1483,7 @@ export default function RicettaDetail() {
                     si mostrano solo quelli dove sta già, per poterlo togliere.
                     Offrire «+» e poi rifiutare è un pulsante che si preme per
                     sentirsi dire di no. */}
-                {menuDentro.filter((m) => m.voce || !percheNonEntraNelMenu(recipe.category)).map((m) => (
+                {menuDentro.filter((m) => m.voce || !percheNonEntraNelMenu(recipe.category, categorie.filter((c) => c.inMenu).map((c) => c.value))).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -1488,9 +1506,9 @@ export default function RicettaDetail() {
                 ))}
               </div>
             )}
-            {!erroreMenu && percheNonEntraNelMenu(recipe.category) && (
+            {!erroreMenu && percheNonEntraNelMenu(recipe.category, categorie.filter((c) => c.inMenu).map((c) => c.value)) && (
               <p className="testo-sala text-b58-charcoal-soft mt-1.5">
-                {percheNonEntraNelMenu(recipe.category)}
+                {percheNonEntraNelMenu(recipe.category, categorie.filter((c) => c.inMenu).map((c) => c.value))}
               </p>
             )}
             {erroreMenu && (
@@ -1666,7 +1684,7 @@ export default function RicettaDetail() {
                     className="tocco-campo min-w-0 flex-1 basis-32 rounded border border-b58-charcoal/15 bg-b58-campo px-2 py-1 testo-sala-grande"
                   >
                     <option value="">Tutte le categorie</option>
-                    {RECIPE_CATEGORIES.map((c) => (
+                    {categorie.map((c) => (
                       <option key={c.value} value={c.value}>{c.label}</option>
                     ))}
                   </select>
