@@ -20,13 +20,13 @@ import { RECIPE_CATEGORIES, eComponente, labelFor, formatEUR } from "../constant
 // ⚠️ L'ETICHETTA DELLE PORZIONI SEGUE LA PORTA — un finger e una preparazione
 // hanno una RESA, un piatto ha delle porzioni. Una colonna che si chiama
 // sempre allo stesso modo racconterebbe una cosa falsa in due elenchi su tre.
-export function campiRicetta(r, { porta, isTitolare, costo, incompleto } = {}) {
+export function campiRicetta(r, { porta, isTitolare, costo, incompleto, categorie = RECIPE_CATEGORIES } = {}) {
   if (!r) return [];
   const campi = [
     {
       chiave: "categoria",
       etichetta: "Categoria",
-      valore: labelFor(RECIPE_CATEGORIES, r.category),
+      valore: labelFor(categorie, r.category),
     },
     {
       chiave: "porzioni",

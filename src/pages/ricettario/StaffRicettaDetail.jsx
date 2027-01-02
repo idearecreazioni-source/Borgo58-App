@@ -1,4 +1,5 @@
 import TestoPasso from "../../components/TestoPasso";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
 import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { NoteCucina } from "../../components/NoteCucina";
 import { useEffect, useMemo, useState } from "react";
@@ -15,7 +16,6 @@ import { numeroDose, scala } from "../../lib/calcoli/moltiplicatore";
 import {
   ALLERGENS,
   COOKING_TECHNIQUES,
-  RECIPE_CATEGORIES,
   eComponente,
   SEASONS,
   STEP_PHASES,
@@ -29,6 +29,7 @@ import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 // fasi, HACCP, allergeni — nessun prezzo né food cost. Gli ingredienti arrivano
 // dalla vista display (senza colonne economiche), non dalla tabella base.
 export default function StaffRicettaDetail() {
+  const { categorie } = useCategorieRicetta();
   const { id } = useParams();
   const [recipe, setRecipe] = useState(null);
   const [ingredients, setIngredients] = useState([]);
@@ -116,7 +117,7 @@ export default function StaffRicettaDetail() {
       <div className="rounded-xl bg-b58-parchment ring-1 ring-b58-charcoal/10 p-6 mt-3 mb-6">
         <h1 className="font-display text-2xl text-b58-charcoal">{recipe.name}</h1>
         <p className="testo-sala-grande text-b58-charcoal-soft mt-1">
-          {labelFor(RECIPE_CATEGORIES, recipe.category)}
+          {labelFor(categorie, recipe.category)}
           {recipe.subcategory ? ` · ${recipe.subcategory}` : ""}
           {/* ⚠️ Una preparazione non si fa a porzioni ma a dosi, con una
               resa: «1 porzioni» era la parola del piatto su una cosa che non

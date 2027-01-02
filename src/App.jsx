@@ -31,6 +31,7 @@ const SchedaDiBorgo58 = lazy(() => import("./pages/memo/SchedaDiBorgo58"));
 const CosaHaFattoMemo = lazy(() => import("./pages/memo/CosaHaFattoMemo"));
 const IngredienteForm = lazy(() => import("./pages/ricettario/IngredienteForm"));
 const RicetteList = lazy(() => import("./pages/ricettario/RicetteList"));
+const CategorieRicetta = lazy(() => import("./pages/ricettario/CategorieRicetta"));
 const RicettaForm = lazy(() => import("./pages/ricettario/RicettaForm"));
 const RicettaDetail = lazy(() => import("./pages/ricettario/RicettaDetail"));
 const StaffRicettaDetail = lazy(() => import("./pages/ricettario/StaffRicettaDetail"));
@@ -206,6 +207,7 @@ function AppRoutes() {
         <Route path="/ricettario/ricette" element={<RicetteList />} />
         <Route path="/ricettario/ricette/nuova" element={<RequireTitolare><RicettaForm /></RequireTitolare>} />
         <Route path="/ricettario/ricette/:id" element={<RecipeDetailByRole />} />
+        <Route path="/ricettario/categorie" element={<RequireTitolare><CategorieRicetta /></RequireTitolare>} />
         <Route path="/ricettario/ingredienti" element={<RequireTitolare><IngredientiList /></RequireTitolare>} />
         <Route path="/ricettario/schede" element={<RequireTitolare><SchedeProdotti /></RequireTitolare>} />
         {/* Le bozze di ricetta (Fase 1A, 06/10/2026): NON nel menu finché la

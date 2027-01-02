@@ -1,11 +1,12 @@
 import TestoPasso from "../../components/TestoPasso";
+import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
 import { passoSenzaSegni } from "../../lib/calcoli/quantitaNeiPassi";
 import { NoteCucina } from "../../components/NoteCucina";
 import AppuntiRicetta from "../../components/AppuntiRicetta";
 import { SegniDose } from "../../components/SegnoDose";
 import { rigaOriginale, soloQuantoBasta } from "../../lib/calcoli/bozzeRicetta";
 import { Link } from "react-router-dom";
-import { ALLERGENS, RECIPE_CATEGORIES, STEP_PHASES, labelFor, formatEUR } from "../../lib/constants";
+import { ALLERGENS, STEP_PHASES, labelFor, formatEUR } from "../../lib/constants";
 import { AllergeniArchivio, TagEStagioni } from "../../components/ArchivioRicetta";
 import Didascalia from "../../components/Didascalia";
 import SchedaLinguette, { PreparazioniFraIngredienti } from "../../components/SchedaLinguette";
@@ -65,6 +66,7 @@ export default function LetturaRicetta({
   onModifica,
   onAllergeniArchivio,
 }) {
+  const { categorie } = useCategorieRicetta();
   const parziale = daCollegare.length > 0;
   // Il moltiplicatore vale per la ricetta aperta, e riparte da 1 sulle altre.
   const [molti, setMolti] = useState({ id: recipe.id, f: 1 });
@@ -260,7 +262,7 @@ export default function LetturaRicetta({
         </div>
 
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{labelFor(RECIPE_CATEGORIES, recipe.category)}</span>
+          <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{labelFor(categorie, recipe.category)}</span>
           <span className={`${chip} bg-b58-cream-dark text-b58-charcoal`}>{tipo}</span>
           {isComponente ? (
             recipe.yield_quantity ? (

@@ -58,7 +58,6 @@ import {
   PEST_CONTROL_TYPES,
   LINEE_PREVISIONE,
   FORME_LINEA,
-  RECIPE_CATEGORIES,
   RECIPE_TYPES,
   RESERVATION_STATUSES,
   RESERVATION_TYPES,
@@ -112,7 +111,6 @@ export const SPECCHIATI = [
   { costante: "MONTHS", valori: MONTHS, tabella: "ingredients", colonna: "seasonality" },
   { costante: "ALLERGENS", valori: ALLERGENS, tabella: "ingredients", colonna: "allergens" },
   { costante: "SUPPLIER_CATEGORIES", valori: SUPPLIER_CATEGORIES, tabella: "suppliers", colonna: "category" },
-  { costante: "RECIPE_CATEGORIES", valori: RECIPE_CATEGORIES, tabella: "recipes", colonna: "category" },
   { costante: "LINEE_PREVISIONE", valori: LINEE_PREVISIONE, tabella: "scenario_linee_accessorie", colonna: "codice" },
   { costante: "FORME_LINEA", valori: FORME_LINEA, tabella: "scenario_linee_accessorie", colonna: "forma" },
   { costante: "RECIPE_TYPES", valori: RECIPE_TYPES, tabella: "recipes", colonna: "recipe_type" },
@@ -246,6 +244,11 @@ export const SPECCHIATI = [
 // un caso legittimo — e un guardiano che grida sempre si impara a
 // spegnere.
 export const SPECCHI_ESENTI = [
+  {
+    costante: "RECIPE_CATEGORIES",
+    perche:
+      "dal 02/01/2027 le categorie sono righe di `categorie_ricetta` (chiave esterna, non un elenco chiuso): la costante resta solo come partenza mentre si leggono, o se la lettura non torna",
+  },
   {
     costante: "RECIPE_STATI",
     perche:
