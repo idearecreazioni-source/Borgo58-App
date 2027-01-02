@@ -4,6 +4,7 @@ import { creaBozzaManuale, importaRicettaDaLink, listBozzeRicetta } from "../../
 import ImportaInBlocco from "../../components/ImportaInBlocco";
 import { STATI_BOZZA, TIPI_BOZZA, nuovoGesto } from "../../lib/calcoli/bozzeRicetta";
 import { filtraBozze, raggruppaPerCategoria, tagUsati } from "../../lib/calcoli/archivioRicette";
+import NuovaIspirazione from "../../components/NuovaIspirazione";
 import { useCategorieRicetta } from "../../lib/useCategorieRicetta";
 import DatoNonLetto from "../../components/DatoNonLetto";
 import Didascalia from "../../components/Didascalia";
@@ -198,7 +199,11 @@ export default function BozzeList() {
         {erroreLink && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">{erroreLink}</p>}
         <ImportaInBlocco bozze={bozze} onFinito={carica} onInCorso={segnaBlocco} />
 
-        <form onSubmit={crea} className="mb-6 mt-4 flex flex-wrap items-end gap-2">
+        <div className="mt-4">
+          <NuovaIspirazione />
+        </div>
+
+        <form onSubmit={crea} className="mb-6 flex flex-wrap items-end gap-2">
           <label className="flex min-w-0 flex-1 flex-col">
             <span className="text-stone-600">Nuova bozza vuota</span>
             <input
